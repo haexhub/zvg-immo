@@ -92,8 +92,10 @@ services:
   # used instead of an API key — the counterpart of haex-claude-proxy. The
   # sign-in (device code) and the CLI's home live in the abacus-creds volume.
   # Connect it on /settings (LLM-Profile → provider "Abacus.AI"); without
-  # ABACUS_PROXY_SETUP_TOKEN the /setup/* routes stay disabled.
+  # ABACUS_PROXY_SETUP_TOKEN the /setup/* routes stay disabled. Enable it with
+  # `docker compose --profile abacus up -d` when you want to use this provider.
   haex-abacus-proxy:
+    profiles: [abacus]
     image: ghcr.io/haexhub/haex-abacus-proxy:latest
     container_name: zvg-immo-abacus-proxy
     restart: unless-stopped

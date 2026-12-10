@@ -23,6 +23,8 @@ export function isOpenAiBatchBaseUrl(baseUrl: string): boolean {
 // valid deployments from saving their profile list at all.
 export function llmProviderRequiresApiKey(provider: LlmProvider, baseUrl: string): boolean {
   if (provider === 'gemini-native') return true
+  // Abacus credentials live in the sibling CLI proxy, not in this profile.
+  if (provider === 'abacus-proxy') return false
   return isPublicEndpoint(baseUrl)
 }
 
