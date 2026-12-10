@@ -42,6 +42,7 @@ services:
       # App-level mailer for alert emails (Phase 3: server/utils/mailer.ts).
       # Empty → sendMail() logs instead of sending.
       NUXT_SMTP_URL: ${SMTP_URL:-}
+      NUXT_SMTP_FROM: ${SMTP_FROM:-}
       # G1 Roh-Archiv (WP-3): Supabase Storage bucket for archived crawl
       # snapshots (server/utils/raw-archive.ts, storage-uploader.ts). Empty →
       # archiving stays local-only (outbox fills up, nothing uploads).

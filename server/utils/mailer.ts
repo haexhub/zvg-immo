@@ -15,7 +15,10 @@ export interface MailOptions {
   replyTo?: string
 }
 
-const FROM = 'zvg-immo Alerts <alerts@zvg-immo.local>'
+// Default for dev. Production must set NUXT_SMTP_FROM to an address the SMTP
+// account may send as — most providers reject a sender that does not belong
+// to the authenticated account.
+const DEFAULT_FROM = 'zvg-immo Alerts <alerts@zvg-immo.local>'
 
 // Well below the outbox's 10-minute processing lease (outbound-delivery.ts):
 // nodemailer's 10-minute default socket timeout would let a hung send outlive
@@ -48,7 +51,7 @@ export async function sendMail(options: MailOptions): Promise<void> {
     return
   }
   await transport.sendMail({
-    from: FROM,
+    from: (useRuntimeConfig().smtpFrom as string | undefined) || DEFAULT_FROM,
     to: options.to,
     subject: options.subject,
     text: options.text,

@@ -33,4 +33,21 @@ describe('mailer transport', () => {
     expect(url.searchParams.get('greetingTimeout')).toBe('30000')
     expect(url.password).toBe('secret')
   })
+
+  it('sends from the configured address and falls back to the dev default', async () => {
+    const sendMail = vi.fn(async () => ({}))
+    createTransport.mockReturnValue({ sendMail })
+    const smtpUrl = 'smtps://user:secret@mail.example.test:465'
+
+    vi.stubGlobal('useRuntimeConfig', () => ({ smtpUrl, smtpFrom: 'zvg-immo <no-reply@example.test>' }))
+    let { sendMail: send } = await import('./mailer')
+    await send({ to: 'a@example.test', subject: 'S', text: 'T' })
+    expect(sendMail).toHaveBeenLastCalledWith(expect.objectContaining({ from: 'zvg-immo <no-reply@example.test>' }))
+
+    vi.resetModules()
+    vi.stubGlobal('useRuntimeConfig', () => ({ smtpUrl, smtpFrom: '' }))
+    ;({ sendMail: send } = await import('./mailer'))
+    await send({ to: 'a@example.test', subject: 'S', text: 'T' })
+    expect(sendMail).toHaveBeenLastCalledWith(expect.objectContaining({ from: 'zvg-immo Alerts <alerts@zvg-immo.local>' }))
+  })
 })

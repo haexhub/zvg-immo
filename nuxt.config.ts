@@ -251,6 +251,10 @@ export default defineNuxtConfig({
     // fails with `smtp_not_configured` and stays visible in the outbox.
     //   NUXT_SMTP_URL=smtps://user:pass@smtp.example.com:465
     smtpUrl: '',
+    // Sender of the app mails (`Name <addr@example.com>` or a bare address).
+    // Must be an address the SMTP account above may send as. Empty → dev default.
+    //   NUXT_SMTP_FROM=zvg-immo <no-reply@example.com>
+    smtpFrom: '',
     public: {
       // Browser-side Supabase Auth (GoTrue via Kong). Empty → useAuth()'s
       // client is never created and the login/signup pages show a
