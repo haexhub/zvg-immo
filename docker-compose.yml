@@ -27,6 +27,10 @@ services:
       # extraction provider) — see server/utils/claude-proxy.ts.
       NUXT_CLAUDE_PROXY_URL: http://haex-claude-proxy:8080
       NUXT_PROXY_SETUP_TOKEN: ${PROXY_SETUP_TOKEN}
+      # Sibling Abacus.AI CLI proxy (optional provider 'abacus-proxy'); its own
+      # setup token so a leak of one proxy's token does not open the other.
+      NUXT_ABACUS_PROXY_URL: http://haex-abacus-proxy:8080
+      NUXT_ABACUS_PROXY_SETUP_TOKEN: ${ABACUS_PROXY_SETUP_TOKEN:-}
       NUXT_SETTINGS_PASSWORD: ${SETTINGS_PASSWORD}
       NUXT_SETTINGS_SESSION_SECRET: ${SETTINGS_SESSION_SECRET}
       # Self-hosted Supabase stack (see supabase/ + the `db`/`auth`/`rest`/
@@ -83,6 +87,21 @@ services:
       # Enables the /setup/* endpoints the /settings page drives. Must match
       # NUXT_PROXY_SETUP_TOKEN above.
       PROXY_SETUP_TOKEN: ${PROXY_SETUP_TOKEN}
+
+  # Optional: wraps the Abacus.AI CLI (`abacusai -p`) so a ChatLLM sign-in can be
+  # used instead of an API key — the counterpart of haex-claude-proxy. The
+  # sign-in (device code) and the CLI's home live in the abacus-creds volume.
+  # Connect it on /settings (LLM-Profile → provider "Abacus.AI"); without
+  # ABACUS_PROXY_SETUP_TOKEN the /setup/* routes stay disabled.
+  haex-abacus-proxy:
+    image: ghcr.io/haexhub/haex-abacus-proxy:latest
+    container_name: zvg-immo-abacus-proxy
+    restart: unless-stopped
+    volumes:
+      - abacus-creds:/data
+    environment:
+      ABACUS_PROXY_DATA: /data
+      PROXY_SETUP_TOKEN: ${ABACUS_PROXY_SETUP_TOKEN:-}
 
   ###
   ### Self-hosted Supabase — auth-only subset (Phase 1). Deliberately just
@@ -316,6 +335,7 @@ volumes:
   geocode-cache:
   raw-outbox:
   claude-creds:
+  abacus-creds:
   supabase-db-data:
   storage-data:
   grafana-data:

@@ -813,6 +813,16 @@ describe('resolveLlmConfig', () => {
     })
   })
 
+  it('keeps abacus-proxy (not silently openai-compatible) and defaults to the cheap CLI model', () => {
+    expect(resolveLlmConfig({ provider: 'abacus-proxy', baseUrl: 'http://haex-abacus-proxy:8080/v1' })).toEqual({
+      provider: 'abacus-proxy',
+      baseUrl: 'http://haex-abacus-proxy:8080/v1',
+      apiKey: undefined,
+      model: 'ROUTE_LLM_LOW',
+      maxTokens: undefined,
+    })
+  })
+
   it('passes through an explicit model and applies the maxTokens override', () => {
     expect(
       resolveLlmConfig(

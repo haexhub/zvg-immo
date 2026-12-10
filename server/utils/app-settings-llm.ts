@@ -6,9 +6,9 @@ import { llmProviderRequiresApiKey, supportsLlmProviderExecutionMode } from './l
 import { KINDS, readSetting, upsertSetting, type LlmMaxTokensKind } from './app-settings-store'
 
 export type LlmProviderScope = 'extraction' | 'translation' | string
-export type LlmProvider = 'claude-proxy' | 'openai-compatible' | 'gemini-native' | 'openrouter'
+export type LlmProvider = 'claude-proxy' | 'openai-compatible' | 'gemini-native' | 'openrouter' | 'abacus-proxy'
 export type LlmExecutionMode = 'sync' | 'batch'
-export const LLM_PROVIDERS: LlmProvider[] = ['claude-proxy', 'openai-compatible', 'gemini-native', 'openrouter']
+export const LLM_PROVIDERS: LlmProvider[] = ['claude-proxy', 'openai-compatible', 'gemini-native', 'openrouter', 'abacus-proxy']
 export const LLM_EXECUTION_MODES: LlmExecutionMode[] = ['sync', 'batch']
 export const DEFAULT_LLM_EXECUTION_MODE: LlmExecutionMode = 'sync'
 

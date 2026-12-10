@@ -49,6 +49,7 @@ const LLM_PROVIDER_PRESETS: Record<LlmProvider, { baseUrl: string; model: string
   'gemini-native': { baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-flash-latest' },
   'openai-compatible': { baseUrl: 'https://api.openai.com/v1', model: '' },
   openrouter: { baseUrl: 'https://openrouter.ai/api/v1', model: '' },
+  'abacus-proxy': { baseUrl: 'http://haex-abacus-proxy:8080/v1', model: 'ROUTE_LLM_LOW' },
 }
 
 const llmProfiles = ref<LlmProviderProfileForm[]>([])
@@ -120,11 +121,13 @@ function profileCanSelectBatch(profile: LlmProviderProfileForm): boolean {
     )
 }
 
-async function loadProfileModelOptions(profile: LlmProviderProfileForm): Promise<void> {
+// `manual`: OpenAI-compatible endpoints are arbitrary hosts, so their /models
+// list is only fetched on an explicit click, never on page load.
+async function loadProfileModelOptions(profile: LlmProviderProfileForm, manual = false): Promise<void> {
   const requestId = ++profile.modelOptionsRequestId
   profile.modelOptionsError = null
   profile.modelKeyRequired = false
-  if (profile.provider === 'openai-compatible') {
+  if (profile.provider === 'openai-compatible' && !manual) {
     profile.modelOptions = []
     return
   }
@@ -275,16 +278,26 @@ onMounted(async () => {
                   <SelectItem value="gemini-native">{{ $t('settings.llmProvider.providerGeminiNative') }}</SelectItem>
                   <SelectItem value="openai-compatible">{{ $t('settings.llmProvider.providerOpenaiCompatible') }}</SelectItem>
                   <SelectItem value="openrouter">{{ $t('settings.llmProvider.providerOpenrouter') }}</SelectItem>
+                  <SelectItem value="abacus-proxy">{{ $t('settings.llmProvider.providerAbacusProxy') }}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div class="space-y-1">
               <Label>{{ $t('settings.llmProvider.baseUrlLabel') }}</Label>
               <Input v-model="profile.baseUrl" />
+              <p v-if="profile.provider === 'openai-compatible'" class="text-xs text-muted-foreground">{{ $t('settings.llmProvider.openaiCompatibleHint') }}</p>
             </div>
             <div class="space-y-1">
               <Label>{{ $t('settings.llmProvider.modelLabel') }}</Label>
-              <Input v-if="profile.provider === 'openai-compatible'" v-model="profile.model" />
+              <div v-if="profile.provider === 'openai-compatible'" class="flex gap-2">
+                <Input v-model="profile.model" :list="`llm-models-${profile.id}`" />
+                <datalist :id="`llm-models-${profile.id}`">
+                  <option v-for="opt in profile.modelOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
+                </datalist>
+                <Button type="button" variant="outline" :disabled="profile.modelOptionsPending || !profile.baseUrl.trim()" @click="loadProfileModelOptions(profile, true)">
+                  {{ $t('settings.llmProvider.modelRefresh') }}
+                </Button>
+              </div>
               <div v-else class="flex gap-2">
                 <Select v-model="profile.model" :disabled="profile.modelOptionsPending || !profile.modelOptions.length">
                   <SelectTrigger class="w-full">
@@ -368,6 +381,7 @@ onMounted(async () => {
       </div>
 
       <SettingsClaudeFlow v-if="llmProfiles.some((profile) => profile.provider === 'claude-proxy')" />
+      <SettingsAbacusFlow v-if="llmProfiles.some((profile) => profile.provider === 'abacus-proxy')" />
     </CardContent>
   </Card>
 </template>

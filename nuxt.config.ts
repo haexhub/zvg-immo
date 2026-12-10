@@ -148,6 +148,12 @@ export default defineNuxtConfig({
     // /setup/* endpoints. Same value must be set on both containers.
     //   NUXT_PROXY_SETUP_TOKEN=<openssl rand -hex 32>
     proxySetupToken: '',
+    // Sibling haex-abacus-proxy container (Abacus.AI CLI wrapper) and its own
+    // /setup/* bearer token — see server/utils/abacus-proxy.ts.
+    //   NUXT_ABACUS_PROXY_URL=http://haex-abacus-proxy:8080
+    //   NUXT_ABACUS_PROXY_SETUP_TOKEN=<openssl rand -hex 32>
+    abacusProxyUrl: '',
+    abacusProxySetupToken: '',
     // Sibling docling-serve container that turns PDF bytes into structured
     // Markdown before the LLM ever sees them (server/utils/extract/docling.ts).
     // Empty → the whole Docling step is skipped and document preparation keeps

@@ -9,9 +9,10 @@
 //   DEFAULT_MODEL comment — 'gemini-2.5-flash' 404s for newly created keys),
 //   so this is queried live rather than hard-coded.
 // - openrouter: OpenRouter's own /models catalog (public, no auth needed).
-// - openai-compatible: arbitrary self-hosted/third-party endpoints with no
-//   common discovery contract — the UI keeps a free-text input for it and
-//   never calls this route.
+// - abacus-proxy: haex-abacus-proxy's /v1/models (OpenAI shape, CLI model ids).
+// - openai-compatible: the de-facto `GET {baseUrl}/models` listing (OpenAI,
+//   Abacus.AI RouteLLM, ...). Not every self-hosted endpoint offers it, so the
+//   UI keeps a free-text input and only uses this list as suggestions.
 
 import { apiErrorStatusCode } from '~/lib/api-error'
 import { getPool } from '~/server/utils/db'
@@ -39,6 +40,19 @@ export async function fetchOpenRouterModels(baseUrl: string): Promise<LlmModelOp
     { query: { supported_parameters: 'structured_outputs' }, signal: AbortSignal.timeout(10_000) },
   )
   return (res.data ?? []).map((m) => ({ id: m.id, label: m.name || m.id }))
+}
+
+export async function fetchOpenAiCompatibleModels(baseUrl: string, apiKey: string): Promise<LlmModelOption[]> {
+  const res = await $fetch<{ data?: { id: string; display_name?: string; name?: string }[] }>(
+    `${baseUrl.replace(/\/$/, '')}/models`,
+    {
+      headers: apiKey ? { authorization: `Bearer ${apiKey}` } : undefined,
+      signal: AbortSignal.timeout(10_000),
+    },
+  )
+  return (res.data ?? [])
+    .filter((m) => typeof m.id === 'string' && m.id)
+    .map((m) => ({ id: m.id, label: m.display_name || m.name || m.id }))
 }
 
 async function fetchGeminiModels(apiKey: string): Promise<LlmModelOption[]> {
@@ -109,7 +123,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  if (provider === 'gemini-native') {
+  if (provider === 'gemini-native' || provider === 'openai-compatible' || provider === 'abacus-proxy') {
     let apiKey = typedApiKey
     if (!apiKey) {
       const db = getPool()
@@ -118,9 +132,22 @@ export default defineEventHandler(async (event) => {
         : null
       const override = db ? await getLlmProviderOverride(db, scope) : null
       const extractionOverride = scope === 'translation' && db ? await getLlmProviderOverride(db, 'extraction') : null
-      if (profile?.provider === 'gemini-native') apiKey = profile.apiKey
-      else if (override?.provider === 'gemini-native') apiKey = override.apiKey
-      else if (extractionOverride?.provider === 'gemini-native') apiKey = extractionOverride.apiKey
+      if (provider === 'openai-compatible' || provider === 'abacus-proxy') {
+        // The stored key is only ever sent to the endpoint it was saved for —
+        // otherwise a typed baseUrl would turn this route into a key leak.
+        const sameEndpoint = (url: string) => url.replace(/\/+$/, '') === baseUrl.replace(/\/+$/, '')
+        if (profile?.provider === provider && sameEndpoint(profile.baseUrl)) apiKey = profile.apiKey
+      } else if (profile?.provider === provider) apiKey = profile.apiKey
+      else if (override?.provider === provider) apiKey = override.apiKey
+      else if (extractionOverride?.provider === provider) apiKey = extractionOverride.apiKey
+    }
+    if (provider === 'openai-compatible' || provider === 'abacus-proxy') {
+      if (!baseUrl) throw createError({ statusCode: 400, statusMessage: 'baseUrl fehlt.' })
+      try {
+        return { models: await fetchOpenAiCompatibleModels(baseUrl, apiKey) }
+      } catch (err) {
+        throw upstreamModelsError(provider === 'abacus-proxy' ? 'Abacus-Proxy' : 'Provider', err)
+      }
     }
     if (!apiKey) return { models: [], keyRequired: true }
     try {
