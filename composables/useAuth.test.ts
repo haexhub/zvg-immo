@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const resetPasswordForEmail = vi.fn()
 const updateUser = vi.fn()
+const getSession = vi.fn()
 
 vi.mock('~/lib/supabase-client', () => ({
   getSupabaseClient: () => ({
     auth: {
       resetPasswordForEmail,
       updateUser,
-      getSession: () => Promise.resolve({ data: { session: null } }),
+      getSession,
       onAuthStateChange: vi.fn(),
     },
   }),
@@ -18,6 +19,7 @@ vi.mock('~/lib/supabase-client', () => ({
 beforeEach(() => {
   resetPasswordForEmail.mockReset().mockResolvedValue({ error: null })
   updateUser.mockReset().mockResolvedValue({ error: null })
+  getSession.mockReset().mockResolvedValue({ data: { session: { user: { id: 'user-1' } } } })
   vi.stubGlobal('useState', (_key: string, init: () => unknown) => ref(init()))
   vi.stubGlobal('window', { location: { origin: 'https://zvg.example' } })
 })
@@ -37,10 +39,19 @@ describe('useAuth password reset', () => {
     })
   })
 
-  it('updates the password of the recovery session', async () => {
+  it('updates the password only when the current session matches the recovery user', async () => {
     const { useAuth } = await import('./useAuth')
-    await useAuth().updatePassword('neues-passwort')
+    await useAuth().updatePassword('neues-passwort', 'user-1')
 
     expect(updateUser).toHaveBeenCalledWith({ password: 'neues-passwort' })
+  })
+
+  it('rejects a password update when the browser session changed accounts', async () => {
+    getSession.mockResolvedValue({ data: { session: { user: { id: 'user-2' } } } })
+    const { useAuth } = await import('./useAuth')
+    const { error } = await useAuth().updatePassword('neues-passwort', 'user-1')
+
+    expect(error).toBeInstanceOf(Error)
+    expect(updateUser).not.toHaveBeenCalled()
   })
 })

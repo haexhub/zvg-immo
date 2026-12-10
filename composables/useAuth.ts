@@ -9,6 +9,7 @@ import { getSupabaseClient } from '~/lib/supabase-client'
 export function useAuth() {
   const user = useState<User | null>('supabase-user', () => null)
   const ready = useState('supabase-auth-ready', () => false)
+  const recoveryUserId = useState<string | null>('supabase-recovery-user-id', () => null)
 
   function init(): void {
     // Session persistence relies on browser storage — skip entirely during
@@ -20,8 +21,11 @@ export function useAuth() {
     client.auth.getSession().then(({ data }) => {
       user.value = data.session?.user ?? null
     })
-    client.auth.onAuthStateChange((_event, session) => {
+    client.auth.onAuthStateChange((event, session) => {
       user.value = session?.user ?? null
+      if (event === 'PASSWORD_RECOVERY' && session) {
+        recoveryUserId.value = session.user.id
+      }
     })
   }
 
@@ -65,9 +69,15 @@ export function useAuth() {
   }
 
   // Sets a new password for the current (recovery) session.
-  async function updatePassword(password: string) {
+  async function updatePassword(password: string, expectedUserId: string) {
     const client = getSupabaseClient()
     if (!client) return { error: new Error('Supabase ist nicht konfiguriert.') }
+    const { data: { session } } = await client.auth.getSession()
+    if (!session || session.user.id !== expectedUserId) {
+      const error = new Error('Der Wiederherstellungslink ist ungültig. Bitte fordere einen neuen an.')
+      error.name = 'RecoverySessionMismatchError'
+      return { error }
+    }
     const { error } = await client.auth.updateUser({ password })
     return { error }
   }
@@ -81,5 +91,5 @@ export function useAuth() {
 
   init()
 
-  return { user, signUp, signIn, signOut, resendConfirmation, requestPasswordReset, updatePassword }
+  return { user, signUp, signIn, signOut, resendConfirmation, requestPasswordReset, updatePassword, recoveryUserId }
 }

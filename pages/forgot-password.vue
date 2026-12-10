@@ -13,7 +13,7 @@ async function onSubmit(): Promise<void> {
   pending.value = true
   const { error: resetError } = await requestPasswordReset(email.value)
   pending.value = false
-  if (resetError) {
+  if (resetError && (!('code' in resetError) || resetError.code !== 'over_email_send_rate_limit')) {
     error.value = resetError.message
     return
   }

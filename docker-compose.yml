@@ -37,6 +37,7 @@ services:
       NUXT_SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
       NUXT_PUBLIC_SUPABASE_URL: ${SUPABASE_PUBLIC_URL}
       NUXT_PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      NUXT_APP_ORIGIN: ${NUXT_APP_ORIGIN:-https://zvg.haex.cloud}
       NUXT_DATABASE_URL: postgres://postgres:${SUPABASE_DB_PASSWORD}@db:5432/postgres
       # App-level mailer for alert emails (Phase 3: server/utils/mailer.ts).
       # Empty → sendMail() logs instead of sending.
@@ -132,7 +133,7 @@ services:
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${SUPABASE_DB_PASSWORD}@db:5432/postgres
       GOTRUE_SITE_URL: ${SUPABASE_PUBLIC_URL}
-      GOTRUE_URI_ALLOW_LIST: "*"
+      GOTRUE_URI_ALLOW_LIST: "${NUXT_APP_ORIGIN:-https://zvg.haex.cloud}/reset-password,http://localhost:3000/reset-password"
       GOTRUE_DISABLE_SIGNUP: "false"
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
