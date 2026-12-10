@@ -52,6 +52,26 @@ export function useAuth() {
     return { error }
   }
 
+  // Mails a recovery link. The link lands on /reset-password with a recovery
+  // session in the URL; GoTrue answers identically for unknown addresses, so
+  // callers must not treat success as proof that the account exists.
+  async function requestPasswordReset(email: string) {
+    const client = getSupabaseClient()
+    if (!client) return { error: new Error('Supabase ist nicht konfiguriert.') }
+    const { error } = await client.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
+    return { error }
+  }
+
+  // Sets a new password for the current (recovery) session.
+  async function updatePassword(password: string) {
+    const client = getSupabaseClient()
+    if (!client) return { error: new Error('Supabase ist nicht konfiguriert.') }
+    const { error } = await client.auth.updateUser({ password })
+    return { error }
+  }
+
   async function signOut() {
     const client = getSupabaseClient()
     if (!client) return
@@ -61,5 +81,5 @@ export function useAuth() {
 
   init()
 
-  return { user, signUp, signIn, signOut, resendConfirmation }
+  return { user, signUp, signIn, signOut, resendConfirmation, requestPasswordReset, updatePassword }
 }

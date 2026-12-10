@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { getSupabaseClient } from '~/lib/supabase-client'
+
+useSeoMeta({ robots: 'noindex, nofollow' })
+
+const router = useRouter()
+const { t } = useI18n()
+const { updatePassword } = useAuth()
+
+const password = ref('')
+const confirm = ref('')
+const error = ref('')
+const pending = ref(false)
+const done = ref(false)
+// 'checking' until the Supabase client has consumed the recovery token from
+// the URL hash (implicit flow) and either produced a session or not.
+const state = ref<'checking' | 'ready' | 'invalid'>('checking')
+
+onMounted(async () => {
+  const client = getSupabaseClient()
+  if (!client) {
+    state.value = 'invalid'
+    return
+  }
+  // Expired/used links come back as #error=...&error_code=otp_expired.
+  if (new URLSearchParams(window.location.hash.slice(1)).has('error')) {
+    state.value = 'invalid'
+    return
+  }
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY' && session) state.value = 'ready'
+  })
+  // The client parses the hash during its own initialisation; getSession()
+  // resolves only after that finished, so a missing session here is final.
+  const { data } = await client.auth.getSession()
+  if (data.session) state.value = 'ready'
+  else if (state.value === 'checking') state.value = 'invalid'
+})
+
+async function onSubmit(): Promise<void> {
+  error.value = ''
+  if (password.value !== confirm.value) {
+    error.value = t('auth.reset.mismatch')
+    return
+  }
+  pending.value = true
+  const { error: updateError } = await updatePassword(password.value)
+  pending.value = false
+  if (updateError) {
+    error.value = updateError.message
+    return
+  }
+  done.value = true
+  setTimeout(() => router.push('/account'), 1500)
+}
+</script>
+
+<template>
+  <main class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4">
+    <p v-if="state === 'checking'" class="text-sm text-muted-foreground">{{ $t('auth.reset.checking') }}</p>
+    <div v-else-if="state === 'invalid'" class="w-full max-w-sm space-y-4 text-center">
+      <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.reset.title') }}</h1>
+      <p class="text-sm text-destructive">{{ $t('auth.reset.invalidLink') }}</p>
+      <NuxtLink to="/forgot-password" class="text-sm text-primary hover:underline">{{ $t('auth.reset.requestNew') }}</NuxtLink>
+    </div>
+    <div v-else-if="done" class="w-full max-w-sm space-y-4 text-center">
+      <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.reset.title') }}</h1>
+      <p class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('auth.reset.done') }}</p>
+    </div>
+    <form v-else class="w-full max-w-sm space-y-4" @submit.prevent="onSubmit">
+      <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.reset.title') }}</h1>
+      <div class="space-y-1">
+        <Label for="password">{{ $t('auth.reset.newPassword') }}</Label>
+        <Input
+          id="password"
+          v-model="password"
+          type="password"
+          required
+          minlength="6"
+          autocomplete="new-password"
+        />
+      </div>
+      <div class="space-y-1">
+        <Label for="confirm">{{ $t('auth.reset.confirmPassword') }}</Label>
+        <Input
+          id="confirm"
+          v-model="confirm"
+          type="password"
+          required
+          minlength="6"
+          autocomplete="new-password"
+        />
+      </div>
+      <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+      <Button type="submit" :disabled="pending" class="w-full">
+        {{ pending ? $t('auth.reset.submitting') : $t('auth.reset.submit') }}
+      </Button>
+    </form>
+  </main>
+</template>

@@ -963,7 +963,8 @@
       "signupLink": "Sign up",
       "emailNotConfirmed": "This email address hasn't been confirmed yet.",
       "resendConfirmation": "Resend confirmation email",
-      "resendSent": "Email sent again."
+      "resendSent": "Email sent again.",
+      "forgotLink": "Forgot password?"
     },
     "signup": {
       "title": "Sign up",
@@ -972,6 +973,26 @@
       "done": "Account created — please confirm your email address via the link we just sent you.",
       "hasAccount": "Already registered?",
       "loginLink": "Log in"
+    },
+    "forgot": {
+      "title": "Reset password",
+      "intro": "Enter your email address. We'll send you a link to set a new password.",
+      "submit": "Send link",
+      "submitting": "Sending …",
+      "done": "If an account exists for this address, we've sent you a reset link. It is valid for a limited time.",
+      "backToLogin": "Back to log in"
+    },
+    "reset": {
+      "title": "Set a new password",
+      "newPassword": "New password",
+      "confirmPassword": "Repeat password",
+      "submit": "Save password",
+      "submitting": "Saving …",
+      "mismatch": "The passwords don't match.",
+      "checking": "Checking link …",
+      "invalidLink": "This link is invalid or has expired. Please request a new one.",
+      "requestNew": "Request a new link",
+      "done": "Your password has been changed. You are logged in."
     }
   },
   "account": {

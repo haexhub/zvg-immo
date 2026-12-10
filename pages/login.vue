@@ -73,6 +73,7 @@ async function onResend(): Promise<void> {
           required
           autocomplete="current-password"
         />
+        <NuxtLink to="/forgot-password" class="text-xs text-primary hover:underline">{{ $t('auth.login.forgotLink') }}</NuxtLink>
       </div>
       <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
       <div v-if="unconfirmed" class="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">

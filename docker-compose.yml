@@ -147,7 +147,7 @@ services:
       GOTRUE_MAILER_AUTOCONFIRM: "false"
       # GoTrue's own SMTP (separate from the app mailer's NUXT_SMTP_URL
       # above) — for GoTrue's own transactional mail: signup confirmation
-      # now, a future "Passwort vergessen" flow later.
+      # and the "Passwort vergessen" recovery link (/forgot-password).
       GOTRUE_SMTP_HOST: ${GOTRUE_SMTP_HOST:-}
       GOTRUE_SMTP_PORT: ${GOTRUE_SMTP_PORT:-587}
       GOTRUE_SMTP_USER: ${GOTRUE_SMTP_USER:-}

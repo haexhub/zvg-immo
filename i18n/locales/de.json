@@ -963,7 +963,8 @@
       "signupLink": "Registrieren",
       "emailNotConfirmed": "Diese E-Mail-Adresse ist noch nicht bestätigt.",
       "resendConfirmation": "Bestätigungs-E-Mail erneut senden",
-      "resendSent": "E-Mail wurde erneut gesendet."
+      "resendSent": "E-Mail wurde erneut gesendet.",
+      "forgotLink": "Passwort vergessen?"
     },
     "signup": {
       "title": "Registrieren",
@@ -972,6 +973,26 @@
       "done": "Konto erstellt — bitte bestätige deine E-Mail-Adresse über den Link, den wir dir gerade gesendet haben.",
       "hasAccount": "Bereits registriert?",
       "loginLink": "Anmelden"
+    },
+    "forgot": {
+      "title": "Passwort zurücksetzen",
+      "intro": "Gib deine E-Mail-Adresse ein. Wir senden dir einen Link, mit dem du ein neues Passwort festlegen kannst.",
+      "submit": "Link senden",
+      "submitting": "Wird gesendet …",
+      "done": "Falls zu dieser Adresse ein Konto existiert, haben wir dir einen Link zum Zurücksetzen gesendet. Er ist begrenzt gültig.",
+      "backToLogin": "Zurück zur Anmeldung"
+    },
+    "reset": {
+      "title": "Neues Passwort festlegen",
+      "newPassword": "Neues Passwort",
+      "confirmPassword": "Passwort wiederholen",
+      "submit": "Passwort speichern",
+      "submitting": "Wird gespeichert …",
+      "mismatch": "Die Passwörter stimmen nicht überein.",
+      "checking": "Link wird geprüft …",
+      "invalidLink": "Dieser Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.",
+      "requestNew": "Neuen Link anfordern",
+      "done": "Dein Passwort wurde geändert. Du bist angemeldet."
     }
   },
   "account": {
