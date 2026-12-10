@@ -45,6 +45,57 @@ describe('fetchOpenRouterModels', () => {
   })
 })
 
+describe('fetchOpenAiCompatibleModels', () => {
+  async function importModule() {
+    vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    return import('./models.post')
+  }
+
+  it('lists {baseUrl}/models with the bearer key and prefers display_name', async () => {
+    const { fetchOpenAiCompatibleModels } = await importModule()
+    const fetchMock = vi.fn().mockResolvedValue({
+      data: [{ id: 'route-llm', display_name: 'RouteLLM' }, { id: 'gpt-5.5' }, { display_name: 'no id' }],
+    })
+    vi.stubGlobal('$fetch', fetchMock)
+
+    const models = await fetchOpenAiCompatibleModels('https://routellm.abacus.ai/v1/', 'k')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://routellm.abacus.ai/v1/models',
+      expect.objectContaining({ headers: { authorization: 'Bearer k' } }),
+    )
+    expect(models).toEqual([
+      { id: 'route-llm', label: 'RouteLLM' },
+      { id: 'gpt-5.5', label: 'gpt-5.5' },
+    ])
+  })
+
+  it('sends no authorization header without a key', async () => {
+    const { fetchOpenAiCompatibleModels } = await importModule()
+    const fetchMock = vi.fn().mockResolvedValue({ data: [] })
+    vi.stubGlobal('$fetch', fetchMock)
+
+    await fetchOpenAiCompatibleModels('https://x.test/v1', '')
+
+    expect(fetchMock.mock.calls[0]?.[1].headers).toBeUndefined()
+  })
+})
+
+describe('/api/settings/llm-provider/models POST abacus-proxy', () => {
+  it('lists the proxy models without a key and never needs one stored', async () => {
+    vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    vi.stubGlobal('readBody', async () => ({ provider: 'abacus-proxy', baseUrl: 'http://haex-abacus-proxy:8080/v1' }))
+    vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string }) => Object.assign(new Error(input.statusMessage), input))
+    const fetchMock = vi.fn().mockResolvedValue({ data: [{ id: 'ROUTE_LLM_LOW', display_name: 'ROUTE_LLM_LOW' }] })
+    vi.stubGlobal('$fetch', fetchMock)
+    vi.doMock('~/server/utils/db', () => ({ getPool: () => null }))
+    const handler = (await import('./models.post')).default as unknown as (event: unknown) => Promise<unknown>
+
+    await expect(handler({})).resolves.toEqual({ models: [{ id: 'ROUTE_LLM_LOW', label: 'ROUTE_LLM_LOW' }] })
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://haex-abacus-proxy:8080/v1/models')
+  })
+})
+
 describe('/api/settings/llm-provider/models POST upstream failures', () => {
   async function importHandler(body: Record<string, unknown>) {
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)

@@ -73,7 +73,7 @@ export interface LlmConfig {
    *  'gemini-native' opts into Gemini's own API instead of its OpenAI-compat
    *  layer, for its one genuine extra capability: native PDF understanding
    *  (see `document` ContentPart below). */
-  provider?: 'claude-proxy' | 'openai-compatible' | 'gemini-native' | 'openrouter'
+  provider?: 'claude-proxy' | 'openai-compatible' | 'gemini-native' | 'openrouter' | 'abacus-proxy'
   baseUrl: string
   apiKey?: string
   model: string
@@ -246,6 +246,7 @@ export function getProvider(config: LlmConfig): ExtractionProvider {
       return new ClaudeProxyProvider(config)
     case 'openai-compatible':
     case 'openrouter':
+    case 'abacus-proxy':
       return new OpenAiCompatibleProvider(config)
     case 'gemini-native':
       return new GeminiNativeProvider(config)
@@ -264,7 +265,10 @@ export function resolveLlmConfig(
 ): LlmConfig | null {
   if (!c?.baseUrl) return null
   const provider =
-    c.provider === 'claude-proxy' || c.provider === 'gemini-native' || c.provider === 'openrouter'
+    c.provider === 'claude-proxy' ||
+    c.provider === 'gemini-native' ||
+    c.provider === 'openrouter' ||
+    c.provider === 'abacus-proxy'
       ? c.provider
       : 'openai-compatible'
   return {
@@ -272,7 +276,9 @@ export function resolveLlmConfig(
     baseUrl: c.baseUrl,
     apiKey: c.apiKey || undefined,
     profileId: c.profileId,
-    model: c.model || (provider === 'gemini-native' ? 'gemini-flash-latest' : 'claude-haiku-4-5'),
+    model:
+      c.model ||
+      (provider === 'gemini-native' ? 'gemini-flash-latest' : provider === 'abacus-proxy' ? 'ROUTE_LLM_LOW' : 'claude-haiku-4-5'),
     maxTokens: overrides?.maxTokens,
   }
 }
