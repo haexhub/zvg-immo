@@ -68,6 +68,9 @@ onMounted(refreshStatus)
     </Button>
 
     <template v-else>
+      <Button v-if="abacusError" type="button" variant="outline" size="sm" @click="refreshStatus">
+        {{ $t('settings.abacus.retry') }}
+      </Button>
       <div v-if="status.state === 'awaiting-confirmation'" class="space-y-4">
         <div class="space-y-2">
           <p class="text-sm">{{ $t('settings.abacus.step1') }}</p>

@@ -10,6 +10,10 @@ describe('llmProviderRequiresApiKey', () => {
     expect(llmProviderRequiresApiKey('openai-compatible', 'https://api.openai.com/v1')).toBe(true)
   })
 
+  it('does not require a key for the Abacus CLI proxy, including a public proxy URL', () => {
+    expect(llmProviderRequiresApiKey('abacus-proxy', 'https://abacus-proxy.example/v1')).toBe(false)
+  })
+
   it.each([
     ['container hostname without a dot', 'http://haex-claude-proxy:8080'],
     ['localhost', 'http://localhost:8080'],

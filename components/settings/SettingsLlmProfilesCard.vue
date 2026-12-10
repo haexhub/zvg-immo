@@ -129,6 +129,7 @@ async function loadProfileModelOptions(profile: LlmProviderProfileForm, manual =
   profile.modelKeyRequired = false
   if (profile.provider === 'openai-compatible' && !manual) {
     profile.modelOptions = []
+    profile.modelOptionsPending = false
     return
   }
   profile.modelOptionsPending = true
