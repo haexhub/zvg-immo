@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { onBeforeUnmount } from 'vue'
 import { getSupabaseClient } from '~/lib/supabase-client'
 
 useSeoMeta({ robots: 'noindex, nofollow' })
 
 const router = useRouter()
 const { t } = useI18n()
-const { updatePassword } = useAuth()
+const { updatePassword, recoveryUserId } = useAuth()
 
 const password = ref('')
 const confirm = ref('')
@@ -15,6 +16,20 @@ const done = ref(false)
 // 'checking' until the Supabase client has consumed the recovery token from
 // the URL hash (implicit flow) and either produced a session or not.
 const state = ref<'checking' | 'ready' | 'invalid'>('checking')
+let disposed = false
+let redirectTimer: ReturnType<typeof setTimeout> | undefined
+let unsubscribeAuth = () => {}
+
+onBeforeUnmount(() => {
+  disposed = true
+  unsubscribeAuth()
+  if (redirectTimer) clearTimeout(redirectTimer)
+})
+
+function acceptRecoverySession(userId: string): void {
+  recoveryUserId.value = userId
+  state.value = 'ready'
+}
 
 onMounted(async () => {
   const client = getSupabaseClient()
@@ -27,13 +42,15 @@ onMounted(async () => {
     state.value = 'invalid'
     return
   }
-  client.auth.onAuthStateChange((event, session) => {
-    if (event === 'PASSWORD_RECOVERY' && session) state.value = 'ready'
+  const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+    if (!disposed && event === 'PASSWORD_RECOVERY' && session) acceptRecoverySession(session.user.id)
   })
+  unsubscribeAuth = () => subscription.unsubscribe()
   // The client parses the hash during its own initialisation; getSession()
   // resolves only after that finished, so a missing session here is final.
   const { data } = await client.auth.getSession()
-  if (data.session) state.value = 'ready'
+  if (disposed) return
+  if (data.session && recoveryUserId.value === data.session.user.id) state.value = 'ready'
   else if (state.value === 'checking') state.value = 'invalid'
 })
 
@@ -43,15 +60,22 @@ async function onSubmit(): Promise<void> {
     error.value = t('auth.reset.mismatch')
     return
   }
+  const expectedUserId = recoveryUserId.value
+  if (!expectedUserId) {
+    state.value = 'invalid'
+    return
+  }
   pending.value = true
-  const { error: updateError } = await updatePassword(password.value)
+  const { error: updateError } = await updatePassword(password.value, expectedUserId)
+  if (disposed) return
   pending.value = false
   if (updateError) {
     error.value = updateError.message
+    if (updateError.name === 'RecoverySessionMismatchError') state.value = 'invalid'
     return
   }
   done.value = true
-  setTimeout(() => router.push('/account'), 1500)
+  redirectTimer = setTimeout(() => router.push('/account'), 1500)
 }
 </script>
 
