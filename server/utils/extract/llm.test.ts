@@ -673,6 +673,12 @@ describe('buildParts', () => {
     expect(parts).toEqual([{ type: 'text', text: 'Objektbezeichnung: Haus' }])
   })
 
+  it('tells the model when scanned documents were left out for lack of image support', () => {
+    const parts = buildParts({ title: 'Haus', description: null, documentsUnreadable: true })
+    expect(parts).toHaveLength(1)
+    expect(parts[0]).toMatchObject({ type: 'text', text: expect.stringContaining('liegen als Bild vor und wurden Dir nicht übergeben') })
+  })
+
   it('appends one image part per page in pdfPageImages, in order', () => {
     const parts = buildParts({ title: 'Haus', description: null, pdfPageImages: ['aaa', 'bbb'] })
     expect(parts).toEqual([

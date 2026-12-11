@@ -52,6 +52,18 @@ function isPrivateIpv6(host: string): boolean {
   return host === '::1' || host === '::' || /^f[cd]/.test(host) || /^fe[89ab]/.test(host)
 }
 
+/**
+ * Whether the provider actually looks at image parts. The Abacus sidecar
+ * drops them, so a scanned PDF (rendered page images, no text layer) reaches
+ * its model as nothing but the sentence "liegt als eingescanntes Bild vor" —
+ * and the model then reports the documents as unreadable. Photos only feed
+ * curation and may be lost; scanned document pages are the content itself,
+ * so such an input must never be sent to a provider that returns false here.
+ */
+export function llmProviderReadsImages(provider: LlmProvider | undefined): boolean {
+  return provider !== 'abacus-proxy'
+}
+
 export function supportsLlmProviderExecutionMode(
   provider: LlmProvider,
   executionMode: LlmExecutionMode,

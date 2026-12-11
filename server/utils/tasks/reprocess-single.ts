@@ -6,7 +6,9 @@ import { falsifiedRuleFields, mergeLlmResult, ruleChecksMatchingHint, type RuleC
 import { readArtifactProcessingState, type ArtifactProcessingState } from '~/server/utils/artifact-version-state'
 import { priorLlmFields } from '~/server/utils/extract/reprocess-fields'
 import { normalizePhoto } from '~/lib/photo'
+import { llmProviderReadsImages } from '~/server/utils/llm-provider-capabilities'
 import { applyPhotoCuration, buildReprocessInput, buildRulesOnlyEntry, type ReprocessInput } from './reprocess-input'
+import { inputNeedsDocumentImages, withoutDocumentImages } from './reprocess-scanned-documents'
 import { runMapReduceExtraction } from './reprocess-map-reduce'
 
 export async function reprocessAuction(
@@ -121,7 +123,33 @@ export async function reprocessAuction(
     opts.onLlmAttempt?.()
   }
 
-  if (base.documentSummaryInputs?.length) {
+  // Scanned documents only exist as images; a model that drops images would
+  // be told "see the attached images", see none, and report the documents as
+  // unreadable — a "successful" result that is wrong. Such configs are
+  // skipped when a model that reads images is further down the chain. When
+  // none is, the extraction runs on the text alone and says so
+  // (withoutDocumentImages) rather than lying or leaving the auction open
+  // forever on an Abacus-only chain.
+  const hasScannedDocuments = inputNeedsDocumentImages(base.input) ||
+    !!base.documentSummaryInputs?.some((group) => inputNeedsDocumentImages(group.parts))
+  const imageBlindChain = hasScannedDocuments && !configs.some((config) => llmProviderReadsImages(config.provider))
+  if (imageBlindChain) {
+    console.warn(`[reprocess] ${platform}:${externalId} has scanned documents but no configured model reads images — extracting from the text only`)
+    base = withoutDocumentImages(base)
+  }
+  const mustReadImages = hasScannedDocuments && !imageBlindChain
+  const readsDocuments = (config: LlmConfig) => !mustReadImages || llmProviderReadsImages(config.provider)
+  for (const config of configs.filter((candidate) => !readsDocuments(candidate))) {
+    console.warn(
+      `[reprocess] ${config.provider}/${config.model} cannot read the scanned documents of ${platform}:${externalId}, skipping it`,
+    )
+  }
+  const eligibleConfigs = configs
+    .map((config, index) => ({ config, index }))
+    .filter(({ config }) => readsDocuments(config))
+  const mapReduceConfig = base.documentSummaryInputs?.length ? configs.find(readsDocuments) : undefined
+
+  if (base.documentSummaryInputs?.length && mapReduceConfig) {
     // Map-reduce: no fallback chain here (unlike the loop below) — running
     // fallbackConfigs per-document would let a failing chain spend well past
     // the budget the caller computed (e.g. 5 calls on config A, then 5 more
@@ -152,7 +180,7 @@ export async function reprocessAuction(
       `[reprocess] map-reduce for ${platform}:${externalId} — ${documentsForMapPhase.length} document group(s) + 1 reduce call`,
     )
     const attemptStartedAt = Date.now()
-    const mapReduce = await runMapReduceExtraction(documentsForMapPhase, base.input!, llmConfig, {
+    const mapReduce = await runMapReduceExtraction(documentsForMapPhase, base.input!, mapReduceConfig, {
       onLlmAttempt,
       onLlmError: opts.onLlmError,
       onLlmCall: opts.onLlmCall,
@@ -165,27 +193,29 @@ export async function reprocessAuction(
     // parse state would fix both.
     mapCallFailed = mapReduce.failedMaps > 0
     mapReduceIncomplete = mapCallFailed || documentsForMapPhase.length < base.documentSummaryInputs.length
-    llmConfigUsed = llmConfig
+    llmConfigUsed = mapReduceConfig
     // Wall-clock across every map+reduce call, not one request — the
     // per-request onLlmCall callback above already recorded each call's own
     // duration/usage individually via recordLlmUsage (llm_usage_events).
     llmDurationMs = Date.now() - attemptStartedAt
   } else {
     let previousError: unknown
-    for (const [index, config] of configs.entries()) {
-      if (index > 0) {
+    for (const [attemptIndex, { config, index: configIndex }] of eligibleConfigs.entries()) {
+      if (configIndex > 0) {
         // Each fallback attempt is one more counted call. The caller reserved
-        // only the first, so reserve again or a failing chain overshoots the
-        // run budget; without room the chain ends as if this were its last
-        // model.
-        if (opts.reserveLlmCalls && opts.reserveLlmCalls(1) < 1) throw previousError
+        // only the first actual request, so reserve for later eligible
+        // providers. A skipped image-blind config doesn't spend a call.
+        if (attemptIndex > 0 && opts.reserveLlmCalls && opts.reserveLlmCalls(1) < 1) throw previousError
         // Rebuild rather than reuse base.input: nativeDocuments (gemini-native's
         // raw-PDF path vs. every other provider's rasterized images) depends on
         // which provider is actually being asked, and the fallback's provider
         // can differ from the one buildReprocessInput was first built for.
         const rebuilt = await buildReprocessInput(platform, externalId, priorEntry, config, { artifactState })
-        if (!rebuilt) break
-        base = rebuilt
+        if (!rebuilt) {
+          if (previousError) throw previousError
+          break
+        }
+        base = imageBlindChain ? withoutDocumentImages(rebuilt) : rebuilt
       }
       let attemptStarted = false
       let providerError: string | null = null
@@ -232,7 +262,7 @@ export async function reprocessAuction(
           })
         }
         if (isDailyQuotaError(err)) opts.onDailyQuotaExhausted?.(config)
-        const isLast = index === configs.length - 1
+        const isLast = attemptIndex === eligibleConfigs.length - 1
         if (isLast || !isLlmProviderUnavailable(err)) throw err
         previousError = err
         console.warn(
