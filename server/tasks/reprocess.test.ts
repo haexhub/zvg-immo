@@ -335,6 +335,198 @@ describe('reprocessAuction structured provenance', () => {
   })
 })
 
+describe('reprocessAuction with scanned documents', () => {
+  const abacus = { baseUrl: 'http://haex-abacus-proxy:8080/v1', model: 'ROUTE_LLM_LOW', provider: 'abacus-proxy' as const }
+  const vision = { baseUrl: 'https://api.example.test', apiKey: 'k', model: 'vision-model', provider: 'openai-compatible' as const }
+  const scannedBase = (): ReprocessInput => ({
+    fields: { propertyType: null, landAreaSqm: null, livingAreaSqm: null, rooms: null, units: null, securityDeposit: null },
+    input: { title: 'Testauktion', description: 'Beschreibung', pdfPageImages: ['AAAA'] },
+    documentSetChanged: false,
+    documentSetComplete: true,
+    artifactVersionId: 5,
+    photoSourceIndices: undefined,
+    auction: auction(),
+  })
+
+  it('extracts from the text only when no model in the chain reads images, and tells the model', async () => {
+    vi.mocked(extractByLlm).mockImplementation(async (_input, _config, opts) => {
+      opts?.onProviderAttempt?.()
+      return null
+    })
+
+    const result = await reprocessAuction(
+      'zvg-portal', '7265', undefined, abacus, '2026-08-02T11:00:00.000Z',
+      { artifactState: emptyArtifactState, prebuiltBase: scannedBase() },
+    )
+
+    expect(extractByLlm).toHaveBeenCalledTimes(1)
+    const [input, config] = vi.mocked(extractByLlm).mock.calls[0]!
+    expect(config).toBe(abacus)
+    expect(input.pdfPageImages).toBeNull()
+    expect(input.documentsUnreadable).toBe(true)
+    expect(result?.llmCalled).toBe(true)
+  })
+
+  it('skips an image-blind primary and lets the next model in the chain read the scan', async () => {
+    vi.mocked(prepareArchivedLlmDocuments).mockImplementationOnce(async (_auction, opts) => ({
+      input: { pdfPageImages: ['BBBB'] },
+      documentSetItems: [],
+      documentSetComplete: true,
+      artifactVersionId: opts.artifactVersionId,
+    }))
+    vi.mocked(extractByLlm).mockImplementation(async (_input, _config, opts) => {
+      opts?.onProviderAttempt?.()
+      return null
+    })
+
+    const result = await reprocessAuction(
+      'zvg-portal', '7265', undefined, abacus, '2026-08-02T11:00:00.000Z',
+      { artifactState: emptyArtifactState, prebuiltBase: scannedBase(), fallbackConfigs: [vision] },
+    )
+
+    expect(extractByLlm).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(extractByLlm).mock.calls[0]![1]).toBe(vision)
+    expect(vi.mocked(extractByLlm).mock.calls[0]![0].pdfPageImages).toEqual(['BBBB'])
+    expect(result?.llmConfigUsed).toBe(vision)
+  })
+
+  it('keeps scan pages omitted when rebuilding an image-blind fallback input', async () => {
+    const secondAbacus = { ...abacus, model: 'ROUTE_LLM_HIGH' }
+    vi.mocked(prepareArchivedLlmDocuments).mockImplementationOnce(async (_auction, opts) => ({
+      input: { pdfPageImages: ['BBBB'] },
+      documentSetItems: [],
+      documentSetComplete: true,
+      artifactVersionId: opts.artifactVersionId,
+    }))
+    let attempts = 0
+    vi.mocked(extractByLlm).mockImplementation(async (_input, _config, opts) => {
+      opts?.onProviderAttempt?.()
+      attempts++
+      if (attempts === 1) throw new Error('first Abacus profile unavailable')
+      return null
+    })
+    vi.mocked(isLlmProviderUnavailable).mockReturnValueOnce(true)
+
+    await reprocessAuction(
+      'zvg-portal', '7265', undefined, abacus, '2026-08-02T11:00:00.000Z',
+      { artifactState: emptyArtifactState, prebuiltBase: scannedBase(), fallbackConfigs: [secondAbacus] },
+    )
+
+    expect(extractByLlm).toHaveBeenCalledTimes(2)
+    const [fallbackInput, fallbackConfig] = vi.mocked(extractByLlm).mock.calls[1]!
+    expect(fallbackConfig).toBe(secondAbacus)
+    expect(fallbackInput.pdfPageImages).toBeNull()
+    expect(fallbackInput.documentsUnreadable).toBe(true)
+  })
+
+  it('propagates the last image-capable provider outage when remaining profiles are image-blind', async () => {
+    vi.mocked(extractByLlm).mockImplementation(async (_input, _config, opts) => {
+      opts?.onProviderAttempt?.()
+      throw new Error('vision provider unavailable')
+    })
+    vi.mocked(isLlmProviderUnavailable).mockReturnValueOnce(true)
+
+    await expect(reprocessAuction(
+      'zvg-portal', '7265', undefined, vision, '2026-08-02T11:00:00.000Z',
+      { artifactState: emptyArtifactState, prebuiltBase: scannedBase(), fallbackConfigs: [abacus] },
+    )).rejects.toThrow('vision provider unavailable')
+
+    expect(extractByLlm).toHaveBeenCalledTimes(1)
+  })
+
+  it('continues to a later image-capable fallback after skipping an image-blind profile', async () => {
+    const laterVision = { ...vision, model: 'later-vision-model' }
+    vi.mocked(prepareArchivedLlmDocuments).mockImplementationOnce(async (_auction, opts) => ({
+      input: { pdfPageImages: ['BBBB'] },
+      documentSetItems: [],
+      documentSetComplete: true,
+      artifactVersionId: opts.artifactVersionId,
+    }))
+    let attempts = 0
+    vi.mocked(extractByLlm).mockImplementation(async (_input, _config, opts) => {
+      opts?.onProviderAttempt?.()
+      attempts++
+      if (attempts === 1) throw new Error('first vision profile unavailable')
+      return null
+    })
+    vi.mocked(isLlmProviderUnavailable).mockReturnValueOnce(true)
+
+    const result = await reprocessAuction(
+      'zvg-portal', '7265', undefined, vision, '2026-08-02T11:00:00.000Z',
+      { artifactState: emptyArtifactState, prebuiltBase: scannedBase(), fallbackConfigs: [abacus, laterVision] },
+    )
+
+    expect(extractByLlm).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(extractByLlm).mock.calls.map((call) => call[1])).toEqual([vision, laterVision])
+    expect(vi.mocked(extractByLlm).mock.calls[1]![0].pdfPageImages).toEqual(['BBBB'])
+    expect(result?.llmConfigUsed).toBe(laterVision)
+  })
+
+  it('still uses an image-blind primary when the documents have a text layer', async () => {
+    vi.mocked(extractByLlm).mockImplementation(async (_input, _config, opts) => {
+      opts?.onProviderAttempt?.()
+      return null
+    })
+    const base = { ...scannedBase(), input: { title: 'Testauktion', description: 'Beschreibung', pdfText: 'Gutachten mit Text' } }
+
+    const result = await reprocessAuction(
+      'zvg-portal', '7265', undefined, abacus, '2026-08-02T11:00:00.000Z',
+      { artifactState: emptyArtifactState, prebuiltBase: base, fallbackConfigs: [vision] },
+    )
+
+    expect(vi.mocked(extractByLlm).mock.calls[0]![1]).toBe(abacus)
+    expect(result?.llmConfigUsed).toBe(abacus)
+  })
+
+  it('map-reduce on an image-blind chain drops scan-only groups and keeps the text ones', async () => {
+    vi.mocked(extractByLlm).mockImplementation(async (_input, _config, opts) => {
+      opts?.onProviderAttempt?.()
+      return null
+    })
+    const base: ReprocessInput = {
+      ...scannedBase(),
+      input: { title: 'Testauktion', description: 'Beschreibung' },
+      documentSummaryInputs: [
+        { label: 'Scan', parts: { pdfText: null, pdfPageImages: ['AAAA'], pdfBytes: null } },
+        { label: 'Text', parts: { pdfText: 'Text', pdfPageImages: null, pdfBytes: null } },
+      ],
+    }
+
+    await reprocessAuction(
+      'zvg-portal', '7265', undefined, abacus, '2026-08-02T11:00:00.000Z',
+      { artifactState: emptyArtifactState, prebuiltBase: base },
+    )
+
+    const inputs = vi.mocked(extractByLlm).mock.calls.map((call) => call[0])
+    expect(inputs.some((input) => input.pdfPageImages?.length)).toBe(false)
+    expect(inputs.filter((input) => input.pdfText === 'Text')).toHaveLength(1)
+  })
+
+  it('runs map-reduce with the first image-capable config when a group is scanned', async () => {
+    vi.mocked(extractByLlm).mockImplementation(async (_input, _config, opts) => {
+      opts?.onProviderAttempt?.()
+      return null
+    })
+    const base: ReprocessInput = {
+      ...scannedBase(),
+      input: { title: 'Testauktion', description: 'Beschreibung' },
+      documentSummaryInputs: [
+        { label: 'Scan', parts: { pdfText: null, pdfPageImages: ['AAAA'], pdfBytes: null } },
+        { label: 'Text', parts: { pdfText: 'Text', pdfPageImages: null, pdfBytes: null } },
+      ],
+    }
+
+    await reprocessAuction(
+      'zvg-portal', '7265', undefined, abacus, '2026-08-02T11:00:00.000Z',
+      { artifactState: emptyArtifactState, prebuiltBase: base, fallbackConfigs: [vision] },
+    )
+
+    const configsUsed = vi.mocked(extractByLlm).mock.calls.map((call) => call[1])
+    expect(configsUsed.length).toBeGreaterThan(0)
+    expect(configsUsed.every((config) => config === vision)).toBe(true)
+  })
+})
+
 describe('reprocessAuction without an LLM result on a changed document set', () => {
   const changedSetState = {
     latest: { id: 22, platform: 'zvg-portal', externalId: '7265', version: 2, setHash: 'new-set', documentCount: 1 },

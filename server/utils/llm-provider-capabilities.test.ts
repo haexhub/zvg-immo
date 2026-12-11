@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { llmProviderRequiresApiKey, supportsLlmProviderExecutionMode } from './llm-provider-capabilities'
+import { llmProviderReadsImages, llmProviderRequiresApiKey, supportsLlmProviderExecutionMode } from './llm-provider-capabilities'
 
 describe('llmProviderRequiresApiKey', () => {
   it('always requires a key for gemini-native, whose endpoint is Google-hosted', () => {
@@ -63,5 +63,16 @@ describe('supportsLlmProviderExecutionMode', () => {
     expect(supportsLlmProviderExecutionMode('gemini-native', 'batch')).toBe(true)
     expect(supportsLlmProviderExecutionMode('openai-compatible', 'batch', 'sk-test', 'https://api.openai.com/v1')).toBe(true)
     expect(supportsLlmProviderExecutionMode('openai-compatible', 'batch', 'sk-test', 'https://api.moonshot.ai/v1')).toBe(false)
+  })
+})
+
+describe('llmProviderReadsImages', () => {
+  it('is false only for the Abacus proxy, which drops image parts', () => {
+    expect(llmProviderReadsImages('abacus-proxy')).toBe(false)
+    expect(llmProviderReadsImages('claude-proxy')).toBe(true)
+    expect(llmProviderReadsImages('gemini-native')).toBe(true)
+    expect(llmProviderReadsImages('openai-compatible')).toBe(true)
+    expect(llmProviderReadsImages('openrouter')).toBe(true)
+    expect(llmProviderReadsImages(undefined)).toBe(true)
   })
 })

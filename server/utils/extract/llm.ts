@@ -39,6 +39,11 @@ export interface LlmInput {
    *  alone isn't enough — it's almost always a cover page, the facts sought
    *  are on later pages. */
   pdfPageImages?: string[] | null
+  /** The documents exist only as scans but the chosen model cannot read
+   *  images (see llmProviderReadsImages), so pdfPageImages was left out.
+   *  Tells the model so, instead of letting it infer from silence that the
+   *  documents are empty or "could not be evaluated". */
+  documentsUnreadable?: boolean
   /** Raw PDF bytes (base64) for providers with native document understanding
    *  (GeminiNativeProvider) — reads scans correctly without a rasterize/OCR
    *  step. Providers that don't support it ignore this field and fall back
@@ -192,6 +197,13 @@ export function buildParts(input: LlmInput): ContentPart[] {
   const usingDocumentPart = nativeDocuments.length > 0
   if (input.pdfText) {
     text.push(`Auszug aus Gutachten/Exposé (PDF):\n${compactDocumentText(input.pdfText, MAX_PDF_CHARS)}`)
+  }
+  if (input.documentsUnreadable) {
+    text.push(
+      'Hinweis: Ein oder mehrere Gutachten/Exposés liegen als Bild vor und wurden Dir nicht übergeben. ' +
+        'Leite daraus nichts ab und erfinde keine Angaben zu Zustand, Ausstattung oder Verkehrswert; ' +
+        'lasse Felder leer, die nur aus diesen Bildern hervorgehen, und stütze Dich auf Titel, Beschreibung und die übrigen Texte.',
+    )
   }
   if (input.pdfPageImages?.length && !usingDocumentPart) {
     text.push(
