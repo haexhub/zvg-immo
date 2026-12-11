@@ -6,8 +6,8 @@ const PROXY_TIMEOUT_MS = 20_000
 
 function readProxyConfig(): { baseUrl: string; token: string } {
   const config = useRuntimeConfig()
-  const baseUrl = String(config.abacusProxyUrl ?? '')
-  const token = String(config.abacusProxySetupToken ?? '')
+  const baseUrl = String(config.abacusProxyUrl ?? '').trim()
+  const token = String(config.abacusProxySetupToken ?? '').trim()
   if (!baseUrl) {
     throw createError({ statusCode: 503, statusMessage: 'Abacus-Proxy ist auf diesem Server nicht konfiguriert.' })
   }
