@@ -19,7 +19,16 @@ WORKDIR /app
 
 # poppler-utils provides pdftoppm, used by /api/zvg-thumb to render PDF previews.
 # wget is used by the healthcheck.
-RUN apk add --no-cache poppler-utils wget
+# tesseract-ocr + language packs (one per crawled country, see COUNTRY_LANGUAGES
+# in server/utils/extract/pdf-ocr.ts) read scanned Gutachten for LLM providers
+# that cannot take images. Alpine ships no modern Greek pack (only `grc`).
+RUN apk add --no-cache poppler-utils wget tesseract-ocr \
+    tesseract-ocr-data-eng tesseract-ocr-data-deu tesseract-ocr-data-swe \
+    tesseract-ocr-data-dan tesseract-ocr-data-fin tesseract-ocr-data-fra \
+    tesseract-ocr-data-ces tesseract-ocr-data-pol tesseract-ocr-data-por \
+    tesseract-ocr-data-hun tesseract-ocr-data-bul tesseract-ocr-data-est \
+    tesseract-ocr-data-lav tesseract-ocr-data-lit tesseract-ocr-data-slv \
+    tesseract-ocr-data-isl tesseract-ocr-data-hrv
 
 ENV NODE_ENV=production \
     NITRO_HOST=0.0.0.0 \

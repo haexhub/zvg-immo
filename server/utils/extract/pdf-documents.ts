@@ -12,7 +12,7 @@ export interface DocumentLlmParts {
   pdfDocuments?: Array<{ label: string; data: string }>
 }
 
-const SCANNED_PDF_TEXT_THRESHOLD = 200
+export const SCANNED_PDF_TEXT_THRESHOLD = 200
 const MAX_SCANNED_DOCUMENTS = 3
 const MAX_PAGES_PER_DOCUMENT = 8
 const MAX_RENDERED_PAGES = 20
