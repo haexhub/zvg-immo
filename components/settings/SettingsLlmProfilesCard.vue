@@ -381,8 +381,8 @@ onMounted(async () => {
         </Button>
       </div>
 
-      <SettingsClaudeFlow v-if="llmProfiles.some((profile) => profile.provider === 'claude-proxy')" />
-      <SettingsAbacusFlow v-if="llmProfiles.some((profile) => profile.provider === 'abacus-proxy')" />
+      <SettingsClaudeFlow />
+      <SettingsAbacusFlow />
     </CardContent>
   </Card>
 </template>
