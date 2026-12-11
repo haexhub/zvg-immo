@@ -41,10 +41,12 @@ describe('zvg-portal enrichOne', () => {
   it('surfaces the real failure reason instead of a bare "detail fetch failed"', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed', { cause: { code: 'ETIMEDOUT' } }) }))
 
-    const done = zvgPortalCrawler.enrichOne!({ ...auction }).catch((e: unknown) => e)
+    const target = { ...auction, sourceLandAreaSqm: 1220 }
+    const done = zvgPortalCrawler.enrichOne!(target).catch((e: unknown) => e)
     await vi.advanceTimersByTimeAsync(5_000)
 
     expect(await done).toMatchObject({ message: expect.stringContaining('fetch failed (ETIMEDOUT)') })
+    expect(target.sourceLandAreaSqm).toBe(1220)
   })
 
   it('does not retry a 4xx', async () => {
@@ -106,5 +108,12 @@ describe('zvg-portal enrichOne land area', () => {
     const target = { ...auction }
     await zvgPortalCrawler.enrichOne!(target)
     expect(target.sourceLandAreaSqm).toBe(1220)
+  })
+
+  it('clears a previous source value when a successful fetch excludes the parcel', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(detailHtml('<p>Wohnungsgrundbuch von X Blatt 9</p>'))))
+    const target = { ...auction, sourceLandAreaSqm: 1220 }
+    await zvgPortalCrawler.enrichOne!(target)
+    expect(target.sourceLandAreaSqm).toBeNull()
   })
 })
