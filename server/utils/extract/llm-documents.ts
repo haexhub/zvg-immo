@@ -12,7 +12,8 @@ import { readArchivedAuctionSnapshot } from '../archived-auction'
 import { detectImageExt, type ImageExt } from './image-bytes'
 import { doclingBaseUrl, markdownForPdf } from './docling'
 import { docxBufferToText } from './docx-text'
-import { buildDocumentLlmParts, buildDocumentSummaryInputs, MAP_REDUCE_DOCUMENT_THRESHOLD, type DocumentSummaryInput } from './pdf-documents'
+import { buildDocumentLlmParts, buildDocumentSummaryInputs, MAP_REDUCE_DOCUMENT_THRESHOLD, SCANNED_PDF_TEXT_THRESHOLD, type DocumentSummaryInput } from './pdf-documents'
+import { ocrPdfText } from './pdf-ocr'
 import { extractPdfTextFromBuffer, pdfHasTrustworthyEncoding } from './pdf-text'
 import { renderPdfPagesJpeg } from './pdf-render'
 import type { LlmInput } from './llm'
@@ -306,6 +307,9 @@ export async function prepareDocument(
     contentHash?: string | null
     /** Only archived/reprocessing documents pay the Docling conversion cost. */
     docling?: boolean
+    /** Recognize PDFs that have no text layer, for a provider that cannot
+     *  read the page images itself (see pdf-ocr.ts). */
+    ocr?: boolean
     country?: string | null
   },
 ): Promise<PreparedAttachmentDocument> {
@@ -337,6 +341,9 @@ export async function prepareDocument(
   // feeding the LLM homoglyph noise.
   if (format === 'pdf' && text && !(await pdfHasTrustworthyEncoding(bytes))) {
     text = null
+  }
+  if (format === 'pdf' && opts.ocr && (text?.trim().length ?? 0) < SCANNED_PDF_TEXT_THRESHOLD) {
+    text = (await ocrPdfText(bytes, { country: opts.country ?? opts.identity?.country })) ?? text
   }
   if (text?.trim() && opts.identity && opts.capturedAt) {
     await archiveDocumentText(text, opts.identity, attachment.proxyUrl, opts.capturedAt)
@@ -376,6 +383,7 @@ async function prepareArchivedDocumentSetItems(
     extraText?: string[]
     sourceAttachments?: readonly Attachment[]
     allowMapReduce?: boolean
+    ocr?: boolean
     country?: string | null
   } = { nativeDocuments: false },
 ): Promise<PreparedLlmDocuments> {
@@ -388,6 +396,7 @@ async function prepareArchivedDocumentSetItems(
         nativeDocuments: opts.nativeDocuments,
         contentHash: item.contentHash,
         docling,
+        ocr: opts.ocr,
         country: opts.country,
       })
     })
@@ -411,6 +420,8 @@ export async function prepareArchivedLlmDocuments(
      *  today's combined pdfText/pdfPageImages/pdfBytes behavior
      *  unconditionally, regardless of document count. */
     allowMapReduce?: boolean
+    /** OCR scanned PDFs — for providers that cannot read images. */
+    ocr?: boolean
   },
 ): Promise<PreparedLlmDocuments> {
   const extraText: string[] = []

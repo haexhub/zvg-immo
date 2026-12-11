@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Attachment, Auction } from '~/types/auction'
 import { downloadBlob, findLatestCapture, listDistinctCaptures, readDocumentSet } from '../storage-download'
 import { markdownForPdf } from './docling'
+import { ocrPdfText } from './pdf-ocr'
 
 // fetchPublicUrl resolves every upstream host before fetching; answer with a
 // public address so the stubbed fetch is reached without real DNS.
@@ -34,6 +35,7 @@ vi.mock('./pdf-text', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./pdf-text')>()
   return { ...actual, extractPdfTextFromBuffer: vi.fn(async () => 'PDF Wohnfläche 140 m²') }
 })
+vi.mock('./pdf-ocr', () => ({ ocrPdfText: vi.fn(async () => null) }))
 vi.mock('./pdf-render', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./pdf-render')>()
   return { ...actual, renderPdfPagesJpeg: vi.fn(async () => []) }
@@ -157,6 +159,8 @@ beforeEach(() => {
   vi.mocked(downloadBlob).mockResolvedValue(null)
   vi.mocked(markdownForPdf).mockReset()
   vi.mocked(markdownForPdf).mockResolvedValue(null)
+  vi.mocked(ocrPdfText).mockReset()
+  vi.mocked(ocrPdfText).mockResolvedValue(null)
 })
 
 describe('pickAllLlmDocumentAttachments', () => {
@@ -348,6 +352,49 @@ describe('prepareArchivedLlmDocuments', () => {
 
     expect(prepared.input.documentSummaryInputs).toBeUndefined()
     expect(prepared.input.pdfText).toContain('=== Dokument 0 ===')
+  })
+
+  describe('OCR for providers that cannot read images', () => {
+    const scan = () => {
+      vi.mocked(readDocumentSet).mockResolvedValue({ artifactVersionId: 30, items: [
+        { ordinal: 0, kind: 'document', label: 'Gutachten', filename: 'g.pdf', fileId: '1', sourceUrl: 'https://example.test/g.pdf', contentHash: 'pdf', contentType: 'application/pdf' },
+      ] })
+      vi.mocked(downloadBlob).mockResolvedValue(Buffer.from('%PDF-1.4\n%%EOF'))
+    }
+
+    it('uses the OCR text for a PDF without a text layer, in the auction country', async () => {
+      scan()
+      vi.mocked(ocrPdfText).mockResolvedValue('--- Seite 1 ---\nMarknadsvärde 180 000 KRONOR. ' + 'Bostadsrättslägenhet 60 kvm. '.repeat(10))
+
+      const prepared = await prepareArchivedLlmDocuments(auction(), { nativeDocuments: false, artifactVersionId: 30, ocr: true })
+
+      expect(prepared.input.pdfText).toContain('Marknadsvärde 180 000 KRONOR')
+      expect(prepared.input.pdfPageImages).toBeNull()
+      expect(vi.mocked(ocrPdfText).mock.calls[0]![1]).toMatchObject({ country: auction().country })
+    })
+
+    it('keeps the page images when OCR finds nothing', async () => {
+      scan()
+      const prepared = await prepareArchivedLlmDocuments(auction(), { nativeDocuments: false, artifactVersionId: 30, ocr: true })
+
+      expect(ocrPdfText).toHaveBeenCalledTimes(1)
+      expect(prepared.input.pdfText).toContain('PDF Wohnfläche 140 m²')
+    })
+
+    it('does not OCR unless the caller asks for it', async () => {
+      scan()
+      await prepareArchivedLlmDocuments(auction(), { nativeDocuments: false, artifactVersionId: 30 })
+
+      expect(ocrPdfText).not.toHaveBeenCalled()
+    })
+
+    it('does not OCR a PDF that already has enough text', async () => {
+      scan()
+      vi.mocked(markdownForPdf).mockResolvedValue('x'.repeat(500))
+      await prepareArchivedLlmDocuments(auction(), { nativeDocuments: false, artifactVersionId: 30, ocr: true })
+
+      expect(ocrPdfText).not.toHaveBeenCalled()
+    })
   })
 
   describe('with Docling configured', () => {

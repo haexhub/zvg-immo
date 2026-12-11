@@ -15,6 +15,7 @@ import { findLockedCandidates } from './reprocess-locked-candidates'
 import { isSafePathSegment } from '~/server/utils/path-segment'
 import { downloadImage, mimeTypeFor } from '~/server/utils/image-storage'
 import { normalizePhoto } from '~/lib/photo'
+import { llmProviderReadsImages } from '~/server/utils/llm-provider-capabilities'
 import { ensureEnabledCountriesLoaded, getEnabledCountryCodes, isCountryEnabled } from '~/server/crawlers/registry'
 
 const IMAGES_DIR = join(process.cwd(), '.cache_zvg', 'images')
@@ -391,6 +392,9 @@ export async function buildReprocessInput(
       nativeDocuments: usingNativeDoc,
       artifactVersionId: artifactState.latest?.id ?? null,
       allowMapReduce: opts.allowMapReduce,
+      // A model that drops images gets the scan as OCR text instead; one that
+      // reads images gets the page images and does its own reading.
+      ocr: !llmProviderReadsImages(llmConfig.provider),
     })
     documentSetComplete = documentParts.documentSetComplete
     artifactVersionId = documentParts.artifactVersionId
