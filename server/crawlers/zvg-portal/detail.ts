@@ -6,10 +6,53 @@ import { ZVG_BASE, UA } from './constants'
 import { decodeEntities, isZvgErrorBody, parseFileSize } from './text'
 import { describeFetchError, retryTransient, TransientUpstreamError } from '../transient-retry'
 import { classifyAttachment } from '~/server/utils/classify-attachment'
+import { parseAreaValue } from '~/server/utils/extract/sizes'
 
 export interface DetailInfo {
   attachments: Attachment[]
   description: string | null
+  /** Plot size from the Grundbuch rows; null when absent or not the object's own land. */
+  landAreaSqm: number | null
+}
+
+// Wohnungs-/Teileigentum: the Flurstück size is the whole parcel the unit
+// stands on, not land belonging to the unit.
+const SHARED_OWNERSHIP_RE = /Wohnungs(?:grund|eigentum)|Teileigentum|(?:Mit|Sonder)eigentum/i
+// Objekt/Lage starts with the object type ("Zweifamilienhaus: Straße 3, …").
+const NON_PLOT_OBJECT_RE = /^\s*(?:Eigentumswohnung|Wohnung|Teileigentum|(?:Tief)?[Gg]arage|Stellplatz)/i
+
+/**
+ * Plot size of the auctioned object from the portal's Grundbuch cell, one row
+ * per Flurstück: "Flur 06; Flurstück 6/2; Gebäude- und Freifläche, Wohnen,
+ * Wendalinusstraße; 1220 m²". Rows are summed. Only the ZVG portal lists the
+ * size like this, so this lives in its crawler and not in the shared text rules.
+ */
+export function parseGrundbuchLandAreaSqm(html: string): number | null {
+  const $ = load(html)
+  let rowArea: number | null = null
+  $('tr').each((_, tr) => {
+    const tds = $(tr).find('> td')
+    if (tds.length < 2 || !/^Grundbuch:?$/.test(tds.eq(0).text().trim())) return
+    const cell = tds.eq(1)
+    if (SHARED_OWNERSHIP_RE.test(cell.text())) return
+    let sum = 0
+    cell.find('p').each((_i, p) => {
+      const line = $(p).text().replace(/\s+/g, ' ').trim()
+      if (!/\bFlurst[üu]ck\b/i.test(line)) return
+      const area = parseAreaValue(line.slice(line.lastIndexOf(';') + 1))
+      if (area != null) sum += area
+    })
+    if (sum > 0) rowArea = sum
+    return false
+  })
+  if (rowArea == null) return null
+  const object = $('tr')
+    .filter((_, tr) => /^Objekt\/Lage:?$/.test($(tr).find('> td').first().text().trim()))
+    .first()
+    .find('> td')
+    .eq(1)
+    .text()
+  return NON_PLOT_OBJECT_RE.test(object) ? null : rowArea
 }
 
 const FETCH_TIMEOUT_MS = 20_000
@@ -99,7 +142,7 @@ export async function fetchDetailPage(
     if (cleaned.length > 0) description = cleaned
   }
 
-  return { attachments, description }
+  return { attachments, description, landAreaSqm: parseGrundbuchLandAreaSqm(html) }
 }
 
 export async function enrichInBatches<T extends DocumentIdentity>(
