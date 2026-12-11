@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Auction } from '~/types/auction'
 import { zvgPortalCrawler } from './index'
+import { parseGrundbuchLandAreaSqm } from './detail'
 
 vi.mock('~/server/utils/fetch-archive', () => ({ archiveDetailCapture: vi.fn() }))
 
@@ -55,5 +56,55 @@ describe('zvg-portal enrichOne', () => {
 
     expect(await done).toMatchObject({ message: expect.stringContaining('HTTP 404') })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+function detailHtml(grundbuch: string, objekt = '<strong>Zweifamilienhaus:</strong> Wendalinusstra&szlig;e 3, 66629 Freisen'): string {
+  return (
+    '<table><tr><td>Grundbuch:</td><td>' + grundbuch + '</td></tr>' +
+    '<tr><td>Objekt/Lage:</td><td>' + objekt + '</td></tr></table>'
+  )
+}
+
+describe('parseGrundbuchLandAreaSqm', () => {
+  const ROW = '<p>Flur 06; Flurst&uuml;ck 6/2; Geb&auml;ude- und Freifl&auml;che, Wohnen, Wendalinusstra&szlig;e; 1220 m&sup2;</p>'
+
+  it('reads the plot size from the Grundbuch row (saarland 0018 K 0010/2025)', () => {
+    const html = detailHtml('<p>Grundbuch von Haupersweiler Blatt 1484</p><p>Laufende Nr. 1 des Bestandsverzeichnisses</p>' + ROW)
+    expect(parseGrundbuchLandAreaSqm(html)).toBe(1220)
+  })
+
+  it('sums several Flurstück rows and understands thousands separators and hectares', () => {
+    const html = detailHtml(
+      '<p>Flur 1; Flurstück 3; Gebäude- und Freifläche; 1.220 m²</p><p>Flur 1; Flurstück 4; Landwirtschaftsfläche; 0,5 ha</p>',
+    )
+    expect(parseGrundbuchLandAreaSqm(html)).toBe(6220)
+  })
+
+  it('ignores lines without a Flurstück size', () => {
+    expect(parseGrundbuchLandAreaSqm(detailHtml('<p>Grundbuch von X Blatt 1</p>'))).toBeNull()
+  })
+
+  it('does not book the parcel of a Wohnungs-/Teileigentum as the unit\'s land', () => {
+    const html = detailHtml('<p>Wohnungsgrundbuch von X Blatt 9</p>' + ROW)
+    expect(parseGrundbuchLandAreaSqm(html)).toBeNull()
+  })
+
+  it('does not book the parcel for an Eigentumswohnung or a Garage', () => {
+    expect(parseGrundbuchLandAreaSqm(detailHtml(ROW, '<strong>Eigentumswohnung:</strong> Weg 1'))).toBeNull()
+    expect(parseGrundbuchLandAreaSqm(detailHtml(ROW, '<strong>Garage:</strong> Weg 1'))).toBeNull()
+  })
+
+  it('is null for a page without a Grundbuch row', () => {
+    expect(parseGrundbuchLandAreaSqm(DETAIL_HTML)).toBeNull()
+  })
+})
+
+describe('zvg-portal enrichOne land area', () => {
+  it('stores the Grundbuch plot size as the structured source value', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(detailHtml('<p>Flur 06; Flurstück 6/2; Gebäude- und Freifläche; 1220 m²</p>'))))
+    const target = { ...auction }
+    await zvgPortalCrawler.enrichOne!(target)
+    expect(target.sourceLandAreaSqm).toBe(1220)
   })
 })

@@ -11,6 +11,8 @@ const PLATFORM_ID = 'zvg-portal'
 function applyDetail(auction: Auction, info: DetailInfo, landAbk: string): void {
   auction.attachments = info.attachments
   auction.description = info.description
+  // Structured source value: wins over the text rules (see buildReprocessFields).
+  if (info.landAreaSqm != null) auction.sourceLandAreaSqm = info.landAreaSqm
   const photos = info.attachments.filter((a) => a.kind === 'photo')
   auction.photoCount = photos.length
   const firstFoto = photos[0]

@@ -408,3 +408,19 @@ describe('findLandAreaSqm — Tomtbeskrivning', () => {
     expect(findLandAreaSqm('Tomtbeskrivning: ca 1 331 kvm tomtmark')).toBe(1331)
   })
 })
+
+describe('"fläche gesamt" is not a plot label inside a compound', () => {
+  it('does not read Wohn-/Nutzfläche gesamt as the plot (zvg 0018 K 0010/2025)', () => {
+    const text = 'EG: Wohnung 1 bestehend aus 3 Zimmern (Wohnfläche gesamt ca. 82 m²)\nDG: Wohnung 2 (Wohnfläche ca. 47,7 m²)'
+    expect(findLandAreaSqm(text)).toBeNull()
+    expect(findTotalLandAreaSqm(text)).toBeNull()
+    expect(findLivingAreaSqm(text)).toBe(82)
+    expect(findLandAreaSqm('Nutzfläche gesamt 90 m²')).toBeNull()
+  })
+
+  it('still finds a standalone "Fläche gesamt" and the explicit plot labels', () => {
+    expect(findLandAreaSqm('Fläche gesamt 500 m²')).toBe(500)
+    expect(findLandAreaSqm('Gesamtfläche 500 m²')).toBe(500)
+    expect(findLandAreaSqm('Grundstücksgröße gesamt 1.220 m², Wohnfläche gesamt ca. 130 m²')).toBe(1220)
+  })
+})

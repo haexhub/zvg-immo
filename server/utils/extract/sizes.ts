@@ -173,7 +173,9 @@ const LAND_TOTAL_AREA_LABELS =
   '|(?:grundstück|grundstueck|liegenschaft|flurstück|flurstueck)\\s+gesamt(?:fläche|flaeche|areal)' +
   '|gesamt(?:e)?\\s+grundstücks(?:fläche|größe)|gesamt(?:e)?\\s+grundstuecks(?:flaeche|groesse)' +
   '|grundstücks(?:fläche|größe)\\s+gesamt|grundstuecks(?:flaeche|groesse)\\s+gesamt' +
-  '|gesamt(?:e)?\\s+(?:fläche|flaeche|areal)|fläche\\s+gesamt|flaeche\\s+gesamt' +
+  // "fläche gesamt" must start a word: unanchored it matched inside
+  // "Wohn-/Nutzfläche gesamt ca. 82 m²" and booked that area as the plot.
+  '|gesamt(?:e)?\\s+(?:fläche|flaeche|areal)|(?<![a-zäöüß])(?:fläche|flaeche)\\s+gesamt' +
   `|(?:${TOTAL_WORDS})\\s+(?:${LAND_LABELS})` +
   `|(?:${LAND_LABELS})\\s+(?:${TOTAL_WORDS})`
 const AREA_NOUNS =

@@ -90,6 +90,10 @@ Er ruft ausschließlich die bestehende `/api/settings/*`-API auf; neue
 Admin-Funktionen werden dort erst als eigenes, kuratiertes Tool aufgenommen.
 Einrichtung und Tool-Liste: `tools/admin-mcp/README.md`.
 
+## Extraktionsregeln: provider-neutral vs. providerspezifisch
+
+`extractByRules` (`server/utils/extract/rules.ts`, `sizes.ts`) sieht nur Titel und Beschreibung und kennt keinen Provider; seine Muster sind sprachbezogen und gelten für jeden Provider mit Text in dieser Sprache. Was nur ein Provider liefert (feste Seitenstruktur wie die ZVG-Grundbuchzeile `Flurstück …; 1220 m²`), gehört in dessen Crawler und wird als `source*`-Feld (`sourceLandAreaSqm`, …) gesetzt; `buildReprocessFields` zieht diese Werte den Textregeln vor. Wirkt für bestehende Auktionen erst nach dem nächsten Crawl/Enrich.
+
 ## Datensätze laden (Speicher)
 
 Nie die ganze Auktionstabelle in den Speicher holen: ein Voll-Load von ~54.000 Auktionen kostet ~330–530 MB Spitze und hält 220–350 MB, drei gleichzeitige ~1,5 GB — auf dem Host ohne Reserve führte das zu OOM-Kills der App. In `server/utils/auction-record.ts`: `iterateAuctionRecords` (gestreamt, feste Blockgröße) für reine Auswertungen/Zähler, `readAuctionRecordsByKeys` für eine bekannte Schlüsselliste, `createCandidateRecordLoader` für Läufe, die eine Kandidatenliste der Reihe nach abarbeiten (Reprocess). `readAuctionRecords`/`readAuctionRecordMap` materialisieren alles und laufen deshalb seriell durch ein Gate; kein Task nutzt sie mehr. Enrich liest zu Laufbeginn nur schlanke `StoredAuctionSummary` (Extraktion vorhanden, Fotozahl, gespeicherter Marktwert; gestreamt über `readStoredAuctionSummaries`) und je Auktion den vollen Record neu.
