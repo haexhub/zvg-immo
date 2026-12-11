@@ -33,8 +33,8 @@ Manuelle Reprocess-/Enrich-/External-Enrichment-Trigger rufen `runReprocessTask`
 | SettingsOutboundDeliveriesCard | GET `/api/settings/outbound-deliveries` | sync |
 | SettingsDisplayCard | GET/PUT `/api/settings/display` | sync |
 | ArchiveBrowser | GET `/api/settings/archive/{countries,regions,cases,documents}`, GET `.../archive/download/[id]`, DELETE `.../archive/countries/[code]` | sync |
-| SettingsClaudeFlow (nur in SettingsLlmProfilesCard, nur bei einem `claude-proxy`-Profil) | `/api/settings/claude/{status,login,code,reset,logout}` | sync, self-polling via `usePollWhileActive` solange ein Login-Flow aktiv ist |
-| SettingsAbacusFlow (nur in SettingsLlmProfilesCard, nur bei einem `abacus-proxy`-Profil) | GET `/api/settings/abacus/status`, POST `/api/settings/abacus/{login,reset,logout}` (→ `/setup/*` des Sidecars `haex-abacus-proxy`, `server/utils/abacus-proxy.ts`) | sync, self-polling solange der Device-Code-Login wartet; kein Code-Einfügen: E-Mail eingeben, URL + Code im Browser bestätigen |
+| SettingsClaudeFlow (nur in SettingsLlmProfilesCard, immer sichtbar — erst Account verknüpfen, dann Profil anlegen) | `/api/settings/claude/{status,login,code,reset,logout}` | sync, self-polling via `usePollWhileActive` solange ein Login-Flow aktiv ist |
+| SettingsAbacusFlow (nur in SettingsLlmProfilesCard, immer sichtbar) | GET `/api/settings/abacus/status`, POST `/api/settings/abacus/{login,reset,logout}` (→ `/setup/*` des Sidecars `haex-abacus-proxy`, `server/utils/abacus-proxy.ts`) | sync, self-polling solange der Device-Code-Login wartet; kein Code-Einfügen: E-Mail eingeben, URL + Code im Browser bestätigen |
 
 Provider `abacus-proxy` (Abo statt API-Key): der Sidecar `haex-abacus-proxy` (eigenes Repo, Compose-Service, Volume `abacus-creds`) startet pro Anfrage `abacusai -p` mit `CODELLM_DEVICE_CODE` und spricht OpenAI-Chat-Completions (`NUXT_ABACUS_PROXY_URL`, `NUXT_ABACUS_PROXY_SETUP_TOKEN`; Profil-Base-URL `http://haex-abacus-proxy:8080/v1`, Modell-IDs der CLI wie `ROUTE_LLM_LOW`). Nur sync, **keine Bilder** (Foto-/Scan-Teile werden verworfen), jede Anfrage verbraucht Plan-Credits.
 
