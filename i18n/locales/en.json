@@ -197,6 +197,7 @@
       "description": "Uses your Abacus.AI (ChatLLM) subscription through the CLI instead of an API key. Every request spends credits of your plan.",
       "loadingStatus": "Loading status…",
       "statusUnreachable": "Abacus proxy unreachable.",
+      "unconfigured": "The optional Abacus proxy is not configured.",
       "retry": "Try again",
       "statusLabel": "Status:",
       "notConnected": "Not connected",

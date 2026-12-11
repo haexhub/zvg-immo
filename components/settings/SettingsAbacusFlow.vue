@@ -68,6 +68,9 @@ onMounted(refreshStatus)
     </Button>
 
     <template v-else>
+      <p v-if="status.state === 'unconfigured'" class="text-sm text-muted-foreground">
+        {{ $t('settings.abacus.unconfigured') }}
+      </p>
       <Button v-if="abacusError" type="button" variant="outline" size="sm" @click="refreshStatus">
         {{ $t('settings.abacus.retry') }}
       </Button>
@@ -101,7 +104,7 @@ onMounted(refreshStatus)
         </Button>
       </div>
 
-      <div v-else class="space-y-3">
+      <div v-else-if="status.state !== 'unconfigured'" class="space-y-3">
         <template v-if="status.loggedIn">
           <p class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('settings.abacus.connected') }}</p>
           <p v-if="status.account?.email || status.account?.name" class="text-sm text-muted-foreground">
