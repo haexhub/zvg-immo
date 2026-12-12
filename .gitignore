@@ -28,3 +28,4 @@ graphify-out/
 
 # Repository-local git worktrees
 .worktrees/
+.envrc.local
