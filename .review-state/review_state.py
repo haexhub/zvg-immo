@@ -29,7 +29,6 @@ from pathlib import Path
 from typing import Any
 
 from ledger_lock import ledger_lock
-from review_state_cli import build_parser, status_lines
 
 SCHEMA_VERSION = 1
 DEFAULT_MIN_CONFIDENCE = 7
@@ -125,16 +124,6 @@ def _repo_file(file: str) -> Path | None:
     return path if path.is_file() else None
 
 
-def _canonical_file(file: str) -> str:
-    root = Path(_git("rev-parse", "--show-toplevel")).resolve()
-    path = (root / file).resolve()
-    if not path.is_relative_to(root):
-        raise LedgerError(f"{file}: path leaves the repository")
-    if path.exists() and not path.is_file():
-        raise LedgerError(f"{file}: path is not a file")
-    return path.relative_to(root).as_posix()
-
-
 def anchor_present(file: str, anchor: list[str]) -> bool:
     path = _repo_file(file)
     if path is None:
@@ -187,7 +176,7 @@ def parse_finding(raw: Any, index: int) -> dict[str, Any]:
     where = f"finding {index}"
     if not isinstance(raw, dict):
         raise LedgerError(f"{where}: must be an object")
-    file = _canonical_file(_require(raw, "file", str, where))
+    file = _require(raw, "file", str, where)
     anchor = normalize(_require(raw, "anchor", str, where))
     if not anchor or len(anchor) > MAX_ANCHOR_LINES:
         raise LedgerError(
@@ -198,8 +187,7 @@ def parse_finding(raw: Any, index: int) -> dict[str, Any]:
         raise LedgerError(f"{where}: `severity` must be 1 to 5")
     if not isinstance(confidence, int) or isinstance(confidence, bool) or not 0 <= confidence <= 10:
         raise LedgerError(f"{where}: `confidence` must be an integer from 0 to 10")
-    tag = raw.get("tag")
-    if not isinstance(tag, str) or tag not in TAGS:
+    if raw.get("tag") not in TAGS:
         raise LedgerError(f"{where}: `tag` must be one of {sorted(TAGS)}")
     start = _require(raw, "start_line", int, where)
     end = raw.get("end_line", start)
@@ -399,6 +387,53 @@ def _person(args: argparse.Namespace) -> str:
     return args.by or _git_config("user.name") or "operator"
 
 
+def _status_lines(ledger: dict[str, Any]) -> str:
+    rows = [f"scope {ledger['scope']}, round {ledger['round']}"]
+    for e in ledger["findings"]:
+        why = (
+            f" ({e['resolution']['by']}: {e['resolution']['reason']})"
+            if e.get("resolution")
+            else ""
+        )
+        where = f"{e['file']}:{e['start_line']}"
+        rows.append(f"{e['id']}  {e['status']:<8} s{e['severity']} {where}  {e['title']}{why}")
+    return "\n".join(rows)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--scope", help="ledger name; default: the current branch")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("prior", "status", "forget"):
+        sub.add_parser(name, parents=[common])
+    for name in ("reconcile", "record", "threads"):
+        cmd = sub.add_parser(name, parents=[common])
+        cmd.add_argument(
+            "--allow-dirty", action="store_true", help="compare with files that are not committed"
+        )
+        if name == "record":
+            cmd.add_argument("--min-confidence", type=int, default=DEFAULT_MIN_CONFIDENCE)
+            cmd.add_argument(
+                "--reviewed",
+                required=True,
+                metavar="SHA",
+                help="the commit the review was made against",
+            )
+    lnk = sub.add_parser("link", parents=[common])
+    lnk.add_argument("id")
+    lnk.add_argument("--thread", required=True)
+    for name in ("reject", "fix", "reopen"):
+        cmd = sub.add_parser(name, parents=[common])
+        cmd.add_argument("id")
+        cmd.add_argument("--by", help="who decided; default: git user.name")
+        if name != "reopen":
+            cmd.add_argument("--reason", required=name == "reject", default="")
+    return parser
+
+
 def _stdin_json() -> Any:
     try:
         return json.load(sys.stdin)
@@ -414,10 +449,10 @@ def run(args: argparse.Namespace) -> Any:
             return {"forgotten": path.name}
         ledger = load(path, args.scope)
         if args.command == "status":
-            return status_lines(ledger)
+            return _status_lines(ledger)
         if args.command == "prior":
             return prior(ledger)
-        if args.command in ("reconcile", "threads"):
+        if args.command in ("reconcile", "record", "threads"):
             _require_clean(args.allow_dirty)
         if args.command == "reconcile":
             result = reconcile(ledger)
@@ -429,7 +464,6 @@ def run(args: argparse.Namespace) -> Any:
             if not isinstance(raw, list):
                 raise LedgerError("stdin must be a JSON array of findings")
             findings = [parse_finding(item, i) for i, item in enumerate(raw)]
-            _require_clean(args.allow_dirty)
             if _reviewed_head(head) != head:
                 raise LedgerError("the branch moved while reading findings; review again")
             result = record(ledger, findings, args.min_confidence, head)
@@ -454,7 +488,7 @@ def run(args: argparse.Namespace) -> Any:
 
 def main(argv: list[str] | None = None) -> int:
     try:
-        result = run(build_parser(__doc__).parse_args(argv))
+        result = run(build_parser().parse_args(argv))
     except LedgerError as error:
         print(f"review-state: {error}", file=sys.stderr)
         return 2
