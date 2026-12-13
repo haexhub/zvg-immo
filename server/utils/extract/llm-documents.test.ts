@@ -4,6 +4,7 @@ import type { Attachment, Auction } from '~/types/auction'
 import { downloadBlob, findLatestCapture, listDistinctCaptures, readDocumentSet } from '../storage-download'
 import { markdownForPdf } from './docling'
 import { ocrPdfText } from './pdf-ocr'
+import { extractPdfTextFromBuffer } from './pdf-text'
 
 // fetchPublicUrl resolves every upstream host before fetching; answer with a
 // public address so the stubbed fetch is reached without real DNS.
@@ -386,6 +387,17 @@ describe('prepareArchivedLlmDocuments', () => {
       await prepareArchivedLlmDocuments(auction(), { nativeDocuments: false, artifactVersionId: 30 })
 
       expect(ocrPdfText).not.toHaveBeenCalled()
+    })
+
+    it('OCRs a PDF whose text layer replaced its letters by tildes', async () => {
+      scan()
+      vi.mocked(extractPdfTextFromBuffer).mockResolvedValueOnce('~~~~~~~ ~~~~~~~~ 20160,00 ~~~~~ '.repeat(20))
+      vi.mocked(ocrPdfText).mockResolvedValue('--- Seite 1 ---\nНачална цена 20160,00 евро. ' + 'Имот в град Бургас. '.repeat(10))
+
+      const prepared = await prepareArchivedLlmDocuments(auction(), { nativeDocuments: false, artifactVersionId: 30, ocr: true })
+
+      expect(prepared.input.pdfText).toContain('Начална цена')
+      expect(prepared.input.pdfText).not.toContain('~~~~')
     })
 
     it('does not OCR a PDF that already has enough text', async () => {
