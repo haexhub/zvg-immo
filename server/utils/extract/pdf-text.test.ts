@@ -151,6 +151,22 @@ describe('isBrokenTextLayer', () => {
   it('does not judge very short text', () => {
     expect(isBrokenTextLayer('~~~~ ~~~~')).toBe(false)
   })
+
+  it('applies the minimum visible-character threshold at 100 characters', () => {
+    expect(isBrokenTextLayer('~'.repeat(20) + 'a'.repeat(79))).toBe(false)
+    expect(isBrokenTextLayer('~'.repeat(20) + 'a'.repeat(80))).toBe(true)
+  })
+
+  it('applies the corruption threshold at exactly 20 percent', () => {
+    expect(isBrokenTextLayer('~'.repeat(19) + 'a'.repeat(81))).toBe(false)
+    expect(isBrokenTextLayer('~'.repeat(20) + 'a'.repeat(80))).toBe(true)
+  })
+
+  it('ignores whitespace when measuring the corruption share', () => {
+    const text = '~'.repeat(20) + 'a'.repeat(80)
+    expect(isBrokenTextLayer(`${text.slice(0, 20)} \n\t${text.slice(20)}`)).toBe(true)
+    expect(isBrokenTextLayer(`${'~'.repeat(19)} \n\t${'a'.repeat(81)}`)).toBe(false)
+  })
 })
 
 describe('fetchPdfBuffer resource bounds', () => {
