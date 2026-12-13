@@ -17,6 +17,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { encodePgm, parsePgm, rotatePgm } from './pgm-rotate'
 
 const exec = promisify(execFile)
 const CACHE_DIR = join(process.cwd(), '.cache_zvg', 'ocr')
@@ -30,6 +31,9 @@ export const MAX_OCR_PAGES = 20
 const OCR_SCALE_TO = '1700'
 const RENDER_TIMEOUT_MS = 120_000
 const PAGE_TIMEOUT_MS = 90_000
+const OSD_TIMEOUT_MS = 30_000
+/** Tesseract's own rule of thumb: below this the orientation guess is noise. */
+const MIN_ORIENTATION_CONFIDENCE = 2
 /** Less than this after OCR is noise, not a document. */
 const MIN_OCR_CHARS = 50
 
@@ -78,6 +82,35 @@ async function writeCache(path: string, text: string): Promise<void> {
   }
 }
 
+/** Degrees to rotate a page clockwise to make its text upright, from
+ *  tesseract's orientation detection (needs the `osd` data; 0 when it is
+ *  missing, the page has too little text or the guess is not confident). */
+export function parseOsdRotation(output: string): 0 | 90 | 180 | 270 {
+  const rotate = Number(output.match(/^Rotate:\s*(\d+)/m)?.[1])
+  const confidence = Number(output.match(/^Orientation confidence:\s*([\d.]+)/m)?.[1])
+  if (!(confidence >= MIN_ORIENTATION_CONFIDENCE)) return 0
+  return rotate === 90 || rotate === 180 || rotate === 270 ? rotate : 0
+}
+
+/** Scans arrive upside down or sideways (bcpea/94086 is rotated 180°) and
+ *  tesseract then returns confident-looking noise instead of nothing, so turn
+ *  the page upright first. Rewrites the PGM in place; never throws. */
+async function uprightPage(imagePath: string): Promise<void> {
+  try {
+    const { stdout } = await exec('tesseract', [imagePath, 'stdout', '--psm', '0', '-l', 'osd'], {
+      timeout: OSD_TIMEOUT_MS,
+      env: { ...process.env, OMP_THREAD_LIMIT: '1' },
+    }).catch((err: { stdout?: string }) => ({ stdout: err.stdout ?? '' }))
+    const degrees = parseOsdRotation(stdout)
+    if (degrees === 0) return
+    const image = parsePgm(await readFile(imagePath))
+    if (!image) return
+    await writeFile(imagePath, encodePgm(rotatePgm(image, degrees)))
+  } catch {
+    // Orientation is a best effort: recognize the page as rendered.
+  }
+}
+
 async function recognizePage(imagePath: string, languages: string): Promise<string> {
   const { stdout } = await exec('tesseract', [imagePath, 'stdout', '-l', languages, '--psm', '3'], {
     timeout: PAGE_TIMEOUT_MS,
@@ -101,7 +134,7 @@ export async function ocrPdfText(
   if (tesseractMissing) return null
   const languages = ocrLanguages(opts.country)
   const maxPages = opts.maxPages ?? MAX_OCR_PAGES
-  const key = createHash('sha256').update(pdf).update(`${languages}:${maxPages}`).digest('hex')
+  const key = createHash('sha256').update(pdf).update(`v2:${languages}:${maxPages}`).digest('hex')
   const cachePath = join(CACHE_DIR, `${key}.txt`)
   const cached = await readCache(cachePath)
   if (cached != null) return cached.trim().length >= MIN_OCR_CHARS ? cached : null
@@ -113,17 +146,18 @@ export async function ocrPdfText(
       await writeFile(pdfPath, pdf)
       await exec(
         'pdftoppm',
-        ['-gray', '-png', '-scale-to', OCR_SCALE_TO, '-f', '1', '-l', String(maxPages), pdfPath, join(dir, 'page')],
+        ['-gray', '-scale-to', OCR_SCALE_TO, '-f', '1', '-l', String(maxPages), pdfPath, join(dir, 'page')],
         { timeout: RENDER_TIMEOUT_MS },
       )
       const pages = (await readdir(dir))
-        .filter((name) => /^page-\d+\.png$/.test(name))
-        .sort((a, b) => Number(a.match(/^page-(\d+)\.png$/)![1]) - Number(b.match(/^page-(\d+)\.png$/)![1]))
+        .filter((name) => /^page-\d+\.pgm$/.test(name))
+        .sort((a, b) => Number(a.match(/^page-(\d+)\.pgm$/)![1]) - Number(b.match(/^page-(\d+)\.pgm$/)![1]))
       let language = languages
       const texts: string[] = []
       for (const name of pages) {
-        const pageNumber = Number(name.match(/^page-(\d+)\.png$/)![1])
+        const pageNumber = Number(name.match(/^page-(\d+)\.pgm$/)![1])
         let text: string
+        await uprightPage(join(dir, name))
         try {
           text = await recognizePage(join(dir, name), language)
         } catch (err) {
