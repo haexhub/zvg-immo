@@ -130,7 +130,7 @@ def save(path: Path, ledger: dict[str, Any]) -> None:
 def locked(path: Path) -> Iterator[None]:
     """Hold an OS lock for this scope across the ledger's read-modify-write cycle."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    lock_path = path.with_suffix(path.suffix + ".lock")
+    lock_path = path.with_suffix(".lock")
     with lock_path.open("a+b") as lock_file:
         if sys.platform == "win32":
             import msvcrt
