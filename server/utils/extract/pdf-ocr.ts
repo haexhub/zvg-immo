@@ -105,7 +105,9 @@ async function uprightPage(imagePath: string): Promise<void> {
     if (degrees === 0) return
     const image = parsePgm(await readFile(imagePath))
     if (!image) return
-    await writeFile(imagePath, encodePgm(rotatePgm(image, degrees)))
+    const rotatedPath = `${imagePath}.${randomUUID()}.tmp`
+    await writeFile(rotatedPath, encodePgm(rotatePgm(image, degrees)))
+    await rename(rotatedPath, imagePath)
   } catch {
     // Orientation is a best effort: recognize the page as rendered.
   }
