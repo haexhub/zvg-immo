@@ -62,6 +62,7 @@ class ReviewStateTests(unittest.TestCase):
     def raw_finding(self, anchor: str = "old_call()", **changes):
         finding = {
             "file": "code.py",
+            "key": "example-problem",
             "anchor": anchor,
             "title": "Example finding",
             "details": "A concrete behavior is wrong.",
@@ -215,14 +216,19 @@ class ReviewStateTests(unittest.TestCase):
                 "id": "RV-1",
                 "file": "code.py",
                 "title": "Example",
+                "details": "A concrete behavior is wrong.",
                 "tag": "bug",
                 "severity": 2,
+                "confidence": 9,
                 "start_line": 1,
                 "end_line": 1,
                 "status": review_state.OPEN,
                 "seen": 1,
+                "reopened": 0,
                 "anchor": ["old_call()"],
                 "fingerprint": "identity",
+                "problem_key": "example-problem",
+                "proposal": None,
             }
         ]
         ledger_path = review_state._ledger_path(scope)
@@ -240,7 +246,7 @@ class ReviewStateTests(unittest.TestCase):
         link.join(5)
         self.assertEqual(reject.exitcode, 0)
         self.assertEqual(link.exitcode, 0)
-        updated = review_state.load(ledger_path, scope)["findings"][0]
+        updated = review_state.load(ledger_path, review_state._scope_name(scope))["findings"][0]
         self.assertEqual(updated["status"], review_state.REJECTED)
         self.assertEqual(updated["thread"], "thread-1")
 
