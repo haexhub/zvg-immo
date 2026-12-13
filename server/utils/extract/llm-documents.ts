@@ -14,7 +14,7 @@ import { doclingBaseUrl, markdownForPdf } from './docling'
 import { docxBufferToText } from './docx-text'
 import { buildDocumentLlmParts, buildDocumentSummaryInputs, MAP_REDUCE_DOCUMENT_THRESHOLD, SCANNED_PDF_TEXT_THRESHOLD, type DocumentSummaryInput } from './pdf-documents'
 import { ocrPdfText } from './pdf-ocr'
-import { extractPdfTextFromBuffer, pdfHasTrustworthyEncoding } from './pdf-text'
+import { extractPdfTextFromBuffer, isBrokenTextLayer, pdfHasTrustworthyEncoding } from './pdf-text'
 import { renderPdfPagesJpeg } from './pdf-render'
 import type { LlmInput } from './llm'
 
@@ -340,6 +340,10 @@ export async function prepareDocument(
   // text at all so the caller falls back to rendering page images instead of
   // feeding the LLM homoglyph noise.
   if (format === 'pdf' && text && !(await pdfHasTrustworthyEncoding(bytes))) {
+    text = null
+  }
+  // Likewise a text layer whose letters were replaced by `~`/U+FFFD.
+  if (format === 'pdf' && text && isBrokenTextLayer(text)) {
     text = null
   }
   if (format === 'pdf' && opts.ocr && (text?.trim().length ?? 0) < SCANNED_PDF_TEXT_THRESHOLD) {

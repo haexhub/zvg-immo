@@ -205,6 +205,20 @@ export async function extractPdfTextFromBuffer(buf: Buffer): Promise<string | nu
 // catches it) but the result is homoglyph noise, not real text.
 const CJK_CID_ENCODING_RE = /RKSJ|UniGB|UniCNS|UniJIS|UniKS|EUC-|KSC/i
 
+/** Share of non-whitespace characters that are `~` or U+FFFD above which a PDF
+ *  text layer is treated as unusable. Ghostscript-converted scans (bcpea/95011)
+ *  keep a text layer in which every Cyrillic letter became `~`: it is long
+ *  enough to pass the scan check yet carries only digits and Latin snippets. */
+const BROKEN_TEXT_LAYER_SHARE = 0.2
+const BROKEN_TEXT_LAYER_MIN_CHARS = 100
+
+export function isBrokenTextLayer(text: string): boolean {
+  const visible = text.replace(/\s/g, '')
+  if (visible.length < BROKEN_TEXT_LAYER_MIN_CHARS) return false
+  const broken = visible.match(/[~\uFFFD]/g)?.length ?? 0
+  return broken / visible.length >= BROKEN_TEXT_LAYER_SHARE
+}
+
 /**
  * Whether this PDF's fonts look trustworthy, i.e. none uses a CJK CID
  * encoding — a strong signal that its text layer is bogus (see

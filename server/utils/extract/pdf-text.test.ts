@@ -17,7 +17,7 @@ vi.mock('~/server/crawlers/dga-ag/session', async (importOriginal) => {
 })
 
 // Imported after the mocks so the module under test picks up the mocked getDb/session.
-const { fetchPdfBuffer, pdfHasTrustworthyEncoding, pdfToText, pickAllPdfs, pickRelevantPdfs } =
+const { fetchPdfBuffer, isBrokenTextLayer, pdfHasTrustworthyEncoding, pdfToText, pickAllPdfs, pickRelevantPdfs } =
   await import('./pdf-text')
 const { getDgaAgSessionCookie } = await import('~/server/crawlers/dga-ag/session')
 
@@ -134,6 +134,22 @@ describe('pdfHasTrustworthyEncoding', () => {
 
   it('fails open on an unreadable PDF', async () => {
     await expect(pdfHasTrustworthyEncoding(FAKE_PDF)).resolves.toBe(true)
+  })
+})
+
+describe('isBrokenTextLayer', () => {
+  it('flags a layer whose letters were replaced by tildes', () => {
+    expect(isBrokenTextLayer('~~~~~~~ ~~~~~~~~ 20160,00 ~~~~~ 77061.501.366 ~~~~, ~~~~~ '.repeat(10))).toBe(true)
+    expect(isBrokenTextLayer('\uFFFD\uFFFD\uFFFD\uFFFD word '.repeat(40))).toBe(true)
+  })
+
+  it('keeps ordinary text, including the odd tilde', () => {
+    expect(isBrokenTextLayer('Der Verkehrswert beträgt ca. ~ 120.000 € laut Gutachten. '.repeat(10))).toBe(false)
+    expect(isBrokenTextLayer('Начална цена 20160,00 евро. '.repeat(10))).toBe(false)
+  })
+
+  it('does not judge very short text', () => {
+    expect(isBrokenTextLayer('~~~~ ~~~~')).toBe(false)
   })
 })
 
