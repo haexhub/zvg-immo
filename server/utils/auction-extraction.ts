@@ -1,6 +1,7 @@
 import type { Auction, AuctionExtraction } from '~/types/auction'
 import { normalizePhoto, sortCuratedPhotos } from '~/lib/photo'
 import { withDerivedExtractionFields } from './extract/merge-llm-result'
+import { applyAppraisalValue } from './list-price-market-value'
 
 /** Applies one structured extraction to an auction and derives display photos. */
 export function applyAuctionExtraction(
@@ -17,7 +18,10 @@ export function applyAuctionExtraction(
   })
 
   auction.extraction = photos.length > 0 ? { ...normalized, photos } : normalized
-  if (auction.currency == null && auction.marketValueEur == null && normalized.marketValueEur != null) {
+  if (
+    !applyAppraisalValue(auction, normalized) &&
+    auction.currency == null && auction.marketValueEur == null && normalized.marketValueEur != null
+  ) {
     auction.marketValueEur = normalized.marketValueEur
     auction.marketValueText = normalized.marketValueText ?? null
   }

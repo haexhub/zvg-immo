@@ -32,10 +32,6 @@ export function parseBgPrice(raw: number | null | undefined): number | null {
   return raw > 0 ? raw : null
 }
 
-export function formatBgPrice(value: number | null): string | null {
-  return value != null ? `${value.toLocaleString('de-DE', { maximumFractionDigits: 0 })} €` : null
-}
-
 /** The API returns genuine UTC timestamps ("2026-09-17T06:00:00Z") — unlike
  *  some other platforms' mislabeled local time, these convert correctly via
  *  Europe/Sofia. */

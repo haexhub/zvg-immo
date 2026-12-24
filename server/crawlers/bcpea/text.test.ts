@@ -3,7 +3,6 @@ import {
   buildAddress,
   clean,
   cleanMultiline,
-  formatPrice,
   isLandTitle,
   isNonPropertyTitle,
   parseAreaSqm,
@@ -51,16 +50,6 @@ describe('parsePrice', () => {
     expect(parsePrice('0.00 EUR')).toBeNull()
     expect(parsePrice(null)).toBeNull()
     expect(parsePrice(undefined)).toBeNull()
-  })
-})
-
-describe('formatPrice', () => {
-  it('formats with thousands separators and a trailing euro sign', () => {
-    expect(formatPrice(92480)).toBe('92.480 €')
-  })
-
-  it('returns null for null input', () => {
-    expect(formatPrice(null)).toBeNull()
   })
 })
 

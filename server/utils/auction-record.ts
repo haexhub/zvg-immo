@@ -7,6 +7,7 @@ import type {
   PlanningNotes,
   PhotoCategory,
 } from '~/types/auction'
+import { sanitizeStoredMarketValue } from './list-price-market-value'
 import type { Condition } from '~/lib/condition'
 import type { Feature } from '~/lib/features'
 import type { PropertyType } from '~/lib/property-type'
@@ -188,7 +189,7 @@ function extractionFromRow(row: AuctionRecordRow, photos: CuratedPhoto[]): Aucti
 
 function fromRow(row: AuctionRecordRow, photos: CuratedPhoto[]): AuctionRecord {
   const extraction = extractionFromRow(row, photos)
-  return {
+  const record: AuctionRecord = {
     detailsId: row.details_id == null ? null : Number(row.details_id),
     detailsVersion: row.details_version,
     artifactVersionId: row.artifact_version_id == null ? null : Number(row.artifact_version_id),
@@ -239,6 +240,8 @@ function fromRow(row: AuctionRecordRow, photos: CuratedPhoto[]): AuctionRecord {
       },
     },
   }
+  sanitizeStoredMarketValue(record.auction, extraction)
+  return record
 }
 
 async function attachPhotos(rows: AuctionRecordRow[]): Promise<AuctionRecord[]> {
