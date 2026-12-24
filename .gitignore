@@ -29,3 +29,9 @@ graphify-out/
 # Repository-local git worktrees
 .worktrees/
 .envrc.local
+
+# Python bytecode and Spec Kit extension caches (recreated by `spaex install`)
+__pycache__/
+.specify/extensions/*/.specify-dev/
+# Lists installed extensions; committed, it makes their install hooks skip a fresh checkout
+.specify/extensions/.registry
