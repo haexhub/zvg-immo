@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clean, formatBgDateText, formatBgPrice, parseBgAddress, parseBgPrice, stripBgHtml } from './text'
+import { clean, formatBgDateText, parseBgAddress, parseBgPrice, stripBgHtml } from './text'
 
 describe('clean', () => {
   it('collapses whitespace runs to single spaces', () => {
@@ -47,16 +47,6 @@ describe('parseBgPrice', () => {
     expect(parseBgPrice(-5)).toBeNull()
     expect(parseBgPrice(null)).toBeNull()
     expect(parseBgPrice(undefined)).toBeNull()
-  })
-})
-
-describe('formatBgPrice', () => {
-  it('formats with thousands separators and a trailing euro sign', () => {
-    expect(formatBgPrice(136000)).toBe('136.000 €')
-  })
-
-  it('returns null for null input', () => {
-    expect(formatBgPrice(null)).toBeNull()
   })
 })
 

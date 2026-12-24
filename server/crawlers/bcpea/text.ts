@@ -28,10 +28,6 @@ export function parsePrice(raw: string | null | undefined): number | null {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
-export function formatPrice(value: number | null): string | null {
-  return value != null ? `${value.toLocaleString('de-DE', { maximumFractionDigits: 0 })} €` : null
-}
-
 /** "52 558.00 кв.м" → 52558. */
 export function parseAreaSqm(raw: string | null | undefined): number | null {
   if (!raw) return null

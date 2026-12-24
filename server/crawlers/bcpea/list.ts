@@ -5,7 +5,6 @@ import { throttledFetch } from './fetch'
 import {
   buildAddress,
   clean,
-  formatPrice,
   isLandTitle,
   isNonPropertyTitle,
   parseAreaSqm,
@@ -122,10 +121,10 @@ export function mapItem(item: ListItem, platformId: string): Auction {
     authority: item.authority ?? '',
     title: item.title,
     address: buildAddress(item.settlement, item.street),
-    marketValueEur: price,
-    marketValueText: formatPrice(price),
-    // "Начална цена" (starting price) opens the bidding and doubles as the
-    // reserve — same convention as si/fi/hu/pl/boe/bg.
+    // The listing only publishes "Начална цена" (starting price); the market
+    // value comes from the appraisal via the LLM (list-price-market-value.ts).
+    marketValueEur: null,
+    marketValueText: null,
     startingBid: price,
     sourceLivingAreaSqm: land ? null : areaSqm,
     sourceLandAreaSqm: land ? areaSqm : null,
