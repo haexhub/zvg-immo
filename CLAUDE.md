@@ -96,7 +96,7 @@ Einrichtung und Tool-Liste: `tools/admin-mcp/README.md`.
 
 ## Marktwert bei Startpreis-Plattformen
 
-`bg-bcpea` und `bg-zapori` veröffentlichen nur den Startpreis: der Crawler setzt `startingBid`, nie einen Marktwert. Der Marktwert kommt allein aus dem Gutachten (LLM, `list-price-market-value.ts`); ohne Verkehrswert bleibt er leer. Ältere Zeilen mit Startpreis als Marktwert werden beim Lesen bereinigt; die direkten SQL-Lesepfade (Suche, Daten-API) zeigen sie korrekt erst nach dem nächsten Crawl.
+`bg-bcpea` und `bg-zapori` veröffentlichen nur den Startpreis: der Crawler setzt `startingBid`, nie einen Marktwert. Der Marktwert kommt allein aus dem Gutachten (LLM, `list-price-market-value.ts`); ohne Verkehrswert bleibt er leer. Ältere Zeilen mit Startpreis als Marktwert werden beim Lesen bereinigt; die direkten SQL-Lesepfade (Suche, Liste der Daten-API) zeigen sie korrekt erst nach dem nächsten Crawl.
 
 ## Gescannte Gutachten (kein Textlayer)
 
