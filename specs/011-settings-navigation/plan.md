@@ -22,15 +22,18 @@ Vue 3 / Nuxt 4, Tailwind 4, reka-ui, vue-i18n ohne Adress-Präfix. Vitest ohne K
   - `composables/settings/useCountryStatus.ts`: geteilter Länderstand, aus `SettingsCountryStatusOverview.vue` herausgezogen.
   - `composables/settings/useCountryStatusActions.ts`: Sammel-, Einzel- und Komplettläufe, ebenfalls herausgezogen.
   - `lib/settings-status.ts`: Balkenanteile, dringendster Zustand, Adress-Parameter lesen, Problemliste. Kein Kandidat vorhanden; die Logik steckt heute in der Komponente.
+  - `composables/settings/useCountrySources.ts` und `useAutomationSettings.ts`: aus den ersetzten Karten herausgezogen, weil je zwei Seiten sie brauchen.
+  - `lib/settings-nav.ts`: Bereiche und aktiver Eintrag der Navigation.
+  - `components/settings/`: `SettingsStatusSummary`, `SettingsStatusTable`, `SettingsRunIndicator`, `SettingsAutomationCard`, `SettingsLlmBudgetCard`.
   - `server/api/settings/status-error-reasons.get.ts` mit `server/utils/llm-error-reasons.ts`: KI-Gründe aus `llm_usage_events`. Kein Kandidat; `lastErrorMessages` im Länder-Endpunkt gilt nur für eine Tabellenseite.
 
 ## UI Building Blocks
 
 - **Reused as it is**: Button, Badge, Card, Checkbox, Input, Label, Select, Sheet, Table, Tabs, Accordion, Bestätigungsdialog.
-- **Extended**: nichts.
+- **Extended**: Bestätigungsdialog (`useConfirm.ts`, `ConfirmDialog.vue`): Titel und Knopftext wählbar, für Läufe, die Geld kosten statt Daten zu löschen.
 - **New** (alle mit Eintrag in `DESIGN.md`):
   - `components/ui/switch` (Ein/Aus mit Sofortwirkung; Checkbox bleibt für Formulare und Listen). Gibt es auch in haex-ui.
-  - `components/ui/status-bar`: gestapelter Balken; `Progress` kennt nur einen Wert.
+  - `components/settings/SettingsStatusBar.vue`: gestapelter Balken; `Progress` kennt nur einen Wert.
   - Layout `layouts/settings.vue` mit `components/settings/SettingsNav.vue`: `DESIGN.md` verbietet Seiten eine eigene äußere Struktur, darum ein Layout. Mit dem Entwurf freigegeben.
   - Token `info` für „In Arbeit“, hell und dunkel; ersetzt die festen Farben in `STATUS_COLORS`.
 
@@ -68,7 +71,7 @@ Nach jedem PR ist die Seite vollständig nutzbar.
 
 ## Prüfung
 
-Vitest für `lib/settings-status.ts` und den neuen Endpunkt; Lint, Typecheck, Build. Sichtprüfung aller Seiten hell und dunkel, bei 360 px und breit, mit lokaler Datenbank. Je PR Abgleich mit der Kartenliste in `CLAUDE.md`.
+Vitest für `lib/settings-status.ts` und den neuen Endpunkt; Lint, Typecheck, Build. Sichtprüfung aller Seiten hell und dunkel, bei 360 px und breit, gegen eine Mock-API. Je PR Abgleich mit der Kartenliste in `CLAUDE.md`.
 
 ## Constitution Check
 
