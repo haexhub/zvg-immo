@@ -5,16 +5,15 @@
   - It names tokens, components and layouts. It repeats no value: a colour,
     a length or a duration lives in the code and is referred to by its name.
   - Every component and layout carries the path where it lives.
-  - [OPEN: …] marks a rule the operator has not decided yet. The text next to
-    it says what the code does today; that is an observation, not a rule.
+  - A rule here is decided. Where the code does not follow it yet, the code
+    is wrong, not the rule.
 -->
 
 **Extends**: none. The components in `components/ui/` are shadcn-vue sources copied into this repository.
 
 ## 1. Character
 
-A search for foreclosure auctions across Europe: list, map and detail pages for the public, plus an admin area under `/settings`. The surface is neutral; colour marks the primary action, an error or a cancelled auction.
-[OPEN: Does this describe the intended character?]
+A search for foreclosure auctions across Europe: list, map and detail pages for the public, plus an admin area under `/settings`. The surface is neutral; colour marks the primary action, a state (success, warning, error) or a cancelled auction.
 
 ## 2. Colour and tokens
 
@@ -29,18 +28,24 @@ A search for foreclosure auctions across Europe: list, map and detail pages for 
 | `muted`, `muted-foreground` | skeletons, hints and secondary text |
 | `destructive` | errors, cancelled auctions, deleting |
 | `border`, `input`, `ring` | outlines, field borders, focus ring |
+| `success`, `warning` | outcome of an action, and states that need attention |
 | `chart-1` … `chart-5` | data series only; unused so far |
 | `sidebar-*` | shadcn defaults, unused so far |
 
-- **Success and warning have no token.** Success uses emerald or green palette classes (`pages/login.vue`, most cards in `components/settings/`), warnings use amber (`components/settings/SettingsOperationsCard.vue`, `components/Auction/DetailLocationSection.vue`). [OPEN: Add `success` and `warning` tokens and replace the palette classes?]
-- The favourite heart is a red palette class (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`). [OPEN: Own token, `destructive`, or an exception?]
-- Map layers and legends use literal colours that must match the map drawing. [OPEN: Confirm as an exception?]
-- Palette classes also appear outside maps, without a token (`components/LotPopover.vue`, `components/Auction/DetailOverviewSections.vue`, `components/Auction/LeisureTourismProfiles.vue`). [OPEN: Replace them with tokens, or name exceptions?]
+- State colours are tokens: `success`, `warning`, `destructive`. They are added to `assets/css/tailwind.css` with the first change that uses them; no palette class stands in for them.
+- Literal colours and palette classes are allowed only as listed under Exceptions.
 
 ## 3. Typography
 
 System UI font, set in `assets/css/tailwind.css`. Body and form text use `text-sm`, hints and metadata `text-xs`, both with `text-muted-foreground` when secondary. The sections of the auction detail page are an exception: `.detail-section-card` in `assets/css/tailwind.css` sets their text sizes and a stronger secondary colour.
-[OPEN: Which heading sizes are the rule for page, section and card titles?]
+
+Headings have three steps:
+
+| Step | Use it for | Classes |
+| ---- | ---------- | ------- |
+| page title | the one `h1` of a page | `text-2xl font-bold` |
+| section | `h2` inside a page | `text-lg font-semibold` |
+| card or sub-block | a titled block | `CardTitle`, or `text-sm font-semibold` |
 
 ## 4. Components
 
@@ -56,17 +61,11 @@ System UI font, set in `assets/css/tailwind.css`. Body and form text use `text-s
 | Popover, Sheet | floating panel, side panel | none | closes on Escape and outside click | `components/ui/popover`, `components/ui/sheet` |
 | Tabs, Accordion | switching or folding content | none | keyboard operable | `components/ui/tabs`, `components/ui/accordion` |
 | Table, Progress, Separator | data rows, progress, dividing line | none | none | `components/ui/table`, `components/ui/progress`, `components/ui/separator` |
+| Confirmation dialog | confirming a destructive action | none | closes on Escape, names what is lost | to be added under `components/ui/` |
 | DetailSectionCard | a section of the auction detail page | none | none | `components/DetailSectionCard.vue` |
 | TranslationPendingBadge | text whose translation is still running | none | none | `components/TranslationPendingBadge.vue` |
 
-Raw `<button>`, `<select>`, `<textarea>` and `<input>` elements still exist outside `components/ui/`:
-
-- buttons in the search bar segments and popovers, map legends and controls, `components/Auction/Card.vue`, `components/Auction/PhotoGallery.vue`, `components/Auction/LeisureTourismProfiles.vue`, `components/AuthStatus.vue`, `pages/objekt/[platform]/[id].vue` and some settings cards;
-- selects in `components/CurrencySwitcher.vue`, `components/LocaleSwitcher.vue`, `components/ThemeSwitcher.vue`;
-- radio and checkbox inputs in `components/Auction/DetailMap.client.vue`;
-- a textarea in `components/settings/SettingsMessageDetails.vue`.
-
-[OPEN: Which of these are to be replaced by shared components, and which stay as exceptions?]
+Raw `<button>`, `<select>`, `<textarea>` and `<input>` elements do not appear outside `components/ui/`, except in map overlays (see Exceptions).
 
 **A missing building block is added to the shared components and to this table first, then used.** It is not built locally in a page.
 
@@ -79,17 +78,26 @@ Raw `<button>`, `<select>`, `<textarea>` and `<input>` elements still exist outs
 | search | the search page | `SiteHeader` with search bar and filters, content | `layouts/search.vue` |
 
 A page uses one of these layouts and defines no outer structure of its own.
-[OPEN: Which maximum content widths and breakpoints are the rule?]
+
+Content has one of three maximum widths:
+
+| Width | Use it for |
+| ----- | ---------- |
+| `max-w-sm` | sign-in, sign-up and password forms |
+| `max-w-3xl` | reading and account pages |
+| `max-w-6xl` | data and admin pages |
+
+Responsive changes happen at the `sm` and `md` breakpoints.
 
 ## 6. Interaction and feedback
 
-- **Success**: shown inline next to the action; there is no toast component.
-- **Error of an action**: inline text in `destructive`, close to the action. `pages/search.vue` uses a bordered banner, a failed page or map shows a centred text (`components/Auction/MapPane.vue`). [OPEN: When inline text, when a banner?]
-- **Announcing errors**: some errors carry `role="alert"` (`components/Auction/ListPane.vue`, `pages/index.vue`, `pages/account.vue`, `pages/search.vue`, `pages/objekt/[platform]/[id].vue`), most do not (`pages/login.vue`, `pages/signup.vue`, `components/settings/`). [OPEN: Make `role="alert"` the rule for every error?]
-- **Wrong input**: text below the form or field. [OPEN: Validate while typing or on submit?]
+- **Success**: shown inline next to the action, in `success`; there is no toast component.
+- **Error of an action**: inline text in `destructive`, next to the action. A bordered banner only when the error concerns a whole list or page (`pages/search.vue`); a page or map that failed to load shows a centred text (`components/Auction/MapPane.vue`).
+- **Announcing errors**: every error message carries `role="alert"`.
+- **Wrong input**: reported on submit: the browser's own checks (`required`, `minlength`), then a message below the field or form. Nothing validates while typing or on leaving a field.
 - **Loading and empty**: `Loader2` spinning for an action, `animate-pulse` placeholders for the result list (`components/Auction/ListPane.vue`), a centred muted text for an empty list.
-- **Destructive action**: confirmed with `window.confirm` (`components/settings/ArchiveBrowser.vue`, `SettingsLawyersCard.vue`, `SettingsLlmProfilesCard.vue`, `pages/admin/auktion/[platform]/[id].vue`). [OPEN: Keep the browser dialog or add a shared dialog?]
-- **Delete buttons** look different: variant `destructive` (`ArchiveBrowser.vue`, `pages/admin/auktion/[platform]/[id].vue`), or neutral turning red on hover (`SettingsLlmProfilesCard.vue`, `SettingsLlmAssignmentsCard.vue`, `SettingsLawyersCard.vue`, `pages/account.vue`). [OPEN: Which one is the rule?]
+- **Destructive action**: confirmed in the shared confirmation dialog, not with `window.confirm`.
+- **Delete buttons**: always the `destructive` variant of Button, in list rows too.
 - **Keyboard and focus**: shared components show the `ring` token on keyboard focus.
 
 ## 7. Do and don't
@@ -100,7 +108,12 @@ A page uses one of these layouts and defines no outer structure of its own.
 
 ## 8. Exceptions
 
-None decided yet; candidates are marked `[OPEN: …]` above.
+| Place | What it may do differently | Why |
+| ----- | -------------------------- | --- |
+| Map drawing, layers, legends and controls (`components/Auction/Map.client.vue`, `DetailMap.client.vue`, `DetailMapLegend.vue`, `DetailMapMeasureControl.vue`, `MapBaseLayerToggle.vue`, `TourismLegend.vue`, `TourismVisitorLegend.vue`) | literal colours and raw form elements | colours must match the map drawing; controls sit on the map |
+| Favourite heart (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`) | a red palette class | a recognised symbol, not a state |
+| Title of the auction detail page | a larger `CardTitle` | it is the subject of the page |
+| Auction detail page | a content width of `max-w-7xl` | map and sections sit side by side |
 
 ## 9. Checks
 
