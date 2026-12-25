@@ -48,3 +48,23 @@ export function buildReprocessFields(
     ...priorLlmFields(documentSetChanged ? undefined : priorEntry),
   }
 }
+
+/** Fills areas and rooms an existing extraction lacks from what the crawler and
+ *  the text rules find now, so a parser fix also reaches auctions the LLM has
+ *  already analyzed. Never replaces a value. Rooms come only from the source
+ *  field: a missing one may mean the LLM refuted the rules' value. */
+export function fillExtractionGaps(auction: Auction, extraction: AuctionExtraction): AuctionExtraction {
+  if (extraction.landAreaSqm != null && extraction.livingAreaSqm != null && extraction.rooms != null) return extraction
+  const rules = extractByRules({ title: auction.title, description: auction.description })
+  const landAreaSqm = extraction.landAreaSqm ?? auction.sourceLandAreaSqm ?? rules.landAreaSqm
+  const livingAreaSqm = extraction.livingAreaSqm ?? auction.sourceLivingAreaSqm ?? rules.livingAreaSqm
+  const rooms = extraction.rooms ?? auction.sourceRooms ?? null
+  if (
+    landAreaSqm === extraction.landAreaSqm &&
+    livingAreaSqm === extraction.livingAreaSqm &&
+    rooms === extraction.rooms
+  ) return extraction
+  const hasType = extraction.propertyType != null && extraction.propertyType !== 'sonstiges'
+  const hasArea = landAreaSqm != null || livingAreaSqm != null
+  return { ...extraction, landAreaSqm, livingAreaSqm, rooms, confidence: hasType && hasArea ? 'high' : extraction.confidence }
+}

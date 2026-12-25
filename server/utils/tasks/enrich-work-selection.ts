@@ -8,6 +8,7 @@ import { loadRatesOrPegged } from '~/server/utils/exchange-rate'
 import { interleaveByPlatform } from '~/server/utils/interleave-by-platform'
 import { upstreamUpdatedSinceDetail, type readAuctionFetchStates } from '~/server/utils/auction-fetch-state'
 import type { readLatestArtifactVersions } from '~/server/utils/artifact-version-state'
+import { detailParserOutdated } from './detail-parser-epochs'
 import type { EnrichOptions } from './enrich-worker'
 
 const MAX_PHOTO_FAILURES = 3
@@ -100,7 +101,8 @@ export async function prepareEnrichWork({
   // here would miss Verkehrswerte that "just arrived" mid-run.
   let vwCache = await readVerkehrswertCache()
 
-  // Two independent reasons to (re)fetch detail: no detail fetch recorded
+  // Reasons to (re)fetch detail: the stored detail predates a parser fix
+  // (detail-parser-epochs.ts), the source changed, no detail fetch recorded
   // yet, OR the previous snapshot never recorded one (`detailFetchedAt`
   // absent) — meaning enrichOne either never ran or ran before the marker
   // existed and is due for a one-shot backfill. Once the marker is set, the
@@ -111,7 +113,7 @@ export async function prepareEnrichWork({
     if (!crawler?.enrichOne) return false
     const key = cacheKey(a.platform, a.externalId)
     const prev = fetchStates.get(key)
-    return scopedForce || !prev?.detailFetchedAt || upstreamUpdatedSinceDetail(a, prev)
+    return scopedForce || !prev?.detailFetchedAt || detailParserOutdated(a.platform, prev.detailFetchedAt) || upstreamUpdatedSinceDetail(a, prev)
   }
   const needsDocumentSetCheck = (a: Auction): boolean => {
     const key = cacheKey(a.platform, a.externalId)
