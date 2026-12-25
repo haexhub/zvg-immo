@@ -16,21 +16,6 @@ const PROFILE_KEYS = ['eigennutzung', 'wirtschaftlich'] as const
 const activeProfile = ref<(typeof PROFILE_KEYS)[number]>('eigennutzung')
 const current = computed(() => props.profiles[activeProfile.value])
 
-function selectProfile(key: (typeof PROFILE_KEYS)[number]): void {
-  activeProfile.value = key
-}
-
-function onTabKeydown(event: KeyboardEvent, key: (typeof PROFILE_KEYS)[number]): void {
-  const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-  if (direction === 0) return
-
-  event.preventDefault()
-  const nextIndex = (PROFILE_KEYS.indexOf(key) + direction + PROFILE_KEYS.length) % PROFILE_KEYS.length
-  const nextKey = PROFILE_KEYS[nextIndex]!
-  selectProfile(nextKey)
-  requestAnimationFrame(() => document.getElementById(`leisure-tourism-tab-${nextKey}`)?.focus())
-}
-
 function bandLabel(band: ProfileLabel): string {
   return t(`objektDetail.leisureTourismBand.${band}`)
 }
@@ -73,35 +58,14 @@ function formatCriterionValue(row: CriterionRow): string {
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div class="flex flex-wrap gap-2" role="tablist">
-      <ShadcnButton
-        v-for="key in PROFILE_KEYS"
-        :id="`leisure-tourism-tab-${key}`"
-        :key="key"
-        variant="plain"
-        size="none"
-        type="button"
-        role="tab"
-        :aria-selected="activeProfile === key"
-        :aria-controls="`leisure-tourism-panel-${key}`"
-        :tabindex="activeProfile === key ? 0 : -1"
-        class="justify-center rounded-full px-3 py-1 font-medium"
-        :class="activeProfile === key
-          ? 'bg-primary text-primary-foreground'
-          : 'bg-muted text-muted-foreground hover:bg-muted/70'"
-        @click="selectProfile(key)"
-        @keydown="onTabKeydown($event, key)"
-      >
+  <ShadcnTabs v-model="activeProfile" class="gap-4">
+    <ShadcnTabsList class="h-auto max-w-full flex-wrap">
+      <ShadcnTabsTrigger v-for="key in PROFILE_KEYS" :key="key" :value="key">
         {{ t(`objektDetail.leisureTourismProfile.${key}`) }}
-      </ShadcnButton>
-    </div>
+      </ShadcnTabsTrigger>
+    </ShadcnTabsList>
 
-    <div
-      :id="`leisure-tourism-panel-${activeProfile}`"
-      role="tabpanel"
-      :aria-labelledby="`leisure-tourism-tab-${activeProfile}`"
-    >
+    <ShadcnTabsContent :key="activeProfile" :value="activeProfile">
       <p v-if="current.label === 'keine_angaben'" class="text-sm text-muted-foreground">
         {{ t('objektDetail.leisureTourismUnavailable') }}
       </p>
@@ -118,6 +82,6 @@ function formatCriterionValue(row: CriterionRow): string {
         </dl>
         <p class="text-xs text-muted-foreground">{{ t('objektDetail.leisureTourismDisclaimer') }}</p>
       </div>
-    </div>
-  </div>
+    </ShadcnTabsContent>
+  </ShadcnTabs>
 </template>
