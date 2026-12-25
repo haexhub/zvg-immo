@@ -13,7 +13,7 @@ describe('parseBaDate', () => {
 
 describe('parseBamPrice', () => {
   it('parses a labeled amount, returning the native BAM figure', () => {
-    expect(parseBamPrice('Ukupna cijena iznosi 150.000,00 KM')).toEqual({
+    expect(parseBamPrice('Ukupna vrijednost iznosi 150.000,00 KM')).toEqual({
       bam: 150000,
       text: '150.000,00 KM',
     })
@@ -33,11 +33,10 @@ describe('parseBamPrice', () => {
     expect(parseBamPrice('tržišna vrijednost nekretnina utvrđena u iznosu od 71.442,00\nKM')?.text)
       .toBe('71.442,00 KM')
     expect(parseBamPrice('procijenjena vrijednost: 25.000,00 KM')?.text).toBe('25.000,00 KM')
-    expect(parseBamPrice('početna cijena iznosi 12.345,00 KM')?.text).toBe('12.345,00 KM')
   })
 
   it('skips labeled amounts below 1000 KM and moves on', () => {
-    const text = 'cijena takse 263,39 KM\nutvrđena vrijednost nekretnine 45.000,00 KM'
+    const text = 'taksa iznosi 263,39 KM\nutvrđena vrijednost nekretnine iznosi 45.000,00 KM'
     expect(parseBamPrice(text)?.text).toBe('45.000,00 KM')
   })
 
@@ -50,8 +49,16 @@ describe('parseBamPrice', () => {
     expect(parseBamPrice(text)?.text).toBe('236.800,00 KM')
   })
 
-  it('falls back to the first amount ≥ 1000 KM without a label', () => {
-    expect(parseBamPrice('iznos od 263,39 KM te iznos od 5.540,00 KM')?.text).toBe('5.540,00 KM')
+  it('never takes the claim or a sale-round minimum for the value', () => {
+    expect(parseBamPrice('radi naplate duga, v.sp. 35.419,78 KM')).toBeNull()
+    expect(parseBamPrice('vrijednost iznosi 79.333,44 KM. Ne može se prodati ispod polovine vrijednosti, tj. iznosa od 39.666,72 KM')?.bam).toBe(79333.44)
+  })
+
+  it('prefers the value of the share being sold, and gives up on unsummed parcels', () => {
+    const share =
+      'vrijednost cijele nekretnine iznosi 79.333,44 KM, a tržišna vrijednost suvlasničkog dijela izvršenika od 1/4, iznosi 19.833,36 KM.'
+    expect(parseBamPrice(share)?.bam).toBe(19833.36)
+    expect(parseBamPrice('procijenjene vrijednosti: parcela 1 iznosi 21.012,80 KM, parcela 2 iznosi 5357,70 KM')).toBeNull()
   })
 
   it('returns null when only small fee amounts are present', () => {
