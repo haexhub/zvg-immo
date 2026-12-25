@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Auction } from '~/types/auction'
 import { mergeStoredAuction } from './auction-merge'
 
@@ -95,5 +95,44 @@ describe('mergeStoredAuction', () => {
 
     expect(mergeStoredAuction(unconverted(), previous).marketValueEur).toBe(87_000)
     expect(mergeStoredAuction(auction({ marketValue: 2_000_000, currency: 'SEK' }), previous).marketValueEur).toBeNull()
+  })
+
+  describe('date and title from the detail page', () => {
+    const fetched = { detailFetchedAt: '2026-08-01T10:00:00.000Z' }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: new Date('2026-09-01T12:00:00.000Z') })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('keeps an upcoming date the list does not state', () => {
+      const previous = auction({ ...fetched, auctionDateIso: '2026-10-01T09:30:00.000Z', auctionDateText: '01.10.2026 09:30 Uhr' })
+      expect(mergeStoredAuction(auction(), previous)).toMatchObject({
+        auctionDateIso: '2026-10-01T09:30:00.000Z', auctionDateText: '01.10.2026 09:30 Uhr',
+      })
+    })
+
+    it('keeps the time of day when the list only names the same day', () => {
+      const previous = auction({ ...fetched, auctionDateIso: '2026-10-01T15:00:00.000Z' })
+      expect(mergeStoredAuction(auction({ auctionDateIso: '2026-10-01' }), previous).auctionDateIso).toBe('2026-10-01T15:00:00.000Z')
+    })
+
+    it.each([
+      ['a new date in the list', { auctionDateIso: '2026-11-05T10:00:00' }, '2026-10-01T09:30:00.000Z', '2026-11-05T10:00:00'],
+      ['a cancelled auction', { cancelled: true }, '2026-10-01T09:30:00.000Z', null],
+      ['a past date of an auction still listed', {}, '2026-08-20T09:30:00.000Z', null],
+    ])('does not restore the stored date over %s', (_case, listed, stored, expected) => {
+      const merged = mergeStoredAuction(auction(listed), auction({ ...fetched, auctionDateIso: stored }))
+      expect(merged.auctionDateIso).toBe(expected)
+    })
+
+    it('keeps the detail title only where the list title is generic', () => {
+      const previous = auction({ ...fetched, title: '3 Bed Semi-Detached House' })
+      const listed = (platform: string) => auction({ platform, title: 'Property For Sale' })
+      expect(mergeStoredAuction(listed('gb-auctionhouse'), previous).title).toBe('3 Bed Semi-Detached House')
+      expect(mergeStoredAuction(listed('test'), previous).title).toBe('Property For Sale')
+    })
   })
 })

@@ -2,6 +2,25 @@ import type { Auction } from '~/types/auction'
 import { normalizeAuctionDescription } from './description-normalization'
 import { storedEurConversion } from './exchange-rate'
 
+/** Platforms whose list only carries a generic title ("Property For Sale")
+ *  that the detail page replaces. */
+const DETAIL_TITLE_PLATFORMS = new Set(['bg-bulgarianhouse', 'dga-ag', 'gb-auctionhouse'])
+
+/** Restores a date, or its time of day, that only the detail page states. A
+ *  past date stays away: the source still lists the auction, so it is not over. */
+function keepDetailDate(next: Auction, previous: Auction): void {
+  const stored = previous.auctionDateIso
+  if (previous.detailFetchedAt == null || stored == null || next.cancelled) return
+  const listed = next.auctionDateIso
+  const onlyTimeMissing = listed != null &&
+    listed.slice(0, 10) === stored.slice(0, 10) &&
+    /^(?:T00:00(?::00(?:\.000)?)?Z?)?$/.test(listed.slice(10))
+  const upcoming = Date.parse(stored) >= Date.now()
+  if (!onlyTimeMissing && !(listed == null && upcoming)) return
+  next.auctionDateIso = stored
+  next.auctionDateText = previous.auctionDateText
+}
+
 /**
  * Keeps detail-only values when a cheap list crawl returns a partial auction.
  * Mutable fields such as currentBid deliberately remain authoritative on next.
@@ -22,6 +41,10 @@ export function mergeStoredAuction(next: Auction, previous: Auction): Auction {
   ) {
     next.description = previousDescription
   }
+  if (previous.title && (
+    !next.title || (previous.detailFetchedAt != null && DETAIL_TITLE_PLATFORMS.has(next.platform))
+  )) next.title = previous.title
+  keepDetailDate(next, previous)
   if (!next.caseNumber && previous.caseNumber) next.caseNumber = previous.caseNumber
   // Like caseNumber, some list crawls (pl, pt) leave the court empty
   // and only enrichOne fills it from the detail page.
