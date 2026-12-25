@@ -87,4 +87,37 @@ describe('eauction24 fetchAllListings', () => {
 
     await expect(fetchAllListings('gr-eauction24')).rejects.toThrow('blob store full')
   })
+
+  it('gives a page that stayed down one more try at the end of the run', async () => {
+    stubEauction((id, call) => (id === '2' && call === 1 ? 403 : 200))
+    const { fetchAllListings } = await import('./list')
+
+    const result = await fetchAllListings('gr-eauction24')
+
+    expect(result.auctions.map((a) => a.externalId)).toEqual(['1', '2'])
+    expect(result.complete).toBe(true)
+  })
+
+  it('takes the price as starting bid and the size as floor area of a flat', async () => {
+    const page = `<div class="auction-atttributes"><div><img alt="calendar"> 1980</div></div>
+<script type="application/ld+json">${JSON.stringify({
+      '@type': 'RealEstateListing',
+      name: 'Κατοικία 75 τ.μ. Δήμος Καλλιθέας σε πλειστηριασμό',
+      description: 'Διαμέρισμα στον 6ο όροφο.',
+      mainEntity: { floorSize: { value: 75 } },
+      offers: { price: 252000 },
+    })}</script>`
+    stubEauction(() => 200, () => page)
+    const { fetchAllListings } = await import('./list')
+
+    const [lot] = (await fetchAllListings('gr-eauction24')).auctions
+
+    expect(lot).toMatchObject({
+      startingBid: 252000,
+      marketValueEur: null,
+      sourceLivingAreaSqm: 75,
+      sourceLandAreaSqm: null,
+      description: 'Διαμέρισμα στον 6ο όροφο.\nΈτος κατασκευής: 1980',
+    })
+  })
 })
