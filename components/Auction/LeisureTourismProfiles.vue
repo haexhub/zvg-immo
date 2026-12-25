@@ -60,12 +60,12 @@ function formatCriterionValue(row: CriterionRow): string {
 <template>
   <ShadcnTabs v-model="activeProfile" class="gap-4">
     <ShadcnTabsList class="h-auto max-w-full flex-wrap">
-      <ShadcnTabsTrigger v-for="key in PROFILE_KEYS" :key="key" :value="key">
+      <ShadcnTabsTrigger v-for="key in PROFILE_KEYS" :key="key" :value="key" class="max-md:min-h-11">
         {{ t(`objektDetail.leisureTourismProfile.${key}`) }}
       </ShadcnTabsTrigger>
     </ShadcnTabsList>
 
-    <ShadcnTabsContent :key="activeProfile" :value="activeProfile">
+    <ShadcnTabsContent :key="activeProfile" :value="activeProfile" class="rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <p v-if="current.label === 'keine_angaben'" class="text-sm text-muted-foreground">
         {{ t('objektDetail.leisureTourismUnavailable') }}
       </p>
