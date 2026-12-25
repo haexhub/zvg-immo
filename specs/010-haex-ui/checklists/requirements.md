@@ -13,4 +13,4 @@
 ## Notes
 
 - Package and token names appear on purpose: they are the subject of the feature.
-- Acceptance scenario US1.3 (host colours against app colours) is left to decide during planning.
+- US1.3 decided on 2026-12-25: the host wins for the tokens it sends.
