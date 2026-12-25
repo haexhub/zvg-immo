@@ -4,6 +4,13 @@ import { parseOwnDetail, parseOnlineDetail } from './detail'
 /** Trimmed markup from a www.auctionhouse.co.uk/<region>/auction/lot/<id>
  *  page (verified live — traditional room/livestream auction template). */
 const OWN_FIXTURE = `
+<h4 class="h6 fw-bold guideprice"><span class="statuslink">*Guide | &#163;250,000+ (plus fees)</span></h4>
+<ul class="ps-3">
+  <li>Semi-Detached  House</li>
+  <li>4 Bedrooms</li>
+  <li><strong>Tenure</strong>: Freehold</li>
+</ul>
+<a href="/lot-image/971577?w=670"><img src="/lot-image/971577" alt="Floorplan" /></a>
 <p class="fw-bold auction-info-header">Auction Date</p>
 <p>Wed 29/07/2026</p>
 <p class="fw-bold auction-info-header">Auction Time</p>
@@ -44,7 +51,10 @@ const ONLINE_FIXTURE = `
 </p>
 </p>
 <h4>Description</h4>
-<p><p>The property comprises a ground floor three room flat situated within a purpose built building.
+<p><p><p>Online auction 11th - 12th January 2027</p>
+<p>The property comprises a ground floor three room flat situated within a purpose built building.</p>
+<p>The total approximate floor area, taken from the EPC is 90m2.</p>
+<p><b>IMPORTANT INFORMATION</b> Buying at auction is a contractual commitment.</p>
 </p>
 </p>
 <h4>Tenure</h4>
@@ -62,7 +72,7 @@ const ONLINE_FIXTURE = `
 <div id="carousel-lot-images" class="carousel carousel-disabled">
   <div class="carousel-inner">
     <div class="item active"><img src="https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770097_web_medium" data-src="https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770097_web_medium?v=1" alt="Lot Image" /></div>
-    <div class="item"><img src="https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770098_web_medium" alt="Lot Image" /></div>
+    <div class="item"><img src="data:image/png;base64,R0lGOD" data-src="https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770098_web_medium?v=2" alt="Lot Image" /></div>
   </div>
 </div>
 <iframe id="gMap" src="" data-src="https://www.google.com/maps/embed/v1/place?q=54.766552,-1.340293&amp;key=AIzaSyDUMMYKEY0000000000000000000"></iframe>`
@@ -76,9 +86,12 @@ describe('parseOwnDetail', () => {
     expect(d.description).toContain('Tenure\nFreehold')
     expect(d.description).not.toContain('Special Conditions of Sale')
     expect(d.photoUrls).toEqual([
-      'https://www.auctionhouse.co.uk/lot-image/906416?w=670',
-      'https://www.auctionhouse.co.uk/lot-image/909733?w=670',
+      'https://www.auctionhouse.co.uk/lot-image/906416?w=1200',
+      'https://www.auctionhouse.co.uk/lot-image/909733?w=1200',
+      'https://www.auctionhouse.co.uk/lot-image/971577?w=1200',
     ])
+    expect(d.propertyType).toBe('Semi-Detached House')
+    expect(d.bedrooms).toBe(4)
     expect(d.lat).toBeNull()
     expect(d.lng).toBeNull()
   })
@@ -91,12 +104,14 @@ describe('parseOnlineDetail', () => {
     expect(d.auctionDateText).toContain('Bidding Opens 27/07/2026 13:00')
     expect(d.auctionDateText).toContain('Closes 28/07/2026')
     expect(d.description).toContain('Location\nThe property is situated')
-    expect(d.description).toContain('Description\nThe property comprises')
+    expect(d.description).toContain('Description\nOnline auction 11th - 12th January 2027\nThe property comprises')
+    expect(d.description).toContain('floor area, taken from the EPC is 90m2')
+    expect(d.description).not.toContain('contractual commitment')
     expect(d.description).not.toContain('Administration Charge')
     expect(d.description).not.toContain('Special Conditions of Sale')
     expect(d.photoUrls).toEqual([
-      'https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770097_web_medium',
-      'https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770098_web_medium',
+      'https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770097?v=1',
+      'https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770098?v=2',
     ])
     expect(d.lat).toBeCloseTo(54.766552)
     expect(d.lng).toBeCloseTo(-1.340293)
@@ -108,8 +123,8 @@ describe('parseOnlineDetail', () => {
       '<div class="item"><img src="/asset-file-item/123" /></div><div class="item"><img src="https://cdn',
     )
     expect(parseOnlineDetail(html).photoUrls).toEqual([
-      'https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770097_web_medium',
-      'https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770098_web_medium',
+      'https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770097?v=1',
+      'https://cdn.eigpropertyauctions.co.uk/ams/images/96/auction/0/2770098?v=2',
     ])
   })
 })
