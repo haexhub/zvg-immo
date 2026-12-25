@@ -67,7 +67,7 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
   <div class="flex h-full flex-col md:h-auto md:max-h-[70vh]">
     <div class="flex-1 overflow-y-auto space-y-6 p-1 pr-4 pb-4">
       <div class="space-y-2">
-        <Label>{{ $t('filters.marketValue') }} ({{ currency }})</Label>
+        <ShadcnLabel>{{ $t('filters.marketValue') }} ({{ currency }})</ShadcnLabel>
         <div class="flex items-center gap-2">
           <Input v-model.lazy.number="priceMinDisplay" type="number" min="0" step="10000" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
           <span class="text-muted-foreground">–</span>
@@ -85,7 +85,7 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
       </div>
 
       <div class="space-y-2">
-        <Label>{{ $t('filters.landArea') }}</Label>
+        <ShadcnLabel>{{ $t('filters.landArea') }}</ShadcnLabel>
         <div class="flex items-center gap-2">
           <Input v-model.lazy.number="landAreaMin" type="number" min="0" step="50" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
           <span class="text-muted-foreground">–</span>
@@ -94,7 +94,7 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
       </div>
 
       <div class="space-y-2">
-        <Label>{{ $t('filters.livingArea') }}</Label>
+        <ShadcnLabel>{{ $t('filters.livingArea') }}</ShadcnLabel>
         <div class="flex items-center gap-2">
           <Input v-model.lazy.number="livingAreaMin" type="number" min="0" step="10" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
           <span class="text-muted-foreground">–</span>
@@ -103,7 +103,7 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
       </div>
 
       <div class="space-y-2">
-        <Label>{{ $t('filters.yearBuilt') }}</Label>
+        <ShadcnLabel>{{ $t('filters.yearBuilt') }}</ShadcnLabel>
         <div class="flex items-center gap-2">
           <Input v-model.lazy.number="yearBuiltMin" type="number" min="1800" step="1" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
           <span class="text-muted-foreground">–</span>
@@ -112,7 +112,7 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
       </div>
 
       <div class="space-y-2">
-        <Label>{{ $t('filters.renovationYear') }}</Label>
+        <ShadcnLabel>{{ $t('filters.renovationYear') }}</ShadcnLabel>
         <div class="flex items-center gap-2">
           <Input v-model.lazy.number="renovationYearMin" type="number" min="1800" step="1" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
           <span class="text-muted-foreground">–</span>
@@ -121,45 +121,45 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
       </div>
 
       <div v-if="categories.length" class="space-y-2">
-        <Label>{{ $t('filters.propertyType') }}</Label>
-        <Select v-model="categoryFilter">
-          <SelectTrigger class="w-full">
-            <SelectValue :placeholder="$t('filters.propertyTypePlaceholder')" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem :value="ALL_SCOPE">{{ $t('filters.allPropertyTypes') }}</SelectItem>
-            <SelectItem v-for="k in categories" :key="k.id" :value="k.id">
+        <ShadcnLabel>{{ $t('filters.propertyType') }}</ShadcnLabel>
+        <ShadcnSelect v-model="categoryFilter">
+          <ShadcnSelectTrigger class="w-full">
+            <ShadcnSelectValue :placeholder="$t('filters.propertyTypePlaceholder')" />
+          </ShadcnSelectTrigger>
+          <ShadcnSelectContent>
+            <ShadcnSelectItem :value="ALL_SCOPE">{{ $t('filters.allPropertyTypes') }}</ShadcnSelectItem>
+            <ShadcnSelectItem v-for="k in categories" :key="k.id" :value="k.id">
               {{ k.label }} ({{ k.count }})
-            </SelectItem>
-          </SelectContent>
-        </Select>
+            </ShadcnSelectItem>
+          </ShadcnSelectContent>
+        </ShadcnSelect>
       </div>
 
       <div v-if="platforms.length" class="space-y-2">
-        <Label>{{ $t('filters.platform') }}</Label>
+        <ShadcnLabel>{{ $t('filters.platform') }}</ShadcnLabel>
         <SearchFilterMultiSelect v-model="platformFilter" :options="platformOptions" :placeholder="$t('filters.allPlatforms')" />
       </div>
 
       <div class="space-y-2">
-        <Label>{{ $t('filters.condition') }}</Label>
+        <ShadcnLabel>{{ $t('filters.condition') }}</ShadcnLabel>
         <SearchFilterMultiSelect v-model="conditionFilter" :options="conditionOptions" :placeholder="$t('filters.allConditions')" />
       </div>
 
       <div class="space-y-2">
-        <Label>{{ $t('filters.features') }}</Label>
+        <ShadcnLabel>{{ $t('filters.features') }}</ShadcnLabel>
         <SearchFilterMultiSelect v-model="featuresFilter" :options="featureOptions" :placeholder="$t('filters.allFeatures')" />
       </div>
 
       <div class="space-y-2 pt-3 border-t">
-        <Label class="cursor-pointer">
-          <Checkbox v-model="onlyWithPhotos" /> {{ $t('filters.onlyWithPhotos') }}
-        </Label>
-        <Label class="cursor-pointer">
-          <Checkbox v-model="includeCancelled" /> {{ $t('filters.includeCancelled') }}
-        </Label>
-        <Label class="cursor-pointer">
-          <Checkbox v-model="hideRulesOnly" /> {{ $t('filters.hideRulesOnly') }}
-        </Label>
+        <ShadcnLabel class="flex cursor-pointer items-center gap-2">
+          <ShadcnCheckbox v-model="onlyWithPhotos" /> {{ $t('filters.onlyWithPhotos') }}
+        </ShadcnLabel>
+        <ShadcnLabel class="flex cursor-pointer items-center gap-2">
+          <ShadcnCheckbox v-model="includeCancelled" /> {{ $t('filters.includeCancelled') }}
+        </ShadcnLabel>
+        <ShadcnLabel class="flex cursor-pointer items-center gap-2">
+          <ShadcnCheckbox v-model="hideRulesOnly" /> {{ $t('filters.hideRulesOnly') }}
+        </ShadcnLabel>
       </div>
     </div>
   </div>

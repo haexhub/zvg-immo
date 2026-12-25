@@ -33,7 +33,7 @@ async function onSubmit(): Promise<void> {
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.forgot.title') }}</h1>
       <p class="text-sm text-muted-foreground">{{ $t('auth.forgot.intro') }}</p>
       <div class="space-y-1">
-        <Label for="email">{{ $t('auth.email') }}</Label>
+        <ShadcnLabel for="email">{{ $t('auth.email') }}</ShadcnLabel>
         <Input
           id="email"
           v-model="email"
@@ -43,9 +43,9 @@ async function onSubmit(): Promise<void> {
         />
       </div>
       <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
-      <Button type="submit" :disabled="pending" class="w-full">
+      <ShadcnButton type="submit" :disabled="pending" class="w-full">
         {{ pending ? $t('auth.forgot.submitting') : $t('auth.forgot.submit') }}
-      </Button>
+      </ShadcnButton>
       <NuxtLink to="/login" class="text-sm text-primary hover:underline">{{ $t('auth.forgot.backToLogin') }}</NuxtLink>
     </form>
   </main>

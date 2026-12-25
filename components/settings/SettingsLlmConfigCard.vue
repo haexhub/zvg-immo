@@ -58,11 +58,11 @@ onMounted(loadLlmConfig)
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.llm.title') }}</CardTitle>
-    </CardHeader>
-    <CardContent class="space-y-4">
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.llm.title') }}</ShadcnCardTitle>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">
         {{ $t('settings.llm.description') }}
       </p>
@@ -72,15 +72,15 @@ onMounted(loadLlmConfig)
 
       <form class="grid grid-cols-1 sm:grid-cols-2 gap-3" @submit.prevent="saveLlmConfig">
         <div v-for="kind in Object.keys(llmConfig)" :key="kind" class="space-y-1">
-          <Label>{{ llmKindLabel(kind) }}</Label>
+          <ShadcnLabel>{{ llmKindLabel(kind) }}</ShadcnLabel>
           <Input v-model="llmConfig[kind]" type="number" min="256" max="32768" step="1" />
         </div>
         <div class="sm:col-span-2">
-          <Button type="submit" :disabled="llmConfigSaveDisabled">
+          <ShadcnButton type="submit" :disabled="llmConfigSaveDisabled">
             {{ llmConfigPending ? $t('settings.llm.saving') : $t('settings.llm.save') }}
-          </Button>
+          </ShadcnButton>
         </div>
       </form>
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

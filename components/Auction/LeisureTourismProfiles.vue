@@ -104,13 +104,13 @@ function formatCriterionValue(row: CriterionRow): string {
         {{ t('objektDetail.leisureTourismUnavailable') }}
       </p>
       <div v-else class="space-y-3">
-        <Badge variant="outline" :class="bandClass(current.label)">{{ bandLabel(current.label) }}</Badge>
+        <ShadcnBadge variant="outline" :class="bandClass(current.label)">{{ bandLabel(current.label) }}</ShadcnBadge>
         <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
           <div v-for="row in criteriaRows" :key="row.key">
             <dt class="text-xs uppercase tracking-wide text-muted-foreground">{{ row.label }}</dt>
             <dd class="flex flex-wrap items-center gap-2 font-medium">
               <span>{{ formatCriterionValue(row) }}</span>
-              <Badge variant="outline" class="text-xs" :class="bandClass(row.criterion.band)">{{ bandLabel(row.criterion.band) }}</Badge>
+              <ShadcnBadge variant="outline" class="text-xs" :class="bandClass(row.criterion.band)">{{ bandLabel(row.criterion.band) }}</ShadcnBadge>
             </dd>
           </div>
         </dl>

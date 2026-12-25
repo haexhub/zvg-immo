@@ -41,7 +41,7 @@ async function onSubmit(): Promise<void> {
     <form v-else class="w-full max-w-sm space-y-4" @submit.prevent="onSubmit">
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.signup.title') }}</h1>
       <div class="space-y-1">
-        <Label for="email">{{ $t('auth.email') }}</Label>
+        <ShadcnLabel for="email">{{ $t('auth.email') }}</ShadcnLabel>
         <Input
           id="email"
           v-model="email"
@@ -51,7 +51,7 @@ async function onSubmit(): Promise<void> {
         />
       </div>
       <div class="space-y-1">
-        <Label for="password">{{ $t('auth.password') }}</Label>
+        <ShadcnLabel for="password">{{ $t('auth.password') }}</ShadcnLabel>
         <Input
           id="password"
           v-model="password"
@@ -62,9 +62,9 @@ async function onSubmit(): Promise<void> {
         />
       </div>
       <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
-      <Button type="submit" :disabled="pending" class="w-full">
+      <ShadcnButton type="submit" :disabled="pending" class="w-full">
         {{ pending ? $t('auth.signup.submitting') : $t('auth.signup.submit') }}
-      </Button>
+      </ShadcnButton>
       <p class="text-sm text-muted-foreground">
         {{ $t('auth.signup.hasAccount') }}
         <NuxtLink :to="`/login?redirect=${encodeURIComponent(redirectTarget())}`" class="text-primary hover:underline">{{ $t('auth.signup.loginLink') }}</NuxtLink>

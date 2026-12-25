@@ -8,7 +8,6 @@ import {
   AlertDialogRoot,
   AlertDialogTitle,
 } from 'reka-ui'
-import { Button } from '@/components/ui/button'
 import { answerConfirm, pendingConfirm } from '~/composables/useConfirm'
 
 // Leaving the page withdraws the question, so nothing is deleted afterwards.
@@ -27,11 +26,11 @@ watch(() => route.path, () => answerConfirm(false))
         <AlertDialogDescription class="text-sm text-muted-foreground">{{ pendingConfirm?.message }}</AlertDialogDescription>
         <div class="flex justify-end gap-2">
           <AlertDialogCancel as-child>
-            <Button type="button" variant="outline">{{ $t('confirmDialog.cancel') }}</Button>
+            <ShadcnButton type="button" variant="outline">{{ $t('confirmDialog.cancel') }}</ShadcnButton>
           </AlertDialogCancel>
           <!-- Not AlertDialogAction: that closes the dialog on its own, which
                would answer "no" before this handler answers "yes". -->
-          <Button type="button" :variant="pendingConfirm?.labels ? 'default' : 'destructive'" @click="answerConfirm(true)">{{ pendingConfirm?.labels?.confirm ?? $t('confirmDialog.confirm') }}</Button>
+          <ShadcnButton type="button" :variant="pendingConfirm?.labels ? 'default' : 'destructive'" @click="answerConfirm(true)">{{ pendingConfirm?.labels?.confirm ?? $t('confirmDialog.confirm') }}</ShadcnButton>
         </div>
       </AlertDialogContent>
     </AlertDialogPortal>

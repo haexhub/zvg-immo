@@ -47,19 +47,19 @@ onMounted(reload)
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.automation.limitsTitle') }}</CardTitle>
-    </CardHeader>
-    <CardContent>
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.automation.limitsTitle') }}</ShadcnCardTitle>
+    </ShadcnCardHeader>
+    <ShadcnCardContent>
       <form class="space-y-4" novalidate @submit.prevent="submit">
         <div v-if="error" class="flex items-center gap-2">
           <p role="alert" class="text-sm text-destructive">{{ error }}</p>
-          <Button v-if="!settings" type="button" variant="outline" size="sm" :disabled="pending" @click="reload">{{ $t('settings.automation.retry') }}</Button>
+          <ShadcnButton v-if="!settings" type="button" variant="outline" size="sm" :disabled="pending" @click="reload">{{ $t('settings.automation.retry') }}</ShadcnButton>
         </div>
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="space-y-2">
-            <Label for="llm-max-per-run">{{ $t('settings.automation.maxPerRunLabel') }}</Label>
+            <ShadcnLabel for="llm-max-per-run">{{ $t('settings.automation.maxPerRunLabel') }}</ShadcnLabel>
             <Input
               id="llm-max-per-run" v-model="maxPerRunDraft" type="number" min="1" :max="MAX_PER_RUN_LIMIT" step="1"
               :placeholder="String(settings?.llmMaxPerRunDefault ?? '')" :disabled="!settings || pending"
@@ -68,7 +68,7 @@ onMounted(reload)
             <p class="text-xs text-muted-foreground">{{ $t('settings.automation.maxPerRunHelp', { default: settings?.llmMaxPerRunDefault ?? '–' }) }}</p>
           </div>
           <div class="space-y-2">
-            <Label for="llm-concurrency">{{ $t('settings.automation.concurrencyLabel') }}</Label>
+            <ShadcnLabel for="llm-concurrency">{{ $t('settings.automation.concurrencyLabel') }}</ShadcnLabel>
             <Input
               id="llm-concurrency" v-model="concurrencyDraft" type="number" min="1" :max="CONCURRENCY_LIMIT" step="1"
               :placeholder="String(settings?.llmConcurrencyDefault ?? '')" :disabled="!settings || pending"
@@ -78,10 +78,10 @@ onMounted(reload)
           </div>
         </div>
         <div class="flex items-center gap-3">
-          <Button type="submit" size="sm" :disabled="!changed || pending">{{ $t('settings.automation.budgetSave') }}</Button>
+          <ShadcnButton type="submit" size="sm" :disabled="!changed || pending">{{ $t('settings.automation.budgetSave') }}</ShadcnButton>
           <p v-if="saved" class="text-sm text-success">{{ $t('settings.llm.saved') }}</p>
         </div>
       </form>
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

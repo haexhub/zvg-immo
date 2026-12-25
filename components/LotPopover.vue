@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Button } from '@/components/ui/button'
 import { formatAuctionDate } from '~/lib/auction-time'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { Navigation, Pagination, Keyboard } from 'swiper/modules'
@@ -166,11 +165,11 @@ const swiperModules = [Navigation, Pagination, Keyboard]
     </div>
 
     <div class="mb-2">
-      <Button as-child class="w-full">
+      <ShadcnButton as-child class="w-full">
         <a :href="`/objekt/${encodeURIComponent(auction.platform)}/${encodeURIComponent(auction.externalId)}`">
           {{ t('lotPopover.viewDetails') }}
         </a>
-      </Button>
+      </ShadcnButton>
     </div>
 
     <div class="border-t border-border pt-[0.4rem] text-xs">

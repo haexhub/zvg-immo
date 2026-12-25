@@ -37,8 +37,8 @@ const compactText = computed(() => (props.hasValue ? props.summary : props.label
 </script>
 
 <template>
-  <Popover v-if="isDesktop" v-model:open="open">
-    <PopoverTrigger as-child>
+  <ShadcnPopover v-if="isDesktop" v-model:open="open">
+    <ShadcnPopoverTrigger as-child>
       <button
         type="button"
         :class="[triggerClass, open ? 'bg-background shadow' : 'hover:bg-background/60']"
@@ -49,14 +49,14 @@ const compactText = computed(() => (props.hasValue ? props.summary : props.label
           <span class="block truncate text-sm text-muted-foreground">{{ summary }}</span>
         </template>
       </button>
-    </PopoverTrigger>
-    <PopoverContent :class="contentClass ?? 'w-lg p-5'" :align="align ?? 'start'">
+    </ShadcnPopoverTrigger>
+    <ShadcnPopoverContent :side-offset="8" :class="contentClass ?? 'w-lg p-5'" :align="align ?? 'start'">
       <slot />
-    </PopoverContent>
-  </Popover>
+    </ShadcnPopoverContent>
+  </ShadcnPopover>
 
-  <Sheet v-else v-model:open="open">
-    <SheetTrigger as-child>
+  <ShadcnSheet v-else v-model:open="open">
+    <ShadcnSheetTrigger as-child>
       <button
         type="button"
         :class="[triggerClass, open ? 'bg-background shadow' : 'hover:bg-background/60']"
@@ -67,14 +67,14 @@ const compactText = computed(() => (props.hasValue ? props.summary : props.label
           <span class="block truncate text-sm text-muted-foreground">{{ summary }}</span>
         </template>
       </button>
-    </SheetTrigger>
-    <SheetContent side="bottom" class="h-dvh max-h-dvh w-full gap-0 rounded-none border-t-0 p-0">
-      <SheetHeader class="border-b">
-        <SheetTitle>{{ label }}</SheetTitle>
-      </SheetHeader>
+    </ShadcnSheetTrigger>
+    <ShadcnSheetContent side="bottom" class="h-dvh max-h-dvh w-full gap-0 rounded-none border-t-0 p-0">
+      <ShadcnSheetHeader class="border-b">
+        <ShadcnSheetTitle>{{ label }}</ShadcnSheetTitle>
+      </ShadcnSheetHeader>
       <div class="min-h-0 flex-1 overflow-y-auto p-5">
         <slot />
       </div>
-    </SheetContent>
-  </Sheet>
+    </ShadcnSheetContent>
+  </ShadcnSheet>
 </template>

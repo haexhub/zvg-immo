@@ -3,7 +3,7 @@
 // country picks reuse the existing SearchLocationAutocomplete unchanged;
 // everything else (recent searches, nearby, country/region checkboxes) is
 // new, laid out below the input inside the same popover.
-import { Clock, MapPin } from 'lucide-vue-next'
+import { Clock, MapPin } from '@lucide/vue'
 import type { CountryEntry } from '~/server/crawlers/registry'
 import { useRecentSearches } from '~/composables/useRecentSearches'
 
@@ -141,7 +141,7 @@ function pickRecent(entry: { label: string; query: Record<string, string> }): vo
           :key="c.code"
           class="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-muted/50"
         >
-          <Checkbox
+          <ShadcnCheckbox
             :model-value="selectedCountries.includes(c.code)"
             @update:model-value="emit('toggle-country', c.code)"
           />
@@ -158,7 +158,7 @@ function pickRecent(entry: { label: string; query: Record<string, string> }): vo
           :key="r.key"
           class="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-muted/50"
         >
-          <Checkbox
+          <ShadcnCheckbox
             :model-value="selectedRegionKeys.includes(r.key)"
             @update:model-value="emit('toggle-region', r.key)"
           />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pencil, Plus } from 'lucide-vue-next'
+import { Pencil, Plus } from '@lucide/vue'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import type { AdminLawyer } from '~/server/api/settings/lawyers/index.get'
 
@@ -47,14 +47,14 @@ onMounted(loadLawyers)
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.lawyers.title') }}</CardTitle>
-      <CardAction>
-        <Button type="button" size="sm" @click="edit(null)"><Plus class="h-4 w-4" /> {{ $t('settings.lawyers.add') }}</Button>
-      </CardAction>
-    </CardHeader>
-    <CardContent class="space-y-4">
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.lawyers.title') }}</ShadcnCardTitle>
+      <ShadcnCardAction>
+        <ShadcnButton type="button" size="sm" @click="edit(null)"><Plus class="h-4 w-4" /> {{ $t('settings.lawyers.add') }}</ShadcnButton>
+      </ShadcnCardAction>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">{{ $t('settings.lawyers.description') }}</p>
       <p v-if="listError" role="alert" class="text-sm text-destructive">{{ listError }}</p>
       <p v-if="toggleError" role="alert" class="text-sm text-destructive">{{ toggleError }}</p>
@@ -67,18 +67,18 @@ onMounted(loadLawyers)
             <p v-if="lawyer.firm" class="break-words text-xs text-muted-foreground">{{ lawyer.firm }}</p>
           </div>
           <p class="min-w-0 flex-1 basis-40 text-sm text-muted-foreground tabular-nums">{{ coreData(lawyer) }}</p>
-          <Label class="flex w-32 items-center gap-2 font-normal" :class="{ 'text-muted-foreground': !lawyer.active }">
-            <Switch :model-value="lawyer.active" :disabled="togglePending || listPending" @update:model-value="(active: boolean) => setActive(lawyer, active)" />
+          <ShadcnLabel class="flex w-32 items-center gap-2 font-normal" :class="{ 'text-muted-foreground': !lawyer.active }">
+            <ShadcnSwitch :model-value="lawyer.active" :disabled="togglePending || listPending" @update:model-value="(active: boolean) => setActive(lawyer, active)" />
             {{ lawyer.active ? $t('settings.lawyers.active') : $t('settings.lawyers.inactive') }}
-          </Label>
-          <Button type="button" variant="outline" size="sm" :aria-label="$t('settings.editPanel.editNamed', { name: lawyer.name })" @click="edit(lawyer)">
+          </ShadcnLabel>
+          <ShadcnButton type="button" variant="outline" size="sm" :aria-label="$t('settings.editPanel.editNamed', { name: lawyer.name })" @click="edit(lawyer)">
             <Pencil class="h-4 w-4" /> {{ $t('settings.editPanel.edit') }}
-          </Button>
+          </ShadcnButton>
         </li>
       </ul>
       <p v-else-if="lawyers" class="text-sm text-muted-foreground">{{ $t('settings.lawyers.empty') }}</p>
 
       <SettingsLawyerPanel ref="panel" @saved="onChanged('saved')" @deleted="onChanged('deleted')" />
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

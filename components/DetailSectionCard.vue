@@ -11,16 +11,16 @@ defineProps<{
 </script>
 
 <template>
-  <Card class="detail-section-card gap-5">
-    <CardHeader>
-      <CardTitle class="text-xl font-semibold leading-tight md:text-2xl"><slot name="title">{{ title }}</slot></CardTitle>
-      <CardDescription v-if="subtitle || $slots.subtitle" class="text-sm leading-relaxed text-foreground/80 md:text-base">
+  <ShadcnCard class="detail-section-card gap-5">
+    <ShadcnCardHeader>
+      <ShadcnCardTitle class="text-xl font-semibold leading-tight md:text-2xl"><slot name="title">{{ title }}</slot></ShadcnCardTitle>
+      <ShadcnCardDescription v-if="subtitle || $slots.subtitle" class="text-sm leading-relaxed text-foreground/80 md:text-base">
         <slot name="subtitle">{{ subtitle }}</slot>
-      </CardDescription>
-      <CardAction v-if="$slots.action"><slot name="action" /></CardAction>
-    </CardHeader>
-    <CardContent class="text-base leading-relaxed text-card-foreground md:text-lg">
+      </ShadcnCardDescription>
+      <ShadcnCardAction v-if="$slots.action"><slot name="action" /></ShadcnCardAction>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="text-base leading-relaxed text-card-foreground md:text-lg">
       <slot />
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

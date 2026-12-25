@@ -163,32 +163,32 @@ function formatPrecip(n: number): string {
       <Chart type="bar" :data="chartData" :options="chartOptions" />
     </div>
     <div class="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead class="whitespace-nowrap">{{ $t('objektDetail.climateMonth') }}</TableHead>
-            <TableHead v-for="(label, i) in monthLabels" :key="i" class="text-right tabular-nums">{{ label }}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow>
-            <TableCell class="whitespace-nowrap font-medium">{{ $t('objektDetail.climateTempMax') }}</TableCell>
-            <TableCell v-for="m in normals.months" :key="m.month" class="text-right tabular-nums">{{ formatTemp(m.tempMaxAvgC) }}</TableCell>
-          </TableRow>
-          <TableRow>
-            <TableCell class="whitespace-nowrap font-medium">{{ $t('objektDetail.climateTempMean') }}</TableCell>
-            <TableCell v-for="m in normals.months" :key="m.month" class="text-right tabular-nums">{{ formatTemp(m.tempMeanAvgC) }}</TableCell>
-          </TableRow>
-          <TableRow>
-            <TableCell class="whitespace-nowrap font-medium">{{ $t('objektDetail.climateTempMin') }}</TableCell>
-            <TableCell v-for="m in normals.months" :key="m.month" class="text-right tabular-nums">{{ formatTemp(m.tempMinAvgC) }}</TableCell>
-          </TableRow>
-          <TableRow>
-            <TableCell class="whitespace-nowrap font-medium">{{ $t('objektDetail.climatePrecipitation') }}</TableCell>
-            <TableCell v-for="m in normals.months" :key="m.month" class="text-right tabular-nums">{{ formatPrecip(m.precipitationAvgMm) }}</TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
+      <ShadcnTable>
+        <ShadcnTableHeader>
+          <ShadcnTableRow>
+            <ShadcnTableHead class="whitespace-nowrap">{{ $t('objektDetail.climateMonth') }}</ShadcnTableHead>
+            <ShadcnTableHead v-for="(label, i) in monthLabels" :key="i" class="text-right tabular-nums">{{ label }}</ShadcnTableHead>
+          </ShadcnTableRow>
+        </ShadcnTableHeader>
+        <ShadcnTableBody>
+          <ShadcnTableRow>
+            <ShadcnTableCell class="whitespace-nowrap font-medium">{{ $t('objektDetail.climateTempMax') }}</ShadcnTableCell>
+            <ShadcnTableCell v-for="m in normals.months" :key="m.month" class="text-right tabular-nums">{{ formatTemp(m.tempMaxAvgC) }}</ShadcnTableCell>
+          </ShadcnTableRow>
+          <ShadcnTableRow>
+            <ShadcnTableCell class="whitespace-nowrap font-medium">{{ $t('objektDetail.climateTempMean') }}</ShadcnTableCell>
+            <ShadcnTableCell v-for="m in normals.months" :key="m.month" class="text-right tabular-nums">{{ formatTemp(m.tempMeanAvgC) }}</ShadcnTableCell>
+          </ShadcnTableRow>
+          <ShadcnTableRow>
+            <ShadcnTableCell class="whitespace-nowrap font-medium">{{ $t('objektDetail.climateTempMin') }}</ShadcnTableCell>
+            <ShadcnTableCell v-for="m in normals.months" :key="m.month" class="text-right tabular-nums">{{ formatTemp(m.tempMinAvgC) }}</ShadcnTableCell>
+          </ShadcnTableRow>
+          <ShadcnTableRow>
+            <ShadcnTableCell class="whitespace-nowrap font-medium">{{ $t('objektDetail.climatePrecipitation') }}</ShadcnTableCell>
+            <ShadcnTableCell v-for="m in normals.months" :key="m.month" class="text-right tabular-nums">{{ formatPrecip(m.precipitationAvgMm) }}</ShadcnTableCell>
+          </ShadcnTableRow>
+        </ShadcnTableBody>
+      </ShadcnTable>
     </div>
     <p class="text-xs text-muted-foreground">
       {{ $t('objektDetail.climateNormalsHint', { start: normals.periodStartYear, end: normals.periodEndYear }) }}

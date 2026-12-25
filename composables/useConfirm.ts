@@ -1,4 +1,4 @@
-// One confirmation question at a time, shown by components/ui/confirm-dialog.
+// One confirmation question at a time, shown by components/ConfirmDialog.vue.
 // Module-level state is safe here: askConfirmation() is only called from user actions
 // in the browser, never during server rendering.
 import { shallowRef } from 'vue'

@@ -3,7 +3,7 @@
 // a checkbox list instead of picking one value — used by
 // SearchPropertiesPopover for Zustand/Ausstattung, both of which need "any of
 // several" rather than a single choice.
-import { ChevronDown } from 'lucide-vue-next'
+import { ChevronDown } from '@lucide/vue'
 import { toggleInArray } from '~/lib/toggle-array'
 
 const props = defineProps<{
@@ -31,8 +31,8 @@ function toggle(value: string): void {
 </script>
 
 <template>
-  <Popover v-model:open="open">
-    <PopoverTrigger as-child>
+  <ShadcnPopover v-model:open="open">
+    <ShadcnPopoverTrigger as-child>
       <button
         type="button"
         class="border-input flex h-9 w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none"
@@ -41,18 +41,18 @@ function toggle(value: string): void {
         <span class="truncate" :class="modelValue.length === 0 ? 'text-muted-foreground' : ''">{{ summary }}</span>
         <ChevronDown class="size-4 shrink-0 opacity-50" />
       </button>
-    </PopoverTrigger>
-    <PopoverContent class="w-(--reka-popover-trigger-width) p-1" align="start">
+    </ShadcnPopoverTrigger>
+    <ShadcnPopoverContent :side-offset="8" class="w-(--reka-popover-trigger-width) p-1" align="start">
       <div class="max-h-64 overflow-y-auto">
         <label
           v-for="o in options"
           :key="o.value"
           class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm cursor-pointer hover:bg-muted"
         >
-          <Checkbox :model-value="modelValue.includes(o.value)" @update:model-value="toggle(o.value)" />
+          <ShadcnCheckbox :model-value="modelValue.includes(o.value)" @update:model-value="toggle(o.value)" />
           {{ o.label }}
         </label>
       </div>
-    </PopoverContent>
-  </Popover>
+    </ShadcnPopoverContent>
+  </ShadcnPopover>
 </template>

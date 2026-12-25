@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronUp, X } from 'lucide-vue-next'
+import { ChevronDown, ChevronUp, X } from '@lucide/vue'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
 import { useLlmProfileOptions, type LlmProviderProfileOption } from '~/composables/settings/useLlmProfileOptions'
 import type { LlmChainStrategy, LlmExecutionMode, LlmProviderScope } from '~/server/utils/app-settings'
@@ -189,11 +189,11 @@ onMounted(loadLlmAssignments)
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.llmAssignment.title') }}</CardTitle>
-    </CardHeader>
-    <CardContent class="space-y-6">
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.llmAssignment.title') }}</ShadcnCardTitle>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-6">
       <p class="text-sm text-muted-foreground">
         {{ $t('settings.llmAssignment.description') }}
       </p>
@@ -203,19 +203,19 @@ onMounted(loadLlmAssignments)
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div v-for="scope in LLM_PROVIDER_SCOPES" :key="scope" class="space-y-2">
-          <Label>{{ scopeLabel(scope) }}</Label>
+          <ShadcnLabel>{{ scopeLabel(scope) }}</ShadcnLabel>
 
           <template v-if="scope === 'extraction'">
-            <Select :model-value="chainStrategy" @update:model-value="(option) => setStrategy(option as LlmChainStrategy)">
-              <SelectTrigger class="w-full">
-                <SelectValue>{{ strategyLabel(chainStrategy) }}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem v-for="option in LLM_CHAIN_STRATEGY_OPTIONS" :key="option" :value="option">
+            <ShadcnSelect :model-value="chainStrategy" @update:model-value="(option) => setStrategy(option as LlmChainStrategy)">
+              <ShadcnSelectTrigger class="w-full">
+                <ShadcnSelectValue>{{ strategyLabel(chainStrategy) }}</ShadcnSelectValue>
+              </ShadcnSelectTrigger>
+              <ShadcnSelectContent>
+                <ShadcnSelectItem v-for="option in LLM_CHAIN_STRATEGY_OPTIONS" :key="option" :value="option">
                   {{ strategyLabel(option) }}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+                </ShadcnSelectItem>
+              </ShadcnSelectContent>
+            </ShadcnSelect>
             <p class="text-xs text-muted-foreground">{{ strategyHint() }}</p>
           </template>
 
@@ -225,52 +225,52 @@ onMounted(loadLlmAssignments)
               :key="profileId"
               class="flex items-center gap-1.5 rounded-md border px-2 py-1.5"
             >
-              <Badge variant="outline" class="shrink-0">
+              <ShadcnBadge variant="outline" class="shrink-0">
                 {{ chainBadge(scope, index) }}
-              </Badge>
+              </ShadcnBadge>
               <span class="min-w-0 flex-1 truncate text-sm">{{ profileLabel(profileId) }}</span>
-              <Button
+              <ShadcnButton
                 type="button" variant="ghost" size="icon" class="h-7 w-7 shrink-0"
                 :disabled="index === 0"
                 :aria-label="$t('settings.llmAssignment.moveUp')"
                 @click="moveAssignment(scope, index, -1)"
               >
                 <ChevronUp class="h-4 w-4" />
-              </Button>
-              <Button
+              </ShadcnButton>
+              <ShadcnButton
                 type="button" variant="ghost" size="icon" class="h-7 w-7 shrink-0"
                 :disabled="index === assignmentsFor(scope).length - 1"
                 :aria-label="$t('settings.llmAssignment.moveDown')"
                 @click="moveAssignment(scope, index, 1)"
               >
                 <ChevronDown class="h-4 w-4" />
-              </Button>
-              <Button
+              </ShadcnButton>
+              <ShadcnButton
                 type="button" variant="destructive" size="icon" class="h-7 w-7 shrink-0"
                 :aria-label="$t('settings.llmAssignment.remove')"
                 @click="removeAssignment(scope, index)"
               >
                 <X class="h-4 w-4" />
-              </Button>
+              </ShadcnButton>
             </li>
           </ul>
           <p v-else class="text-xs text-muted-foreground">{{ $t('settings.llmAssignment.noProfileAssigned') }}</p>
 
-          <Select
+          <ShadcnSelect
             :model-value="addSelection[scope]"
             :disabled="!availableProfiles(scope).length"
             @update:model-value="(id) => addAssignment(scope, id as string)"
           >
-            <SelectTrigger class="w-full">
-              <SelectValue :placeholder="$t('settings.llmAssignment.addFallback')" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem :value="ADD_PLACEHOLDER" disabled>{{ $t('settings.llmAssignment.addFallback') }}</SelectItem>
-              <SelectItem v-for="profile in availableProfiles(scope)" :key="profile.id" :value="profile.id">
+            <ShadcnSelectTrigger class="w-full">
+              <ShadcnSelectValue :placeholder="$t('settings.llmAssignment.addFallback')" />
+            </ShadcnSelectTrigger>
+            <ShadcnSelectContent>
+              <ShadcnSelectItem :value="ADD_PLACEHOLDER" disabled>{{ $t('settings.llmAssignment.addFallback') }}</ShadcnSelectItem>
+              <ShadcnSelectItem v-for="profile in availableProfiles(scope)" :key="profile.id" :value="profile.id">
                 {{ profile.name || profile.model }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+              </ShadcnSelectItem>
+            </ShadcnSelectContent>
+          </ShadcnSelect>
 
           <p v-if="chainLimitReached(scope)" class="text-xs text-muted-foreground">
             {{ $t('settings.llmAssignment.chainLimitReached', { max: maxChainLength }) }}
@@ -290,10 +290,10 @@ onMounted(loadLlmAssignments)
       </div>
 
       <div class="flex flex-wrap gap-2">
-        <Button type="button" :disabled="llmAssignmentsPending" @click="saveLlmAssignments">
+        <ShadcnButton type="button" :disabled="llmAssignmentsPending" @click="saveLlmAssignments">
           {{ llmAssignmentsPending ? $t('settings.llmAssignment.saving') : $t('settings.llmAssignment.save') }}
-        </Button>
+        </ShadcnButton>
       </div>
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

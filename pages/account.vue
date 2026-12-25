@@ -2,7 +2,7 @@
 import { apiErrorMessage } from '~/lib/api-error'
 import { getSupabaseClient } from '~/lib/supabase-client'
 import type { WatchlistItem } from '~/server/api/watchlist/index.get'
-import { Trash2 } from 'lucide-vue-next'
+import { Trash2 } from '@lucide/vue'
 
 useSeoMeta({ robots: 'noindex, nofollow' })
 
@@ -86,7 +86,7 @@ function formatDate(iso: string): string {
                 </NuxtLink>
                 <p class="text-xs text-muted-foreground">{{ $t('account.watchlist.added', { date: formatDate(w.createdAt) }) }}</p>
               </div>
-              <Button
+              <ShadcnButton
                 type="button"
                 variant="destructive"
                 size="icon"
@@ -95,7 +95,7 @@ function formatDate(iso: string): string {
                 @click="removeWatchlistItem(w.id)"
               >
                 <Trash2 class="h-4 w-4" />
-              </Button>
+              </ShadcnButton>
             </li>
           </ul>
         </section>

@@ -41,12 +41,12 @@ function setSliderValue(key: (typeof SLIDERS)[number]['key'], value: number[]): 
     <div class="flex-1 overflow-y-auto space-y-6 p-1 pr-4 pb-4">
       <div v-for="s in SLIDERS" :key="s.key" class="space-y-2">
         <div class="flex items-center justify-between">
-          <Label>{{ $t(s.label) }}</Label>
+          <ShadcnLabel>{{ $t(s.label) }}</ShadcnLabel>
           <span class="text-sm text-muted-foreground">
             {{ models[s.key].value != null ? $t('searchBar.environment.withinKm', { km: models[s.key].value }) : $t('searchBar.environment.any') }}
           </span>
         </div>
-        <Slider
+        <ShadcnSlider
           :model-value="sliderValue(s.key)"
           :max="s.max"
           :step="1"
@@ -55,7 +55,7 @@ function setSliderValue(key: (typeof SLIDERS)[number]['key'], value: number[]): 
       </div>
 
       <div class="space-y-2 border-t pt-4">
-        <Label>{{ $t('searchBar.environment.urbanRural') }}</Label>
+        <ShadcnLabel>{{ $t('searchBar.environment.urbanRural') }}</ShadcnLabel>
         <div class="flex gap-2">
           <button
             v-for="opt in [ALL_SCOPE, 'urban', 'rural']"

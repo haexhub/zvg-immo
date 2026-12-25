@@ -20,7 +20,7 @@ import {
   Trees,
   Utensils,
   UtensilsCrossed,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 // Same glyph choice per kind as the detail map's POI markers (lib/mapFeatureIcon.ts)
 // so a "Supermarkt" reads as the same shape whether it's a map pin or a list row.
@@ -117,9 +117,9 @@ const {
           <DetailSectionCard v-if="locationQuality" :title="$t('objektDetail.locationQualityTitle')">
             <div class="space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <Badge variant="outline" :class="locationQualityClass(locationQuality.verdict)">
+                <ShadcnBadge variant="outline" :class="locationQualityClass(locationQuality.verdict)">
                   {{ locationQualityLabel(locationQuality.verdict) }}
-                </Badge>
+                </ShadcnBadge>
                 <span class="text-sm font-semibold tabular-nums">{{ locationQuality.score }}/100</span>
               </div>
               <div v-if="locationQuality.strengths.length || locationQuality.weaknesses.length" class="grid grid-cols-1 sm:grid-cols-2 gap-3">

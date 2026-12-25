@@ -25,7 +25,7 @@ import {
   ShowerHead,
   TreePine,
   Warehouse,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 const props = defineProps<{
   auction: AuctionDetail
@@ -256,20 +256,20 @@ function marketVerdictLabel(verdict: string): string {
     <div v-if="calendarEvent || flatAttachments.length > 0" class="mt-5 flex flex-wrap gap-2">
       <details v-if="calendarEvent" class="group relative">
         <summary
-          class="inline-flex h-8 cursor-pointer list-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border bg-background px-3 text-sm font-medium shadow-xs outline-none transition-all hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 dark:bg-input/30 dark:border-input dark:hover:bg-input/50 [&::-webkit-details-marker]:hidden"
+          class="inline-flex h-8 cursor-pointer list-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border bg-background px-3 text-sm font-medium shadow-xs outline-none transition-all hover:bg-hover hover:text-hover-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 dark:bg-input/30 dark:border-input dark:hover:bg-input/50 [&::-webkit-details-marker]:hidden"
         >
           <CalendarPlus class="h-4 w-4" />
           <span>{{ $t('objektDetail.saveToCalendar') }}</span>
           <ChevronDown class="h-4 w-4 opacity-50 transition-transform group-open:rotate-180" />
         </summary>
         <div class="absolute left-0 z-50 mt-2 w-max min-w-64 max-w-[calc(100vw-2rem)] rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-          <a :href="googleCalendarUrl(calendarEvent)" target="_blank" rel="noopener" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground">
+          <a :href="googleCalendarUrl(calendarEvent)" target="_blank" rel="noopener" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-hover hover:text-hover-foreground focus:bg-hover focus:text-hover-foreground">
             <CalendarPlus class="h-4 w-4 text-muted-foreground" /> {{ $t('objektDetail.addToGoogleCalendar') }}
           </a>
-          <a :href="outlookCalendarUrl(calendarEvent)" target="_blank" rel="noopener" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground">
+          <a :href="outlookCalendarUrl(calendarEvent)" target="_blank" rel="noopener" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-hover hover:text-hover-foreground focus:bg-hover focus:text-hover-foreground">
             <CalendarPlus class="h-4 w-4 text-muted-foreground" /> {{ $t('objektDetail.addToOutlookCalendar') }}
           </a>
-          <a :href="icsDataUrl(calendarEvent)" :download="icsFilename(auction.caseNumber)" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground">
+          <a :href="icsDataUrl(calendarEvent)" :download="icsFilename(auction.caseNumber)" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-hover hover:text-hover-foreground focus:bg-hover focus:text-hover-foreground">
             <CalendarPlus class="h-4 w-4 text-muted-foreground" /> {{ $t('objektDetail.downloadIcs') }}
           </a>
         </div>
@@ -277,7 +277,7 @@ function marketVerdictLabel(verdict: string): string {
 
       <details v-if="flatAttachments.length > 0" class="group relative">
         <summary
-          class="inline-flex h-8 cursor-pointer list-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border bg-background px-3 text-sm font-medium shadow-xs outline-none transition-all hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 dark:bg-input/30 dark:border-input dark:hover:bg-input/50 [&::-webkit-details-marker]:hidden"
+          class="inline-flex h-8 cursor-pointer list-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border bg-background px-3 text-sm font-medium shadow-xs outline-none transition-all hover:bg-hover hover:text-hover-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 dark:bg-input/30 dark:border-input dark:hover:bg-input/50 [&::-webkit-details-marker]:hidden"
         >
           <FileText class="h-4 w-4" />
           <span>{{ $t('objektDetail.openFilesMenu') }}</span>
@@ -290,7 +290,7 @@ function marketVerdictLabel(verdict: string): string {
             :href="attachmentHref(att)"
             target="_blank"
             rel="noopener"
-            class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+            class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-hover hover:text-hover-foreground focus:bg-hover focus:text-hover-foreground"
           >
             <FileText class="h-4 w-4 text-muted-foreground" />
             <span class="min-w-0 truncate">{{ att.label || att.filename || groupLabel }}</span>
@@ -362,10 +362,10 @@ function marketVerdictLabel(verdict: string): string {
 
   <DetailSectionCard v-if="showMarketComparison && marketComparison" :title="$t('objektDetail.marketComparisonTitle')">
     <div class="mb-4 flex flex-wrap items-center gap-2">
-      <Badge variant="outline" :class="marketVerdictClass(marketComparison.verdict)">
+      <ShadcnBadge variant="outline" :class="marketVerdictClass(marketComparison.verdict)">
         <ChartNoAxesColumn class="h-3.5 w-3.5" />
         {{ marketVerdictLabel(marketComparison.verdict) }}
-      </Badge>
+      </ShadcnBadge>
       <span class="text-xs text-muted-foreground">
         {{ $t('objektDetail.marketComparisonSamples', { count: marketComparison.samples, region: marketComparison.regionLabel }) }}
       </span>

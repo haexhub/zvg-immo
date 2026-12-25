@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ExternalLink, Loader2 } from 'lucide-vue-next'
+import { ExternalLink, Loader2 } from '@lucide/vue'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
 import { usePollWhileActive } from '~/composables/settings/usePollWhileActive'
 import type { AbacusSetupStatus } from '~/server/api/settings/abacus/status.get'
@@ -56,33 +56,33 @@ onMounted(refreshStatus)
   <div class="border-t pt-4 space-y-4">
     <div class="flex items-center justify-between">
       <h3 class="text-sm font-semibold">{{ $t('settings.abacus.title') }}</h3>
-      <Button v-if="status?.loggedIn" type="button" variant="ghost" size="sm" :disabled="actionPending" @click="runAction('logout', 'settings.abacus.logoutError')">
+      <ShadcnButton v-if="status?.loggedIn" type="button" variant="ghost" size="sm" :disabled="actionPending" @click="runAction('logout', 'settings.abacus.logoutError')">
         {{ $t('settings.abacus.logout') }}
-      </Button>
+      </ShadcnButton>
     </div>
     <p class="text-sm text-muted-foreground">{{ $t('settings.abacus.description') }}</p>
 
     <p v-if="!status && !abacusError" class="text-sm text-muted-foreground">{{ $t('settings.abacus.loadingStatus') }}</p>
-    <Button v-else-if="!status" type="button" variant="outline" size="sm" @click="refreshStatus">
+    <ShadcnButton v-else-if="!status" type="button" variant="outline" size="sm" @click="refreshStatus">
       {{ $t('settings.abacus.retry') }}
-    </Button>
+    </ShadcnButton>
 
     <template v-else>
       <p v-if="status.state === 'unconfigured'" class="text-sm text-muted-foreground">
         {{ $t('settings.abacus.unconfigured') }}
       </p>
-      <Button v-if="abacusError" type="button" variant="outline" size="sm" @click="refreshStatus">
+      <ShadcnButton v-if="abacusError" type="button" variant="outline" size="sm" @click="refreshStatus">
         {{ $t('settings.abacus.retry') }}
-      </Button>
+      </ShadcnButton>
       <div v-if="status.state === 'awaiting-confirmation'" class="space-y-4">
         <div class="space-y-2">
           <p class="text-sm">{{ $t('settings.abacus.step1') }}</p>
-          <Button v-if="status.verificationUri" as-child variant="outline" size="sm">
+          <ShadcnButton v-if="status.verificationUri" as-child variant="outline" size="sm">
             <a :href="status.verificationUri" target="_blank" rel="noopener">
               <ExternalLink class="h-4 w-4" />
               {{ $t('settings.abacus.openVerification') }}
             </a>
-          </Button>
+          </ShadcnButton>
         </div>
         <div class="space-y-1">
           <p class="text-sm">{{ $t('settings.abacus.step2') }}</p>
@@ -92,16 +92,16 @@ onMounted(refreshStatus)
           <Loader2 class="h-4 w-4 animate-spin" />
           {{ $t('settings.abacus.waiting') }}
         </div>
-        <Button type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground" :disabled="actionPending" @click="runAction('reset', 'settings.abacus.resetFailed')">
+        <ShadcnButton type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground" :disabled="actionPending" @click="runAction('reset', 'settings.abacus.resetFailed')">
           {{ $t('settings.abacus.cancel') }}
-        </Button>
+        </ShadcnButton>
       </div>
 
       <div v-else-if="status.state === 'error'" class="space-y-3">
         <p role="alert" class="text-sm text-destructive">{{ status.errorMessage || $t('settings.abacus.genericError') }}</p>
-        <Button type="button" variant="outline" :disabled="actionPending" @click="runAction('reset', 'settings.abacus.resetFailed')">
+        <ShadcnButton type="button" variant="outline" :disabled="actionPending" @click="runAction('reset', 'settings.abacus.resetFailed')">
           {{ $t('settings.abacus.retry') }}
-        </Button>
+        </ShadcnButton>
       </div>
 
       <div v-else-if="status.state !== 'unconfigured'" class="space-y-3">
@@ -117,12 +117,12 @@ onMounted(refreshStatus)
           {{ $t('settings.abacus.statusLabel') }} <span class="font-medium">{{ $t('settings.abacus.notConnected') }}</span>
         </p>
         <div class="space-y-1">
-          <Label>{{ $t('settings.abacus.emailLabel') }}</Label>
+          <ShadcnLabel>{{ $t('settings.abacus.emailLabel') }}</ShadcnLabel>
           <Input v-model="email" type="email" autocomplete="email" :disabled="actionPending" />
         </div>
-        <Button type="button" :variant="status.loggedIn ? 'outline' : 'default'" :disabled="actionPending || !email.trim()" @click="runAction('login', 'settings.abacus.loginStartFailed')">
+        <ShadcnButton type="button" :variant="status.loggedIn ? 'outline' : 'default'" :disabled="actionPending || !email.trim()" @click="runAction('login', 'settings.abacus.loginStartFailed')">
           {{ actionPending ? $t('settings.abacus.starting') : status.loggedIn ? $t('settings.abacus.reconnect') : $t('settings.abacus.startLogin') }}
-        </Button>
+        </ShadcnButton>
       </div>
     </template>
 

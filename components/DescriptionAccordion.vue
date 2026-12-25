@@ -52,7 +52,7 @@ onUnmounted(() => observer?.disconnect())
     >
       {{ text }}
     </p>
-    <Button
+    <ShadcnButton
       v-if="collapsible"
       type="button"
       variant="ghost"
@@ -63,6 +63,6 @@ onUnmounted(() => observer?.disconnect())
       @click="expanded = !expanded"
     >
       {{ t(expanded ? 'objektDetail.showLessDescription' : 'objektDetail.showMoreDescription') }}
-    </Button>
+    </ShadcnButton>
   </div>
 </template>

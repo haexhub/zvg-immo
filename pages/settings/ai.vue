@@ -16,16 +16,16 @@ const view = computed<View>({
   <div class="space-y-6">
     <h1 class="text-2xl font-bold">{{ $t('settings.nav.ai') }}</h1>
     <!-- Views stay mounted so switching between them keeps unsaved entries. -->
-    <Tabs v-model="view" :unmount-on-hide="false" class="gap-6">
-      <TabsList>
-        <TabsTrigger v-for="item in VIEWS" :key="item" :value="item">{{ $t(`settings.ai.${item}`) }}</TabsTrigger>
-      </TabsList>
-      <TabsContent value="usage"><SettingsLlmAssignmentsCard /></TabsContent>
-      <TabsContent value="access"><SettingsLlmProfilesCard /></TabsContent>
-      <TabsContent value="limits" class="space-y-6">
+    <ShadcnTabs v-model="view" :unmount-on-hide="false" class="gap-6">
+      <ShadcnTabsList>
+        <ShadcnTabsTrigger v-for="item in VIEWS" :key="item" :value="item">{{ $t(`settings.ai.${item}`) }}</ShadcnTabsTrigger>
+      </ShadcnTabsList>
+      <ShadcnTabsContent value="usage"><SettingsLlmAssignmentsCard /></ShadcnTabsContent>
+      <ShadcnTabsContent value="access"><SettingsLlmProfilesCard /></ShadcnTabsContent>
+      <ShadcnTabsContent value="limits" class="space-y-6">
         <SettingsLlmBudgetCard />
         <SettingsLlmConfigCard />
-      </TabsContent>
-    </Tabs>
+      </ShadcnTabsContent>
+    </ShadcnTabs>
   </div>
 </template>

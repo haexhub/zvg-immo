@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Menu } from 'lucide-vue-next'
+import { Menu } from '@lucide/vue'
 
 const props = withDefaults(defineProps<{
   // /search keeps header and search bar at full size on scroll — see layouts/search.vue.
@@ -71,21 +71,21 @@ onBeforeUnmount(() => {
         {{ $t('nav.brand') }}
       </NuxtLink>
 
-      <Sheet v-model:open="mobileOpen">
-        <SheetTrigger as-child class="ml-auto">
-          <Button variant="ghost" size="icon" :aria-label="$t('nav.menu')">
+      <ShadcnSheet v-model:open="mobileOpen">
+        <ShadcnSheetTrigger as-child class="ml-auto">
+          <ShadcnButton variant="ghost" size="icon" :aria-label="$t('nav.menu')">
             <Menu class="h-5 w-5" />
-          </Button>
-        </SheetTrigger>
-        <SheetContent side="right" class="w-72">
-          <SheetHeader>
-            <SheetTitle>{{ $t('nav.brand') }}</SheetTitle>
-          </SheetHeader>
+          </ShadcnButton>
+        </ShadcnSheetTrigger>
+        <ShadcnSheetContent side="right" class="w-72">
+          <ShadcnSheetHeader>
+            <ShadcnSheetTitle>{{ $t('nav.brand') }}</ShadcnSheetTitle>
+          </ShadcnSheetHeader>
           <div class="px-4 pt-4">
             <AuthStatus class="flex-col items-stretch gap-2 *:justify-center" />
           </div>
-        </SheetContent>
-      </Sheet>
+        </ShadcnSheetContent>
+      </ShadcnSheet>
     </div>
 
     <div

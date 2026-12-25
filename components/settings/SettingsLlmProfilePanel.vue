@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Trash2 } from 'lucide-vue-next'
+import { Trash2 } from '@lucide/vue'
 import { useEditForm } from '~/composables/settings/useEditForm'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
@@ -117,25 +117,25 @@ defineExpose({ edit })
     @submit="save"
   >
     <div class="space-y-1">
-      <Label for="llm-profile-name">{{ $t('settings.llmProvider.profileNameLabel') }}</Label>
+      <ShadcnLabel for="llm-profile-name">{{ $t('settings.llmProvider.profileNameLabel') }}</ShadcnLabel>
       <Input id="llm-profile-name" v-model="form.name" />
     </div>
     <div class="space-y-1">
-      <Label for="llm-profile-provider">{{ $t('settings.llmProvider.providerLabel') }}</Label>
-      <Select v-model="form.provider" @update:model-value="onProviderChange">
-        <SelectTrigger id="llm-profile-provider" class="w-full"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem v-for="(_, provider) in LLM_PROVIDER_PRESETS" :key="provider" :value="provider">{{ $t(`settings.llmProvider.providers.${provider}`) }}</SelectItem>
-        </SelectContent>
-      </Select>
+      <ShadcnLabel for="llm-profile-provider">{{ $t('settings.llmProvider.providerLabel') }}</ShadcnLabel>
+      <ShadcnSelect v-model="form.provider" @update:model-value="onProviderChange">
+        <ShadcnSelectTrigger id="llm-profile-provider" class="w-full"><ShadcnSelectValue /></ShadcnSelectTrigger>
+        <ShadcnSelectContent>
+          <ShadcnSelectItem v-for="(_, provider) in LLM_PROVIDER_PRESETS" :key="provider" :value="provider">{{ $t(`settings.llmProvider.providers.${provider}`) }}</ShadcnSelectItem>
+        </ShadcnSelectContent>
+      </ShadcnSelect>
     </div>
     <div class="space-y-1">
-      <Label for="llm-profile-url">{{ $t('settings.llmProvider.baseUrlLabel') }}</Label>
+      <ShadcnLabel for="llm-profile-url">{{ $t('settings.llmProvider.baseUrlLabel') }}</ShadcnLabel>
       <Input id="llm-profile-url" v-model="form.baseUrl" required />
       <p v-if="form.provider === 'openai-compatible'" class="text-xs text-muted-foreground">{{ $t('settings.llmProvider.openaiCompatibleHint') }}</p>
     </div>
     <div class="space-y-1">
-      <Label for="llm-profile-key">{{ $t('settings.llmProvider.apiKeyLabel') }}</Label>
+      <ShadcnLabel for="llm-profile-key">{{ $t('settings.llmProvider.apiKeyLabel') }}</ShadcnLabel>
       <Input
         id="llm-profile-key"
         v-model="form.apiKey"
@@ -143,15 +143,15 @@ defineExpose({ edit })
         autocomplete="off"
         :placeholder="keyStored ? $t('settings.llmProvider.apiKeyPlaceholderSet') : $t('settings.llmProvider.apiKeyPlaceholderUnset')"
       />
-      <Label v-if="keyStored" class="flex items-center gap-2 text-xs text-muted-foreground">
-        <Checkbox v-model="form.clearApiKey" />
+      <ShadcnLabel v-if="keyStored" class="flex items-center gap-2 text-xs text-muted-foreground">
+        <ShadcnCheckbox v-model="form.clearApiKey" />
         {{ $t('settings.llmProvider.apiKeyClearOnSave') }}
-      </Label>
+      </ShadcnLabel>
       <p v-else-if="stored?.apiKeySet && !form.apiKey" class="text-xs text-warning">{{ $t('settings.llmProvider.apiKeyNotKept') }}</p>
       <p v-if="stored?.apiKeyMissing && !form.apiKey.trim()" class="text-xs text-destructive">{{ $t('settings.llmProvider.apiKeyMissing') }}</p>
     </div>
     <div class="space-y-1">
-      <Label for="llm-profile-model">{{ $t('settings.llmProvider.modelLabel') }}</Label>
+      <ShadcnLabel for="llm-profile-model">{{ $t('settings.llmProvider.modelLabel') }}</ShadcnLabel>
       <div class="flex gap-2">
         <template v-if="form.provider === 'openai-compatible'">
           <Input id="llm-profile-model" v-model="form.model" list="llm-profile-models" />
@@ -159,31 +159,31 @@ defineExpose({ edit })
             <option v-for="option in models" :key="option.id" :value="option.id">{{ option.label }}</option>
           </datalist>
         </template>
-        <Select v-else v-model="form.model" :disabled="modelsPending || !modelOptions.length">
-          <SelectTrigger id="llm-profile-model" class="min-w-0 flex-1">
-            <SelectValue :placeholder="modelsPending ? $t('settings.llmProvider.modelLoading') : $t('settings.llmProvider.modelSelectPlaceholder')" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="option in modelOptions" :key="option.id" :value="option.id">{{ option.label }}</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button type="button" variant="outline" :disabled="modelsPending || !form.baseUrl.trim()" @click="loadModels(true)">
+        <ShadcnSelect v-else v-model="form.model" :disabled="modelsPending || !modelOptions.length">
+          <ShadcnSelectTrigger id="llm-profile-model" class="min-w-0 flex-1">
+            <ShadcnSelectValue :placeholder="modelsPending ? $t('settings.llmProvider.modelLoading') : $t('settings.llmProvider.modelSelectPlaceholder')" />
+          </ShadcnSelectTrigger>
+          <ShadcnSelectContent>
+            <ShadcnSelectItem v-for="option in modelOptions" :key="option.id" :value="option.id">{{ option.label }}</ShadcnSelectItem>
+          </ShadcnSelectContent>
+        </ShadcnSelect>
+        <ShadcnButton type="button" variant="outline" :disabled="modelsPending || !form.baseUrl.trim()" @click="loadModels(true)">
           {{ $t('settings.llmProvider.modelRefresh') }}
-        </Button>
+        </ShadcnButton>
       </div>
       <p v-if="submitted && !form.model.trim()" role="alert" class="text-xs text-destructive">{{ $t('settings.llmProvider.modelRequired') }}</p>
       <p v-if="modelKeyRequired" class="text-xs text-muted-foreground">{{ $t('settings.llmProvider.modelKeyRequired') }}</p>
       <p v-if="modelsError" role="alert" class="text-xs text-destructive">{{ modelsError }}</p>
     </div>
     <div class="space-y-1">
-      <Label for="llm-profile-mode">{{ $t('settings.llmProvider.executionModeLabel') }}</Label>
-      <Select v-model="form.executionMode">
-        <SelectTrigger id="llm-profile-mode" class="w-full"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="sync">{{ $t('settings.llmProvider.executionModeSync') }}</SelectItem>
-          <SelectItem v-if="supportsBatch(form)" value="batch" :disabled="!batchAllowed">{{ $t('settings.llmProvider.executionModeBatch') }}</SelectItem>
-        </SelectContent>
-      </Select>
+      <ShadcnLabel for="llm-profile-mode">{{ $t('settings.llmProvider.executionModeLabel') }}</ShadcnLabel>
+      <ShadcnSelect v-model="form.executionMode">
+        <ShadcnSelectTrigger id="llm-profile-mode" class="w-full"><ShadcnSelectValue /></ShadcnSelectTrigger>
+        <ShadcnSelectContent>
+          <ShadcnSelectItem value="sync">{{ $t('settings.llmProvider.executionModeSync') }}</ShadcnSelectItem>
+          <ShadcnSelectItem v-if="supportsBatch(form)" value="batch" :disabled="!batchAllowed">{{ $t('settings.llmProvider.executionModeBatch') }}</ShadcnSelectItem>
+        </ShadcnSelectContent>
+      </ShadcnSelect>
       <p v-if="!supportsBatch(form)" class="text-xs text-muted-foreground">{{ $t('settings.llmProvider.batchUnsupported') }}</p>
       <p v-else-if="batchCapability?.source === 'config'" class="text-xs text-destructive">{{ $t('settings.llmProvider.batchConfigGated') }}</p>
       <p v-else-if="batchBroken" class="text-xs text-destructive">{{ $t('settings.llmProvider.batchBroken', { message: batchCapability?.message ?? '' }) }}</p>
@@ -195,9 +195,9 @@ defineExpose({ edit })
       <SettingsAbacusFlow v-else-if="form.provider === 'abacus-proxy'" />
     </template>
     <template #delete>
-      <Button v-if="stored" type="button" variant="destructive" :disabled="pending" @click="remove(stored)">
+      <ShadcnButton v-if="stored" type="button" variant="destructive" :disabled="pending" @click="remove(stored)">
         <Trash2 class="h-4 w-4" /> {{ $t('settings.editPanel.delete') }}
-      </Button>
+      </ShadcnButton>
     </template>
   </SettingsEditPanel>
 </template>

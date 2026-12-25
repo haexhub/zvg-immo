@@ -33,31 +33,31 @@ onMounted(loadDisplaySettings)
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.display.title') }}</CardTitle>
-    </CardHeader>
-    <CardContent class="space-y-4">
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.display.title') }}</ShadcnCardTitle>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">
         {{ $t('settings.display.description') }}
       </p>
 
       <div v-if="displayError" class="flex items-center gap-2">
         <p role="alert" class="text-sm text-destructive">{{ displayError }}</p>
-        <Button v-if="!displayLoaded" type="button" size="sm" variant="outline" @click="loadDisplaySettings">
+        <ShadcnButton v-if="!displayLoaded" type="button" size="sm" variant="outline" @click="loadDisplaySettings">
           {{ $t('settings.display.retry') }}
-        </Button>
+        </ShadcnButton>
       </div>
       <p v-if="displaySaved" class="text-sm text-success">{{ $t('settings.display.saved') }}</p>
 
       <form class="space-y-3" @submit.prevent="saveDisplaySettings">
-        <Label class="flex items-center gap-2">
-          <Checkbox v-model="hideRulesOnlyDefault" :disabled="!displayLoaded || displayPending" /> {{ $t('settings.display.hideRulesOnlyLabel') }}
-        </Label>
-        <Button type="submit" :disabled="!displayLoaded || displayPending">
+        <ShadcnLabel class="flex items-center gap-2">
+          <ShadcnCheckbox v-model="hideRulesOnlyDefault" :disabled="!displayLoaded || displayPending" /> {{ $t('settings.display.hideRulesOnlyLabel') }}
+        </ShadcnLabel>
+        <ShadcnButton type="submit" :disabled="!displayLoaded || displayPending">
           {{ displayPending ? $t('settings.display.saving') : $t('settings.display.save') }}
-        </Button>
+        </ShadcnButton>
       </form>
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

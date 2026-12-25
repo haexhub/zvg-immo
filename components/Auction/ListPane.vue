@@ -37,9 +37,9 @@ watch(() => props.scrollTargetKey, async (key) => {
   <div class="h-full overflow-y-auto p-1 pb-4">
     <div v-if="props.failed && !props.pending" role="alert" class="flex flex-col items-center gap-3 py-12 text-center">
       <p class="text-destructive">{{ $t('search.loadError') }}</p>
-      <Button type="button" variant="outline" @click="emit('retry')">
+      <ShadcnButton type="button" variant="outline" @click="emit('retry')">
         {{ $t('search.retry') }}
-      </Button>
+      </ShadcnButton>
     </div>
     <p v-else-if="props.auctions.length === 0 && props.totalCount === 0 && !props.pending" class="py-12 text-center text-muted-foreground">
       {{ $t('search.noResults') }}
@@ -82,9 +82,9 @@ watch(() => props.scrollTargetKey, async (key) => {
 
     <div v-if="props.canLoadMore" class="flex flex-col items-center gap-2 pt-2 pb-4">
       <p class="text-xs text-muted-foreground">{{ $t('search.loadMoreShown', { shown: props.auctions.length, total: props.totalCount }) }}</p>
-      <Button type="button" variant="outline" @click="emit('load-more')">
+      <ShadcnButton type="button" variant="outline" @click="emit('load-more')">
         {{ $t('search.loadMore') }}
-      </Button>
+      </ShadcnButton>
     </div>
   </div>
 </template>

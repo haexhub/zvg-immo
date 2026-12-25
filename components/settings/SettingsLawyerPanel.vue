@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Trash2 } from 'lucide-vue-next'
+import { Trash2 } from '@lucide/vue'
 import { useEditForm } from '~/composables/settings/useEditForm'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import type { AdminLawyer } from '~/server/api/settings/lawyers/index.get'
@@ -95,7 +95,7 @@ defineExpose({ edit })
     @submit="save"
   >
     <div v-for="field in FIELDS" :key="field.key" class="space-y-1">
-      <Label :for="`lawyer-${field.key}`">{{ $t(`settings.lawyers.fields.${field.key}`) }}{{ 'required' in field ? ' *' : '' }}</Label>
+      <ShadcnLabel :for="`lawyer-${field.key}`">{{ $t(`settings.lawyers.fields.${field.key}`) }}{{ 'required' in field ? ' *' : '' }}</ShadcnLabel>
       <Input
         :id="`lawyer-${field.key}`"
         v-model="form[field.key]"
@@ -106,13 +106,13 @@ defineExpose({ edit })
       />
       <p v-if="'hint' in field" class="text-xs text-muted-foreground">{{ $t(`settings.lawyers.hints.${field.key}`) }}</p>
     </div>
-    <Label class="flex items-center gap-2">
-      <Checkbox v-model="form.active" /> {{ $t('settings.lawyers.activeLabel') }}
-    </Label>
+    <ShadcnLabel class="flex items-center gap-2">
+      <ShadcnCheckbox v-model="form.active" /> {{ $t('settings.lawyers.activeLabel') }}
+    </ShadcnLabel>
     <template #delete>
-      <Button v-if="lawyer" type="button" variant="destructive" :disabled="pending" :title="$t('settings.lawyers.delete')" @click="remove(lawyer)">
+      <ShadcnButton v-if="lawyer" type="button" variant="destructive" :disabled="pending" :title="$t('settings.lawyers.delete')" @click="remove(lawyer)">
         <Trash2 class="h-4 w-4" /> {{ $t('settings.editPanel.delete') }}
-      </Button>
+      </ShadcnButton>
     </template>
   </SettingsEditPanel>
 </template>

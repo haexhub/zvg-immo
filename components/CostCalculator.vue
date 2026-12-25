@@ -47,7 +47,7 @@ function itemNote(key: AuctionCostItem['key']): string | null {
   <DetailSectionCard :title="t('costCalculator.title')" :subtitle="t('costCalculator.intro')">
     <div class="space-y-4">
       <div class="space-y-2">
-        <Label for="cost-calc-bargebot">{{ t('costCalculator.bargebot') }}</Label>
+        <ShadcnLabel for="cost-calc-bargebot">{{ t('costCalculator.bargebot') }}</ShadcnLabel>
         <Input
           id="cost-calc-bargebot"
           v-model.number="bargebot"
@@ -58,19 +58,19 @@ function itemNote(key: AuctionCostItem['key']): string | null {
       </div>
 
       <div class="space-y-2">
-        <Label for="cost-calc-bundesland">{{ t('costCalculator.bundesland') }}</Label>
-        <Select v-model="bundesland">
-          <SelectTrigger id="cost-calc-bundesland" class="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="b in BUNDESLAENDER" :key="b" :value="b">{{ b }}</SelectItem>
-          </SelectContent>
-        </Select>
+        <ShadcnLabel for="cost-calc-bundesland">{{ t('costCalculator.bundesland') }}</ShadcnLabel>
+        <ShadcnSelect v-model="bundesland">
+          <ShadcnSelectTrigger id="cost-calc-bundesland" class="w-full">
+            <ShadcnSelectValue />
+          </ShadcnSelectTrigger>
+          <ShadcnSelectContent>
+            <ShadcnSelectItem v-for="b in BUNDESLAENDER" :key="b" :value="b">{{ b }}</ShadcnSelectItem>
+          </ShadcnSelectContent>
+        </ShadcnSelect>
       </div>
 
       <div class="space-y-2">
-        <Label for="cost-calc-tage">{{ t('costCalculator.daysUntilPayment') }}</Label>
+        <ShadcnLabel for="cost-calc-tage">{{ t('costCalculator.daysUntilPayment') }}</ShadcnLabel>
         <Input
           id="cost-calc-tage"
           v-model.number="tageBisZahlung"

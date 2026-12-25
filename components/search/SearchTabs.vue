@@ -38,12 +38,12 @@ const auctionSummaries = computed(() => new Map(props.auctions.map((a) => [aucti
 </script>
 
 <template>
-  <Tabs v-model="activeTab" class="h-full flex flex-col gap-2">
-    <TabsList class="self-stretch">
-      <TabsTrigger value="list" class="flex-1">{{ $t('search.tabAuctions') }}</TabsTrigger>
-      <TabsTrigger value="map" class="flex-1">{{ $t('search.tabMap') }}</TabsTrigger>
-    </TabsList>
-    <TabsContent value="list" class="flex-1 min-h-0">
+  <ShadcnTabs v-model="activeTab" class="h-full flex flex-col gap-2">
+    <ShadcnTabsList class="self-stretch">
+      <ShadcnTabsTrigger value="list" class="flex-1">{{ $t('search.tabAuctions') }}</ShadcnTabsTrigger>
+      <ShadcnTabsTrigger value="map" class="flex-1">{{ $t('search.tabMap') }}</ShadcnTabsTrigger>
+    </ShadcnTabsList>
+    <ShadcnTabsContent value="list" class="flex-1 min-h-0">
       <AuctionListPane
         :auctions="auctions"
         :total-count="totalCount"
@@ -58,8 +58,8 @@ const auctionSummaries = computed(() => new Map(props.auctions.map((a) => [aucti
         @retry="emit('retry')"
         @auction-hover="emit('auction-hover', $event)"
       />
-    </TabsContent>
-    <TabsContent value="map" class="flex-1 min-h-0">
+    </ShadcnTabsContent>
+    <ShadcnTabsContent value="map" class="flex-1 min-h-0">
       <AuctionMapPane
         :auctions="geoAuctions"
         :auction-summaries="auctionSummaries"
@@ -75,6 +75,6 @@ const auctionSummaries = computed(() => new Map(props.auctions.map((a) => [aucti
         @auction-hover="emit('auction-hover', $event)"
         @auction-select="emit('auction-select', $event)"
       />
-    </TabsContent>
-  </Tabs>
+    </ShadcnTabsContent>
+  </ShadcnTabs>
 </template>

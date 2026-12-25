@@ -6,7 +6,7 @@ import { safeHref } from '~/lib/utils'
 import { useAuctionDetailTranslation } from '~/composables/useAuctionDetailTranslation'
 import { useAuctionWatchlist } from '~/composables/useAuctionWatchlist'
 import { auctionKey } from '~/lib/auction-key'
-import { ArrowLeft, Heart } from 'lucide-vue-next'
+import { ArrowLeft, Heart } from '@lucide/vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -181,10 +181,10 @@ useHead(() => ({
     <template v-else>
       <header class="mb-6 space-y-2">
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <Badge v-if="category()" class="bg-primary/10 text-primary hover:bg-primary/10">{{ category()?.label }}</Badge>
-          <Badge variant="secondary">{{ a.authority }}</Badge>
-          <Badge v-if="a.region" variant="outline">{{ a.region }}</Badge>
-          <Badge v-if="a.cancelled" variant="destructive">{{ $t('objektDetail.cancelled') }}</Badge>
+          <ShadcnBadge v-if="category()" class="bg-primary/10 text-primary hover:bg-primary/10">{{ category()?.label }}</ShadcnBadge>
+          <ShadcnBadge variant="secondary">{{ a.authority }}</ShadcnBadge>
+          <ShadcnBadge v-if="a.region" variant="outline">{{ a.region }}</ShadcnBadge>
+          <ShadcnBadge v-if="a.cancelled" variant="destructive">{{ $t('objektDetail.cancelled') }}</ShadcnBadge>
           <span class="font-mono text-muted-foreground">{{ a.caseNumber }}</span>
           <NuxtLink
             v-if="adminAuthed"
@@ -262,9 +262,9 @@ useHead(() => ({
             <h2 class="text-lg font-semibold text-foreground">{{ $t('objektDetail.sourcesDisclaimerTitle') }}</h2>
             <p class="mt-1 max-w-3xl">{{ $t('objektDetail.sourcesDisclaimerText') }}</p>
           </div>
-          <Button v-if="a.pdfUrlUpstream" as-child variant="outline" size="sm" class="shrink-0">
+          <ShadcnButton v-if="a.pdfUrlUpstream" as-child variant="outline" size="sm" class="shrink-0">
             <a :href="safeHref(a.pdfUrlUpstream)" target="_blank" rel="noopener">{{ $t('objektDetail.announcementOriginal') }}</a>
-          </Button>
+          </ShadcnButton>
         </div>
       </footer>
     </template>

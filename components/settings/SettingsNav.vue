@@ -2,7 +2,7 @@
 import type { Component } from 'vue'
 import {
   Archive, Bot, Coins, Earth, History, LayoutDashboard, Mail, MapPinned, Scale, Search, Server,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { activeSettingsNavKey, SETTINGS_NAV } from '~/lib/settings-nav'
 
 type NavKey = (typeof SETTINGS_NAV)[number]['items'][number]['key']
@@ -28,18 +28,18 @@ const activeKey = computed(() => activeSettingsNavKey(route.path))
   <nav :aria-label="$t('settings.heading')" class="space-y-5">
     <div v-for="group in SETTINGS_NAV" :key="group.group" class="space-y-1">
       <p class="px-3 text-xs font-semibold text-muted-foreground">{{ $t(`settings.nav.${group.group}`) }}</p>
-      <Button
+      <ShadcnButton
         v-for="item in group.items"
         :key="item.key"
         as-child
         variant="ghost"
         class="w-full justify-start"
-        :class="activeKey === item.key ? 'bg-accent font-semibold' : 'font-normal'"
+        :class="activeKey === item.key ? 'bg-hover font-semibold' : 'font-normal'"
       >
         <NuxtLink :to="item.to" :aria-current="activeKey === item.key ? 'page' : undefined">
           <component :is="ICONS[item.key]" class="h-4 w-4" aria-hidden="true" /> {{ $t(`settings.nav.${item.key}`) }}
         </NuxtLink>
-      </Button>
+      </ShadcnButton>
     </div>
   </nav>
 </template>

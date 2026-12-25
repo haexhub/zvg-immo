@@ -27,7 +27,7 @@ const colorClass = computed(() => {
   <div class="space-y-1.5">
     <div class="flex items-start justify-between gap-2">
       <p :role="role" class="text-sm break-words" :class="colorClass">{{ summary }}</p>
-      <Button
+      <ShadcnButton
         v-if="isLong"
         type="button"
         variant="ghost"
@@ -36,7 +36,7 @@ const colorClass = computed(() => {
         @click="expanded = !expanded"
       >
         {{ expanded ? $t('settings.messageDetails.hide') : $t('settings.messageDetails.show', { count: entries.length }) }}
-      </Button>
+      </ShadcnButton>
     </div>
     <textarea
       v-if="isLong && expanded"

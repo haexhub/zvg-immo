@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What needs attention, on top of the overview. A source that cannot be read
 // is named: silence would look like "no problem".
-import { CircleCheck, Loader2, TriangleAlert } from 'lucide-vue-next'
+import { CircleCheck, Loader2, TriangleAlert } from '@lucide/vue'
 import { useCountryStatusActions } from '~/composables/settings/useCountryStatusActions'
 import { useLlmStop } from '~/composables/settings/useLlmStop'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
@@ -141,12 +141,12 @@ defineExpose({ reload: load })
             <p class="text-sm font-medium">{{ text(problem) }}</p>
             <SettingsMessageDetails v-if="'message' in problem && problem.message" :text="problem.message" variant="muted" />
           </div>
-          <Button v-if="problem.kind === 'llmStopped'" type="button" variant="outline" size="sm" :disabled="stopPending" @click="setStopped(false)">
+          <ShadcnButton v-if="problem.kind === 'llmStopped'" type="button" variant="outline" size="sm" :disabled="stopPending" @click="setStopped(false)">
             {{ $t('settings.llmKillSwitch.release') }}
-          </Button>
-          <Button v-else-if="problem.kind in TARGETS" as-child variant="outline" size="sm">
+          </ShadcnButton>
+          <ShadcnButton v-else-if="problem.kind in TARGETS" as-child variant="outline" size="sm">
             <NuxtLink :to="TARGETS[problem.kind as keyof typeof TARGETS]">{{ $t('settings.problems.show') }}</NuxtLink>
-          </Button>
+          </ShadcnButton>
         </div>
       </li>
       <li v-for="problem in visibleAuctions" :key="problemKey(problem)" class="flex gap-3 p-4">
@@ -160,7 +160,7 @@ defineExpose({ reload: load })
           </div>
           <div class="flex flex-wrap gap-2">
             <!-- Missing OSM data needs an import for the whole country, not a retry. -->
-            <Button
+            <ShadcnButton
               v-if="problem.selection.stage !== 'osm'"
               type="button"
               variant="outline"
@@ -171,16 +171,16 @@ defineExpose({ reload: load })
             >
               <Loader2 v-if="actionPending !== null && retried.key === problemKey(problem)" class="h-4 w-4 animate-spin" />
               {{ $t('settings.problems.retry') }}
-            </Button>
-            <Button as-child variant="outline" size="sm">
+            </ShadcnButton>
+            <ShadcnButton as-child variant="outline" size="sm">
               <NuxtLink :to="{ path: `/settings/countries/${problem.country}`, query: countrySelectionQuery({ ...problem.selection, bucket: 'error' }) }">{{ $t('settings.problems.show') }}</NuxtLink>
-            </Button>
+            </ShadcnButton>
           </div>
         </div>
       </li>
     </ul>
-    <Button v-if="auctions.length > VISIBLE_AUCTION_PROBLEMS" type="button" variant="ghost" size="sm" @click="showAll = !showAll">
+    <ShadcnButton v-if="auctions.length > VISIBLE_AUCTION_PROBLEMS" type="button" variant="ghost" size="sm" @click="showAll = !showAll">
       {{ showAll ? $t('settings.problems.less') : $t('settings.problems.more', { count: auctions.length - VISIBLE_AUCTION_PROBLEMS }) }}
-    </Button>
+    </ShadcnButton>
   </section>
 </template>
