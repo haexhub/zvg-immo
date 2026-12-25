@@ -365,7 +365,7 @@ watch(visibleAuctions, () => {
 // The search term feeds the fit-key so the map re-centres on matching results —
 // searching "Chemnitz" zooms the map to Chemnitz, not just the country. Country
 // and region selections still recentre too.
-const geoFitKey = computed(() => `${selectedCountries.value.join(',')}:${selectedRegionKeys.value.join(',')}:${debouncedSearch.value}`)
+const geoFitKey = computed(() => `${selectedCountries.value.join(',')}:${selectedRegionKeys.value.join(',')}:${debouncedSearch.value.trim()}`)
 
 // URL-restored map viewport (shared link or back-navigation from an auction
 // detail page). Read once by the map on mount — see Map.client.vue's

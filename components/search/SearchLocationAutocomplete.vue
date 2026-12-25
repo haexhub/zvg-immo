@@ -53,8 +53,9 @@ const countryMatches = computed<Suggestion[]>(() => {
   const q = foldDrop(model.value.trim())
   if (q.length < 2) return []
   return props.countries
-    .map((c): Suggestion => ({ kind: 'country', code: c.code, name: countryLabel(c.code, c.name) }))
-    .filter((c) => foldDrop(c.name).includes(q))
+    .map((c) => ({ ...c, label: countryLabel(c.code, c.name) }))
+    .filter((c) => foldDrop(c.label).includes(q) || foldDrop(c.name).includes(q))
+    .map((c): Suggestion => ({ kind: 'country', code: c.code, name: c.label }))
 })
 
 const suggestions = computed<Suggestion[]>(() => {
