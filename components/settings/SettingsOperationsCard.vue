@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { AlertTriangle, Loader2, RefreshCw } from 'lucide-vue-next'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
+import { isHostHealthy, isHostReportStale } from '~/lib/operations-health'
 import type { AppRuntimeStatus, HostOperationsStatus, MigrationStatus } from '~/server/utils/operations-status'
 
 interface OperationsOverview {
@@ -30,10 +31,6 @@ function startsInLast15Minutes(starts: string[]): number {
   return starts.filter((entry) => new Date(entry).getTime() >= threshold).length
 }
 
-function isHostReportStale(reportedAt: string | null): boolean {
-  return !reportedAt || Date.now() - new Date(reportedAt).getTime() > 5 * 60 * 1000
-}
-
 function migrationBadgeClass(migration: MigrationStatus): string {
   if (migration === 'ready') return 'bg-success/15 text-success'
   if (migration === 'failed') return 'bg-destructive/15 text-destructive'
@@ -42,18 +39,10 @@ function migrationBadgeClass(migration: MigrationStatus): string {
 }
 
 function hostBadgeClass(): string {
-  if (!isHostHealthy()) {
+  if (!isHostHealthy(status.value?.host)) {
     return 'bg-destructive/15 text-destructive'
   }
   return 'bg-success/15 text-success'
-}
-
-function isHostHealthy(): boolean {
-  const host = status.value?.host
-  return !!host?.available
-    && !isHostReportStale(host.reportedAt)
-    && host.app?.activeState === 'active'
-    && (host.app.recentRestartCount ?? 0) < 3
 }
 
 async function load(): Promise<void> {
@@ -125,7 +114,7 @@ onUnmounted(() => {
             <div class="flex items-center justify-between gap-3">
               <h3 class="text-sm font-semibold">{{ $t('settings.operations.host') }}</h3>
               <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="hostBadgeClass()">
-                {{ $t(`settings.operations.status.${isHostHealthy() ? 'healthy' : 'attention'}`) }}
+                {{ $t(`settings.operations.status.${isHostHealthy(status.host) ? 'healthy' : 'attention'}`) }}
               </span>
             </div>
             <p v-if="!status.host.available" class="text-sm text-muted-foreground">{{ $t('settings.operations.unavailable') }}</p>

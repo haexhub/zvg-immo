@@ -1,30 +1,14 @@
 <script setup lang="ts">
 import { useAutomationSettings } from '~/composables/settings/useAutomationSettings'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { useLlmStop } from '~/composables/settings/useLlmStop'
 
 const { settings, pending, error, load, save } = useAutomationSettings()
-const { pending: stopPending, error: stopError, run: runStop } = useSettingsAction()
-const llmStopped = ref<boolean | null>(null)
+const { stopped: llmStopped, pending: stopPending, error: stopError, load: loadStop, setStopped } = useLlmStop()
 
 const switches = [
   { key: 'crawlersEnabled', label: 'settings.automation.crawlersLabel', help: 'settings.automation.crawlersHelp' },
   { key: 'llmEnabled', label: 'settings.automation.llmLabel', help: 'settings.automation.llmHelp' },
 ] as const
-
-async function loadStop(): Promise<void> {
-  const result = await runStop(() => $fetch<{ enabled: boolean }>('/api/settings/llm-kill-switch'), 'settings.llmKillSwitch.loadError')
-  if (result) llmStopped.value = result.enabled
-}
-
-// Applies immediately, without a confirmation: the whole point is stopping
-// every LLM call as fast as possible in an incident.
-async function setStopped(enabled: boolean): Promise<void> {
-  const result = await runStop(
-    () => $fetch<{ enabled: boolean }>('/api/settings/llm-kill-switch', { method: 'PUT', body: { enabled } }),
-    'settings.llmKillSwitch.saveError',
-  )
-  if (result) llmStopped.value = result.enabled
-}
 
 function reload(): void {
   void load()

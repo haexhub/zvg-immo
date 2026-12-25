@@ -510,13 +510,6 @@
     "llmBatch": {
       "title": "LLM batch pipeline",
       "description": "Open batch jobs that were handed to an LLM provider and are still waiting for results.",
-      "reprocessRunning": "Extraction running since {at}",
-      "reprocessLastRun": "Last run: {at} — {processed} processed, {llmCalls} LLM calls, {duration}s",
-      "reprocessLastError": "Last run failed: {message}",
-      "reprocessLastWarning": "Last run notice: {message}",
-      "reprocessLlmErrors": "{count} LLM request failure(s) in the last run",
-      "reprocessRulesFalsified": "{count} rule value(s) corrected by the LLM in the last run",
-      "reprocessLastLlmError": "Last LLM error: {message}",
       "refresh": "Refresh",
       "loadError": "Could not load the batch pipeline.",
       "empty": "No open batch requests.",
@@ -770,7 +763,49 @@
     },
     "runs": {
       "active": "{count} run active | {count} runs active",
-      "idle": "No active run"
+      "idle": "No active run",
+      "title": "Background runs",
+      "startError": "The run could not be started.",
+      "start": "Start",
+      "byCountry": "By country",
+      "since": "Running since {at}",
+      "finishedAt": "Last run {at}",
+      "progress": "{done} of {total}",
+      "lastLlmError": "Last AI error: {message}",
+      "states": {
+        "unknown": "Unknown",
+        "running": "Running",
+        "failed": "Failed",
+        "finished": "Finished",
+        "never": "Never run"
+      },
+      "names": {
+        "enrich": "Crawling",
+        "reprocess": "AI extraction",
+        "externalEnrichment": "Location assessment",
+        "euFloodRisk": "Flood zone import",
+        "copernicusEffis": "Burnt area import",
+        "eurostatTourismNuts": "Tourism data import",
+        "offloadImages": "Photo offload"
+      },
+      "descriptions": {
+        "enrich": "Fetches listings, documents and photos from the portals.",
+        "reprocess": "Reads facts from texts and appraisals.",
+        "externalEnrichment": "Adds surroundings, noise, flood risk and market comparison.",
+        "euFloodRisk": "Reloads the EU flood risk areas.",
+        "copernicusEffis": "Reloads the burnt areas from Copernicus.",
+        "eurostatTourismNuts": "Reloads the overnight stays per region.",
+        "offloadImages": "Moves photos of ended auctions to the image storage. Runs on schedule only."
+      },
+      "result": {
+        "enrich": "{crawled} listings read, {archived} archived, {failed} failed",
+        "reprocess": "{processed} processed, {llmCalls} AI calls, {llmErrors} AI errors, {rulesFalsified} rule values corrected",
+        "externalEnrichment": "{processed} checked, {written} saved",
+        "euFloodRisk": "{normalized} of {fetched} zones imported",
+        "copernicusEffis": "{normalized} of {fetched} burnt areas imported",
+        "eurostatTourismNuts": "{regionsWithData} of {regionCount} regions with data",
+        "offloadImages": "{uploaded} photos uploaded, {failed} failed"
+      }
     },
     "ai": {
       "usage": "Usage",
@@ -808,6 +843,29 @@
       "processOpenLimited": "Process up to {limit} of {count} open auctions",
       "nothingToDo": "Nothing to do. The numbers were outdated and are being reloaded.",
       "inactiveHint": "This country is inactive. Actions become available once you switch it on in the country list."
+    },
+    "problems": {
+      "title": "Needs attention",
+      "checking": "Checking …",
+      "none": "Everything is fine.",
+      "unavailable": "{source} could not be checked: {message}",
+      "show": "View",
+      "retry": "Retry",
+      "more": "Show {count} more",
+      "less": "Show less",
+      "llmStopped": "AI is stopped",
+      "migration": "Database migration failed",
+      "host": "The server is not reporting or has a problem",
+      "run": "{name}: last run failed",
+      "messages": "{count} email could not be delivered | {count} emails could not be delivered",
+      "auctions": "{country}, {stage}: {count} auction failed | {country}, {stage}: {count} auctions failed",
+      "sources": {
+        "countries": "Countries",
+        "runs": "Runs",
+        "llmStop": "AI kill switch",
+        "operations": "System",
+        "outbound": "Messages"
+      }
     }
   },
   "localeSwitcher": {
