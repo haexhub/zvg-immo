@@ -268,11 +268,15 @@ const ROOMS_LABEL_FIRST_RE = new RegExp(
   'i',
 )
 
+/** Above this a "room count" is a parcel or unit number next to the word. */
+const MAX_ROOMS = 50
+
 export function findRooms(text: string): number | null {
-  let m = text.match(ROOMS_NUM_FIRST_RE)
-  if (m && m[1]) return parseLocaleNumber(m[1])
-  m = text.match(ROOMS_LABEL_FIRST_RE)
-  if (m && m[1]) return parseLocaleNumber(m[1])
+  for (const re of [ROOMS_NUM_FIRST_RE, ROOMS_LABEL_FIRST_RE]) {
+    const raw = text.match(re)?.[1]
+    const rooms = raw ? parseLocaleNumber(raw) : null
+    if (rooms != null && rooms > 0 && rooms <= MAX_ROOMS) return rooms
+  }
   return null
 }
 

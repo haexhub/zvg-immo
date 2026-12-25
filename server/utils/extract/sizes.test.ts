@@ -190,6 +190,11 @@ describe('findTotalLandAreaSqm', () => {
 })
 
 describe('findRooms', () => {
+  it('ignores counts no home has', () => {
+    expect(findRooms('Grundstück 102 Zimmer')).toBeNull()
+    expect(findRooms('0 Zimmer')).toBeNull()
+  })
+
   it('finds whole rooms', () => {
     expect(findRooms('5 Zimmer')).toBe(5)
   })
