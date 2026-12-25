@@ -102,8 +102,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   const llmPlatformCount = new Set(candidates.map((c) => c.platform)).size || 1
   let llmCapPerPlatform = Math.max(1, Math.ceil(maxLlmPerRun / llmPlatformCount))
   // Deferred candidates get a second pass with the cap lifted.
-  const candidateOrder = new Map(candidates.map((candidate, index) => [cacheKey(candidate.platform, candidate.externalId), index]))
-  const deferred: { candidate: Candidate; order: number }[] = []
+  const deferred = new Set<Candidate>()
   const llmCallsByPlatform = new Map<string, number>()
 
   // Parallel lanes update aggregate and per-country counters together.
@@ -150,16 +149,15 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
     // Calls promised to this candidate but not yet started. Released one at a
     // time as onLlmAttempt increments llmCalls, or all at once in finally.
     let reservedCalls = 0
+    let cappedByPlatformShare = false
     function reserveLlmCalls(requested: number): number {
       const additional = requested - reservedCalls
       if (additional <= 0) return reservedCalls
       const platformReserved = llmReservedByPlatform.get(platform) ?? 0
-      const available = opts.ignoreLlmBudget
-        ? Infinity
-        : Math.min(
-          maxLlmPerRun - totals.llmCalls - llmReserved,
-          llmCapPerPlatform - (llmCallsByPlatform.get(platform) ?? 0) - platformReserved,
-        )
+      const runRoom = opts.ignoreLlmBudget ? Infinity : maxLlmPerRun - totals.llmCalls - llmReserved
+      const platformRoom = opts.ignoreLlmBudget ? Infinity : llmCapPerPlatform - (llmCallsByPlatform.get(platform) ?? 0) - platformReserved
+      const available = Math.min(runRoom, platformRoom)
+      cappedByPlatformShare = platformRoom < Math.min(additional, runRoom)
       const granted = Math.max(0, Math.min(additional, available))
       reservedCalls += granted
       llmReserved += granted
@@ -206,7 +204,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
       // The fair share is a first-pass limit, not a waste of budget: a capped
       // candidate waits for the second pass instead of going rules-only now.
       if (llmConfig && !opts.ignoreLlmBudget && !opts.force && budgetLeft && !platformRoom) {
-        deferred.push({ candidate, order: candidateOrder.get(key) ?? Number.MAX_SAFE_INTEGER })
+        deferred.add(candidate)
         return
       }
       const llmReady = !!llmConfig && (opts.ignoreLlmBudget || (budgetLeft && platformRoom))
@@ -257,7 +255,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
           bump(country, 'llmCalls')
           llmCallsByPlatform.set(platform, (llmCallsByPlatform.get(platform) ?? 0) + 1)
           batchItems.push({ key, input: base.input })
-          batchArtifactVersions.set(key, base.artifactVersionId)
+          batchArtifactVersions.set(key, base.documentSetComplete ? base.artifactVersionId : artifactState.parsedArtifactVersionId)
           batchRulesHints.set(key, base.input.rulesHint ?? null)
           // Keep the currently visible extraction intact while the replacement
           // is pending. The poller rebuilds a fresh merge base for changed sets.
@@ -365,7 +363,9 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
       if (!result) {
         // buildReprocessInput bailed before persistEntry could clear the claim.
         if (llmClaimed) await writeAuctionLlmClaim(platform, externalId, null)
-        bump(country, 'skipped')
+        // Map-reduce needs two calls; a platform share of one never fits it.
+        if (cappedByPlatformShare) deferred.add(candidate)
+        else bump(country, 'skipped')
         return
       }
       if (result.llmCalled && !syncLlmAttempted) {
@@ -463,11 +463,10 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   // Fair-share pass done: whatever budget the other platforms did not use goes
   // to the deferred candidates (alo is ~95 % of the bulgarian backlog but only
   // one platform among ~13). Each candidate is handled exactly once overall.
-  if (deferred.length > 0 && !stopRun) {
+  if (deferred.size > 0 && !stopRun) {
     llmCapPerPlatform = Infinity
-    console.log(`[reprocess] second pass: ${deferred.length} candidates deferred by the per-platform share, ${Math.max(0, maxLlmPerRun - totals.llmCalls)} calls left`)
-    deferred.sort((a, b) => a.order - b.order)
-    await runPool(deferred.map(({ candidate }) => candidate), concurrency, handleCandidate, () => stopRun)
+    console.log(`[reprocess] second pass: ${deferred.size} candidates deferred by the per-platform share, ${Math.max(0, maxLlmPerRun - totals.llmCalls)} calls left`)
+    await runPool(candidates.filter((candidate) => deferred.has(candidate)), concurrency, handleCandidate, () => stopRun)
   }
   // The per-country snapshot outlives the run in /settings, so its final
   // state has to get past the progress throttle — with a fast loop the last

@@ -405,6 +405,9 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
               }
             }
             if (a.detailFetchedAt == null && priorRecord) mergeStoredAuction(a, priorRecord.auction)
+            // The detail address can differ from the list row geocoded at run
+            // start; without this the upsert below clears a stored position.
+            await fillAuctionGeocodes([a], { fetchMissing: false })
             applyAuctionExtraction(a, entry)
             await writeAuctionDetails(a, entry, { artifactVersionId: priorRecord?.artifactVersionId ?? null, ownsPhotoSet: true })
             // Only mark the photo set checked once it is actually stored:
