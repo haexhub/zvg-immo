@@ -20,13 +20,15 @@ function redirectQuery(): string {
       >
         {{ $t('authStatus.myAccount') }}
       </NuxtLink>
-      <button
+      <ShadcnButton
+        variant="plain"
+        size="none"
         type="button"
-        class="h-9 rounded-md border bg-card px-3 shadow-xs hover:border-primary hover:text-primary transition-colors"
+        class="h-9 justify-center rounded-md border bg-card px-3 shadow-xs hover:border-primary hover:text-primary transition-colors"
         @click="signOut()"
       >
         {{ $t('authStatus.logout') }}
-      </button>
+      </ShadcnButton>
     </template>
     <template v-else>
       <NuxtLink

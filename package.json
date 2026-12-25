@@ -4,6 +4,7 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
+    "check:design": "node node_modules/@haex-space/ui/scripts/check-design.js",
     "test:watch": "vitest",
     "prepare:nuxt": "nuxi prepare",
     "typecheck": "pnpm run prepare:nuxt && nuxi typecheck",
@@ -22,7 +23,7 @@
   "type": "module",
   "private": "true",
   "dependencies": {
-    "@haex-space/ui": "0.5.0",
+    "@haex-space/ui": "0.5.1",
     "@internationalized/date": "^3.12.4",
     "@lucide/vue": "^1.96.0",
     "@nuxtjs/i18n": "^10.8.0",
@@ -39,7 +40,6 @@
     "embla-carousel-vue": "^8.6.0",
     "h3": "1.15.11",
     "ipaddr.js": "^2.4.0",
-    "lucide-vue-next": "^1.0.0",
     "nodemailer": "^11.1.0",
     "nuxt": "^4.7.1",
     "ol": "^10.10.0",
@@ -67,7 +67,6 @@
     "@types/yauzl": "^3.4.0",
     "drizzle-kit": "^0.31.10",
     "eslint": "^10.8.0",
-    "shadcn-nuxt": "^2.9.0",
     "typescript": "~5.9.3",
     "vitest": "^4.1.9",
     "vue-tsc": "2.2.10"

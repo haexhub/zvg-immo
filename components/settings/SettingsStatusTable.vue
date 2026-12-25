@@ -116,7 +116,7 @@ defineExpose({ reload: load })
   <div class="space-y-3">
     <div class="relative max-w-md">
       <Search class="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-      <Input v-model="search" :aria-label="$t('settings.countryOverview.filterHint')" :placeholder="$t('settings.countryOverview.filterPlaceholder')" class="pl-8" />
+      <ShadcnInput v-model="search" :aria-label="$t('settings.countryOverview.filterHint')" :placeholder="$t('settings.countryOverview.filterPlaceholder')" class="pl-8" />
     </div>
     <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
     <div v-if="pending && list.items.length === 0" class="flex justify-center py-8">

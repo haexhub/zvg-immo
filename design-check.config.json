@@ -1,0 +1,81 @@
+{
+  "themeFile": "assets/css/tailwind.css",
+  "migration": false,
+  "exceptions": [
+    {
+      "path": "components/Auction/Map.client.vue",
+      "reason": "Map drawing and controls: colours must match the map."
+    },
+    {
+      "path": "components/Auction/DetailMap*",
+      "reason": "Map drawing, legends and controls: colours must match the map."
+    },
+    {
+      "path": "components/Auction/MapBaseLayerToggle.vue",
+      "reason": "Control that sits on the map."
+    },
+    {
+      "path": "components/Auction/Tourism*Legend.vue",
+      "reason": "Legend that sits on the map."
+    },
+    {
+      "path": "composables/useDetailMapMeasureRemoveButton.ts",
+      "reason": "Control that sits on the map."
+    },
+    {
+      "path": "components/Auction/Card.vue",
+      "reason": "Favourite heart: red is a recognised symbol, not a state."
+    },
+    {
+      "path": "pages/objekt/**",
+      "reason": "Favourite heart: red is a recognised symbol, not a state."
+    },
+    {
+      "path": "components/site/SiteHeader.vue",
+      "reason": "Logo in the brand colour."
+    },
+    {
+      "path": "pages/index.vue",
+      "reason": "Logo in the brand colour."
+    },
+    {
+      "path": "components/Auction/PhotoGallery.vue",
+      "reason": "Photos are judged against a dark surface in both themes."
+    },
+    {
+      "path": "composables/useDetailMapDistanceMeasure.ts",
+      "reason": "Map drawing: colours must match the map."
+    },
+    {
+      "path": "lib/auction-map-*",
+      "reason": "Map drawing: colours must match the map."
+    },
+    {
+      "path": "lib/map*Icon.ts",
+      "reason": "Map markers: colours must match the map."
+    },
+    {
+      "path": "lib/tourism-*-categories.ts",
+      "reason": "Map layer colour scales, shared with their legends."
+    },
+    {
+      "path": "components/**/*Chart*.client.vue",
+      "reason": "Canvas charts with their own series colours; not yet on the chart tokens."
+    },
+    {
+      "path": "components/LotPopover.vue",
+      "reason": "Photo slider controls on top of photos."
+    }
+  ],
+  "include": [
+    "app.vue",
+    "error.vue",
+    "assets/**",
+    "components/**",
+    "composables/**",
+    "layouts/**",
+    "lib/**",
+    "pages/**",
+    "plugins/**"
+  ]
+}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A Select-styled trigger box (same look as components/ui/select) that opens
+// A Select-styled trigger box (same look as the shared Select) that opens
 // a checkbox list instead of picking one value — used by
 // SearchPropertiesPopover for Zustand/Ausstattung, both of which need "any of
 // several" rather than a single choice.
@@ -33,14 +33,16 @@ function toggle(value: string): void {
 <template>
   <ShadcnPopover v-model:open="open">
     <ShadcnPopoverTrigger as-child>
-      <button
+      <ShadcnButton
+        variant="plain"
+        size="none"
         type="button"
-        class="border-input flex h-9 w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none"
+        class="border-input flex h-9 w-full justify-between rounded-md border bg-transparent px-3 py-2 shadow-xs"
         :class="open ? 'border-ring ring-ring/50 ring-3' : ''"
       >
         <span class="truncate" :class="modelValue.length === 0 ? 'text-muted-foreground' : ''">{{ summary }}</span>
         <ChevronDown class="size-4 shrink-0 opacity-50" />
-      </button>
+      </ShadcnButton>
     </ShadcnPopoverTrigger>
     <ShadcnPopoverContent :side-offset="8" class="w-(--reka-popover-trigger-width) p-1" align="start">
       <div class="max-h-64 overflow-y-auto">

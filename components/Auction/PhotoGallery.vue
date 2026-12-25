@@ -21,7 +21,7 @@ const { t } = useI18n()
 const lightboxOpen = ref(false)
 const activeIndex = ref(0)
 const lightboxRef = ref<HTMLElement | null>(null)
-const closeButtonRef = ref<HTMLButtonElement | null>(null)
+const closeButtonRef = ref<{ $el: HTMLElement } | null>(null)
 let triggerElement: HTMLElement | null = null
 let previousBodyOverflow: string | null = null
 
@@ -122,7 +122,7 @@ watch(lightboxOpen, async (open) => {
     document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', handleKeydown)
     await nextTick()
-    closeButtonRef.value?.focus()
+    closeButtonRef.value?.$el.focus()
   } else {
     document.body.style.overflow = previousBodyOverflow ?? ''
     previousBodyOverflow = null
@@ -153,9 +153,11 @@ const swiperModules = [Navigation, Pagination, Keyboard]
       class="auction-gallery-swiper h-64 w-full rounded-xl bg-muted sm:h-96"
     >
       <SwiperSlide v-for="(url, i) in photos" :key="url">
-        <button
+        <ShadcnButton
+          variant="plain"
+          size="none"
           type="button"
-          class="block h-full w-full"
+          class="block h-full w-full rounded-none"
           :aria-label="t('objektDetail.showPhoto', { n: i + 1 })"
           @click="openLightbox(i, $event)"
         >
@@ -167,7 +169,7 @@ const swiperModules = [Navigation, Pagination, Keyboard]
             :class="photoIsBroken(url) ? 'h-full w-full object-contain p-6 opacity-60' : 'h-full w-full object-cover'"
             @error="handlePhotoError(url, $event)"
           >
-        </button>
+        </ShadcnButton>
       </SwiperSlide>
     </Swiper>
 
@@ -185,15 +187,17 @@ const swiperModules = [Navigation, Pagination, Keyboard]
         stylesheet gives `.swiper` `position: relative; z-index: 1`, which
         otherwise wins over this `position: absolute` button (z-index auto)
         and swallows the click on mobile viewports. -->
-        <button
+        <ShadcnButton
+          variant="plain"
+          size="none"
           ref="closeButtonRef"
           type="button"
-          class="absolute top-4 right-4 z-20 rounded-full bg-black/40 p-2 text-white backdrop-blur-sm hover:bg-black/60"
+          class="haex-dense absolute top-4 right-4 z-20 rounded-full bg-black/40 p-2 text-white backdrop-blur-sm hover:bg-black/60"
           :aria-label="t('objektDetail.gallery.close')"
           @click="lightboxOpen = false"
         >
-          <X class="h-5 w-5" />
-        </button>
+          <X class="size-5" />
+        </ShadcnButton>
         <Swiper
           :modules="swiperModules"
           :navigation="photos.length > 1"

@@ -102,7 +102,7 @@ function onBlur() {
 
 <template>
   <slot name="icon" />
-  <Input
+  <ShadcnInput
     v-model="model"
     :type="type"
     :placeholder="placeholder"

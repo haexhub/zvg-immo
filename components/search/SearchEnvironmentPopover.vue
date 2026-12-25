@@ -57,16 +57,18 @@ function setSliderValue(key: (typeof SLIDERS)[number]['key'], value: number[]): 
       <div class="space-y-2 border-t pt-4">
         <ShadcnLabel>{{ $t('searchBar.environment.urbanRural') }}</ShadcnLabel>
         <div class="flex gap-2">
-          <button
+          <ShadcnButton
+            variant="plain"
+            size="none"
             v-for="opt in [ALL_SCOPE, 'urban', 'rural']"
             :key="opt"
             type="button"
-            class="flex-1 rounded-md border px-3 py-2 text-sm transition-colors"
+            class="flex-1 justify-center rounded-md border px-3 py-2"
             :class="urbanRural === opt ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground hover:border-primary/50'"
             @click="urbanRural = opt"
           >
             {{ opt === ALL_SCOPE ? $t('searchBar.environment.either') : opt === 'urban' ? $t('searchBar.environment.urban') : $t('searchBar.environment.rural') }}
-          </button>
+          </ShadcnButton>
         </div>
       </div>
     </div>

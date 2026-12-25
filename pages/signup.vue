@@ -42,7 +42,7 @@ async function onSubmit(): Promise<void> {
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.signup.title') }}</h1>
       <div class="space-y-1">
         <ShadcnLabel for="email">{{ $t('auth.email') }}</ShadcnLabel>
-        <Input
+        <ShadcnInput
           id="email"
           v-model="email"
           type="email"
@@ -52,7 +52,7 @@ async function onSubmit(): Promise<void> {
       </div>
       <div class="space-y-1">
         <ShadcnLabel for="password">{{ $t('auth.password') }}</ShadcnLabel>
-        <Input
+        <ShadcnInput
           id="password"
           v-model="password"
           type="password"

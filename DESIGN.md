@@ -9,7 +9,7 @@
     is wrong, not the rule.
 -->
 
-**Extends**: none. The components in `components/ui/` are shadcn-vue sources copied into this repository.
+**Extends**: `node_modules/@haex-space/ui/DESIGN.md`, the shared layer `@haex-space/ui` (source: `packages/haex-ui` in the haextension repository). zvg-immo is an app outside haex-vault and has its own colours. This document records only what it adds or does differently.
 
 ## 1. Character
 
@@ -17,23 +17,18 @@ A search for foreclosure auctions across Europe: list, map and detail pages for 
 
 ## 2. Colour and tokens
 
-**Values live in**: `assets/css/tailwind.css` (light in `:root`, dark in `.dark`)
+**Values live in**: `assets/css/tailwind.css`, the app's theme file, imported after the layer's (light in `:root`, dark in `.dark`). Spacing and the compact mode below `md` come from the layer.
+
+The roles of the layer apply. In this project:
 
 | Token / role | Use |
 | ------------ | --- |
-| `background`, `foreground` | page surface and its text |
-| `card`, `popover` (each with `-foreground`) | raised surfaces and floating panels |
-| `primary` | the main action of a view, and highlighted icons |
-| `secondary`, `accent` | quieter actions and hover surfaces |
-| `muted`, `muted-foreground` | skeletons, hints and secondary text |
+| `primary` | also highlighted icons |
 | `destructive` | errors, cancelled auctions, deleting |
-| `border`, `input`, `ring` | outlines, field borders, focus ring |
-| `success`, `warning` | outcome of an action, and states that need attention |
-| `info` | work in progress |
+| `info` | work in progress (added by this project) |
 | `chart-1` … `chart-5` | data series only; unused so far |
-| `sidebar-*` | shadcn defaults, unused so far |
 
-- State colours are tokens: `success`, `warning`, `info`, `destructive`. They are added to `assets/css/tailwind.css` with the first change that uses them; no palette class stands in for them.
+- State colours are tokens: `success`, `warning`, `info`, `destructive`. No palette class stands in for them.
 - Literal colours and palette classes are allowed only as listed under Exceptions.
 
 ## 3. Typography
@@ -50,29 +45,27 @@ Headings have three steps:
 
 ## 4. Components
 
-**Shared components live in**: `components/ui/`
+**Shared components live in**: `@haex-space/ui` (primitives, named `Shadcn*` and `Ui*`) and `components/` (built for this project).
 
-| Component | Use it for | Variants | States and behaviour | Path |
-| --------- | ---------- | -------- | -------------------- | ---- |
-| Button | actions, and links that look like one | default, destructive, outline, secondary, ghost, link; several sizes including icon sizes | hover, focus ring, disabled; while pending the caller disables it and shows `Loader2` | `components/ui/button` |
-| Badge | short status labels | default, secondary, destructive, outline | none | `components/ui/badge` |
-| Card | a titled block | none | none | `components/ui/card` |
-| Input, Textarea, Label | text fields with their label | none | focus, disabled, invalid | `components/ui/input`, `components/ui/textarea`, `components/ui/label` |
-| Select, Checkbox, Slider | choosing a value | none | focus, disabled | `components/ui/select`, `components/ui/checkbox`, `components/ui/slider` |
-| Switch | a setting that takes effect at once, in list rows too; a Checkbox stays for forms and for choosing several entries | none | focus, disabled while saving, falls back when saving fails | `components/ui/switch` |
-| Popover, Sheet | floating panel, side panel | none | closes on Escape and outside click | `components/ui/popover`, `components/ui/sheet` |
-| Tabs, Accordion | switching or folding content | none | keyboard operable | `components/ui/tabs`, `components/ui/accordion` |
-| Table, Progress, Separator | data rows, progress, dividing line | none | none | `components/ui/table`, `components/ui/progress`, `components/ui/separator` |
-| Confirmation dialog | confirming a destructive action, or one that costs money or quota | default, destructive | closes on Escape, names what is lost or spent; the caller may set title and button label | `components/ui/confirm-dialog`, asked through `composables/useConfirm.ts` |
-| SettingsStatusBar | shares of done, in progress, open and failed; Progress shows a single value | none | shares are also given as text | `components/settings/SettingsStatusBar.vue` |
-| SettingsEditPanel | editing one entry of a list in a side panel (Sheet); the list itself shows name, state and key data | none | saves and closes; asks before unsaved entries are lost; cannot be closed while saving; errors above the buttons | `components/settings/SettingsEditPanel.vue` |
-| SettingsNav | navigation of the admin area, defined in `lib/settings-nav.ts` | none | marks the current page | `components/settings/SettingsNav.vue` |
-| DetailSectionCard | a section of the auction detail page | none | none | `components/DetailSectionCard.vue` |
-| TranslationPendingBadge | text whose translation is still running | none | none | `components/TranslationPendingBadge.vue` |
+How this project uses the layer's primitives:
 
-Raw `<button>`, `<select>`, `<textarea>` and `<input>` elements do not appear outside `components/ui/`, except in map overlays (see Exceptions).
+- Button: while pending the caller disables it and shows `Loader2`.
+- Switch: a setting that takes effect at once, in list rows too; a Checkbox stays for forms and for choosing several entries. It is disabled while saving and falls back when saving fails.
+- Sheet: pass `close-label` with the translation of `common.close`.
+- `haex-dense`: only for a small control on top of a picture or beside a heading (favourite heart, close button of the photo view).
 
-**A missing building block is added to the shared components and to this table first, then used.** It is not built locally in a page.
+| Component of this project | Use it for | States and behaviour | Path |
+| ------------------------- | ---------- | -------------------- | ---- |
+| Confirmation dialog | confirming a destructive action, or one that costs money or quota; default and destructive | closes on Escape, names what is lost or spent; the caller may set title and button label | `components/ConfirmDialog.vue`, asked through `composables/useConfirm.ts` |
+| SettingsStatusBar | shares of done, in progress, open and failed; Progress shows a single value | shares are also given as text | `components/settings/SettingsStatusBar.vue` |
+| SettingsEditPanel | editing one entry of a list in a side panel (Sheet); the list itself shows name, state and key data | saves and closes; asks before unsaved entries are lost; cannot be closed while saving; errors above the buttons | `components/settings/SettingsEditPanel.vue` |
+| SettingsNav | navigation of the admin area, defined in `lib/settings-nav.ts` | marks the current page | `components/settings/SettingsNav.vue` |
+| DetailSectionCard | a section of the auction detail page | none | `components/DetailSectionCard.vue` |
+| TranslationPendingBadge | text whose translation is still running | none | `components/TranslationPendingBadge.vue` |
+
+Raw `<button>`, `<select>`, `<textarea>` and `<input>` elements do not appear, except in map overlays (see Exceptions).
+
+**A missing building block is added first, then used.** A general one goes into the layer, one only this project needs into `components/` and this table. It is not built locally in a page.
 
 ## 5. Layouts
 
@@ -116,9 +109,11 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 
 | Place | What it may do differently | Why |
 | ----- | -------------------------- | --- |
-| Map drawing, layers, legends and controls (`components/Auction/Map.client.vue`, `DetailMap.client.vue`, `DetailMapLegend.vue`, `DetailMapMeasureControl.vue`, `MapBaseLayerToggle.vue`, `TourismLegend.vue`, `TourismVisitorLegend.vue`, `composables/useDetailMapMeasureRemoveButton.ts`) | literal colours and raw form elements | colours must match the map drawing; controls sit on the map |
+| Map drawing, layers, legends and controls (`components/Auction/Map.client.vue`, `DetailMap.client.vue`, `DetailMapLegend.vue`, `DetailMapMeasureControl.vue`, `MapBaseLayerToggle.vue`, `TourismLegend.vue`, `TourismVisitorLegend.vue`, `composables/useDetailMapMeasureRemoveButton.ts`, `composables/useDetailMapDistanceMeasure.ts`, `lib/auction-map-*`, `lib/map*Icon.ts`, `lib/tourism-*-categories.ts`) | literal colours and raw form elements | colours must match the map drawing; controls sit on the map |
 | Favourite heart (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`) | a red palette class | a recognised symbol, not a state |
 | Logo (`components/site/SiteHeader.vue`, `pages/index.vue`) | an amber palette class | the brand colour |
+| Charts (`components/**/*Chart*.client.vue`) | literal colours | drawn on a canvas; not yet moved to the tokens |
+| Lot popover (`components/LotPopover.vue`) | literal colours for the slider arrows and dots | they sit on photos |
 | Full-screen photo view (`components/Auction/PhotoGallery.vue`) | a dark backdrop and white controls, in both themes | photos are judged against a dark surface |
 | Title of the auction detail page | a larger `CardTitle` | it is the subject of the page |
 | "Location" section heading of the auction detail page (`components/Auction/DetailLocationSection.vue`) | `text-2xl` instead of the section step | it must rank above the card titles under it, which are larger on this page |
@@ -126,4 +121,4 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 
 ## 9. Checks
 
-None yet. The rule that most needs one is the ban on raw form elements outside `components/ui/` and of palette classes, both apart from the places listed under Exceptions.
+`pnpm check:design` (also in CI) finds colour literals and palette classes outside the theme file; its exceptions in `design-check.config.json` follow the table above. The ban on raw form elements has no check yet.

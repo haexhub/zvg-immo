@@ -93,7 +93,7 @@ defineExpose({ edit })
       <p class="text-xs text-muted-foreground">{{ $t('settings.externalData.fieldHint') }}</p>
       <div v-for="field in source.fields" :key="field.key" class="space-y-1">
         <ShadcnLabel :for="`source-${field.key}`" class="break-all">{{ field.envVar }}</ShadcnLabel>
-        <Input :id="`source-${field.key}`" v-model="form[field.key]" :type="field.type === 'number' ? 'number' : 'text'" step="any" :placeholder="String(field.effectiveValue)" />
+        <ShadcnInput :id="`source-${field.key}`" v-model="form[field.key]" :type="field.type === 'number' ? 'number' : 'text'" step="any" :placeholder="String(field.effectiveValue)" />
       </div>
     </template>
 
@@ -103,7 +103,7 @@ defineExpose({ edit })
         <p class="text-xs text-muted-foreground">{{ $t('settings.externalData.cacheImport.description') }}</p>
         <div v-if="needsCsv" class="space-y-1">
           <ShadcnLabel for="source-csv-path">{{ $t('settings.externalData.cacheImport.csvPathLabel') }}</ShadcnLabel>
-          <Input id="source-csv-path" v-model="csvPath" />
+          <ShadcnInput id="source-csv-path" v-model="csvPath" />
         </div>
         <ShadcnButton type="button" size="sm" variant="outline" :disabled="importBusy || dirty" @click="startImport">
           <Loader2 v-if="importBusy" class="h-4 w-4 animate-spin" />

@@ -1,6 +1,6 @@
 import type { HazardKind, LocationMapFeatureKind } from '~/types/auction'
 
-// One glyph per feature kind, sourced from lucide-vue-next's icon set —
+// One glyph per feature kind, sourced from Lucide's icon set —
 // plain <path>/<circle> markup in a 24x24 box, stroke-drawn like every
 // lucide icon (fill="none", stroke-width 2, round caps/joins). Baked into a
 // colored dot below so map POI markers read by shape, not just by color —

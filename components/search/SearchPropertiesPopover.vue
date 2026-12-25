@@ -69,54 +69,56 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
       <div class="space-y-2">
         <ShadcnLabel>{{ $t('filters.marketValue') }} ({{ currency }})</ShadcnLabel>
         <div class="flex items-center gap-2">
-          <Input v-model.lazy.number="priceMinDisplay" type="number" min="0" step="10000" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
+          <ShadcnInput v-model.lazy.number="priceMinDisplay" type="number" min="0" step="10000" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
           <span class="text-muted-foreground">–</span>
-          <Input v-model.lazy.number="priceMaxDisplay" type="number" min="0" step="10000" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
+          <ShadcnInput v-model.lazy.number="priceMaxDisplay" type="number" min="0" step="10000" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
         </div>
         <div class="flex flex-wrap gap-1 pt-1">
-          <button
+          <ShadcnButton
+            variant="plain"
+            size="none"
             v-for="(p, i) in priceBuckets"
             :key="i"
             type="button"
-            class="rounded-full border px-3 py-1 text-xs text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+            class="justify-center rounded-full border px-3 py-1 text-xs text-muted-foreground hover:border-primary hover:text-primary"
             @click="setPriceBucket(p.min, p.max)"
-          >{{ p.label }}</button>
+          >{{ p.label }}</ShadcnButton>
         </div>
       </div>
 
       <div class="space-y-2">
         <ShadcnLabel>{{ $t('filters.landArea') }}</ShadcnLabel>
         <div class="flex items-center gap-2">
-          <Input v-model.lazy.number="landAreaMin" type="number" min="0" step="50" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
+          <ShadcnInput v-model.lazy.number="landAreaMin" type="number" min="0" step="50" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
           <span class="text-muted-foreground">–</span>
-          <Input v-model.lazy.number="landAreaMax" type="number" min="0" step="50" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
+          <ShadcnInput v-model.lazy.number="landAreaMax" type="number" min="0" step="50" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
         </div>
       </div>
 
       <div class="space-y-2">
         <ShadcnLabel>{{ $t('filters.livingArea') }}</ShadcnLabel>
         <div class="flex items-center gap-2">
-          <Input v-model.lazy.number="livingAreaMin" type="number" min="0" step="10" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
+          <ShadcnInput v-model.lazy.number="livingAreaMin" type="number" min="0" step="10" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
           <span class="text-muted-foreground">–</span>
-          <Input v-model.lazy.number="livingAreaMax" type="number" min="0" step="10" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
+          <ShadcnInput v-model.lazy.number="livingAreaMax" type="number" min="0" step="10" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
         </div>
       </div>
 
       <div class="space-y-2">
         <ShadcnLabel>{{ $t('filters.yearBuilt') }}</ShadcnLabel>
         <div class="flex items-center gap-2">
-          <Input v-model.lazy.number="yearBuiltMin" type="number" min="1800" step="1" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
+          <ShadcnInput v-model.lazy.number="yearBuiltMin" type="number" min="1800" step="1" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
           <span class="text-muted-foreground">–</span>
-          <Input v-model.lazy.number="yearBuiltMax" type="number" min="1800" step="1" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
+          <ShadcnInput v-model.lazy.number="yearBuiltMax" type="number" min="1800" step="1" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
         </div>
       </div>
 
       <div class="space-y-2">
         <ShadcnLabel>{{ $t('filters.renovationYear') }}</ShadcnLabel>
         <div class="flex items-center gap-2">
-          <Input v-model.lazy.number="renovationYearMin" type="number" min="1800" step="1" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
+          <ShadcnInput v-model.lazy.number="renovationYearMin" type="number" min="1800" step="1" :placeholder="$t('filters.from')" class="flex-1 min-w-0" />
           <span class="text-muted-foreground">–</span>
-          <Input v-model.lazy.number="renovationYearMax" type="number" min="1800" step="1" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
+          <ShadcnInput v-model.lazy.number="renovationYearMax" type="number" min="1800" step="1" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
         </div>
       </div>
 

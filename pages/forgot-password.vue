@@ -34,7 +34,7 @@ async function onSubmit(): Promise<void> {
       <p class="text-sm text-muted-foreground">{{ $t('auth.forgot.intro') }}</p>
       <div class="space-y-1">
         <ShadcnLabel for="email">{{ $t('auth.email') }}</ShadcnLabel>
-        <Input
+        <ShadcnInput
           id="email"
           v-model="email"
           type="email"

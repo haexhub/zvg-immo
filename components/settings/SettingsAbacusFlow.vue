@@ -118,7 +118,7 @@ onMounted(refreshStatus)
         </p>
         <div class="space-y-1">
           <ShadcnLabel>{{ $t('settings.abacus.emailLabel') }}</ShadcnLabel>
-          <Input v-model="email" type="email" autocomplete="email" :disabled="actionPending" />
+          <ShadcnInput v-model="email" type="email" autocomplete="email" :disabled="actionPending" />
         </div>
         <ShadcnButton type="button" :variant="status.loggedIn ? 'outline' : 'default'" :disabled="actionPending || !email.trim()" @click="runAction('login', 'settings.abacus.loginStartFailed')">
           {{ actionPending ? $t('settings.abacus.starting') : status.loggedIn ? $t('settings.abacus.reconnect') : $t('settings.abacus.startLogin') }}

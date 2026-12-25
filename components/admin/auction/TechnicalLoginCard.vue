@@ -16,7 +16,7 @@ const emit = defineEmits<{ submit: [] }>()
     <ShadcnCardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">{{ $t('settings.login.protected') }}</p>
       <form class="space-y-3" @submit.prevent="emit('submit')">
-        <Input
+        <ShadcnInput
           v-model="password"
           type="password"
           autocomplete="current-password"
