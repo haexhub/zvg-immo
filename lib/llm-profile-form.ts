@@ -59,6 +59,17 @@ export function supportsBatch({ provider, baseUrl }: Pick<LlmProfileForm, 'provi
   return provider !== 'abacus-proxy'
 }
 
+/** A stored key belongs to the endpoint it was entered for. The server drops it
+ *  when provider or host change, so it is never sent to somebody else. */
+export function keepsStoredKey(stored: Pick<LlmProfileForm, 'provider' | 'baseUrl'>, next: Pick<LlmProfileForm, 'provider' | 'baseUrl'>): boolean {
+  if (stored.provider !== next.provider) return false
+  try {
+    return new URL(stored.baseUrl).origin === new URL(next.baseUrl).origin
+  } catch {
+    return stored.baseUrl === next.baseUrl
+  }
+}
+
 /** Mirrors the server: every provider but Gemini needs a key for batch jobs. */
 export function canSelectBatch(form: LlmProfileForm, apiKeySet: boolean, batchBroken: boolean): boolean {
   if (batchBroken || !supportsBatch(form)) return false
@@ -75,7 +86,7 @@ export function buildLlmProfilesBody(stored: LlmProfile[], form: LlmProfileForm,
     baseUrl: form.baseUrl.trim(),
     model: form.model.trim(),
     executionMode: form.executionMode === 'batch' && batchAllowed ? 'batch' as const : 'sync' as const,
-    ...(form.clearApiKey ? { apiKey: '' } : form.apiKey ? { apiKey: form.apiKey } : {}),
+    ...(form.apiKey ? { apiKey: form.apiKey } : form.clearApiKey ? { apiKey: '' } : {}),
   }
   const others = stored.map(({ id, name, provider, baseUrl, model, executionMode }) => ({ id, name, provider, baseUrl, model, executionMode }))
   return {

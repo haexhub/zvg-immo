@@ -2,6 +2,7 @@
 import { Loader2, Play } from 'lucide-vue-next'
 import { useEditForm } from '~/composables/settings/useEditForm'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { useSettingsError } from '~/composables/settings/useSettingsError'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 import { coveragePercent, CSV_IMPORT_SOURCE, SOURCE_IMPORT_RUNS, type ExternalDataCoverage, type ExternalDataSource } from '~/lib/external-data-sources'
 import { SETTINGS_RUNS } from '~/lib/settings-runs'
@@ -12,12 +13,14 @@ const emit = defineEmits<{ saved: [] }>()
 const { t } = useI18n()
 const countryLabel = useCountryLabel()
 const { formatBatchDate, loadLlmBatchJobs, startProgressPolling, isRunBusy } = useSettingsTaskOverview()
+const { normalizeSettingsError } = useSettingsError()
 const { pending, error, run } = useSettingsAction()
-const { pending: importPending, error: importError, run: runImport } = useSettingsAction()
 
 const source = ref<ExternalDataSource | null>(null)
 const csvPath = ref('')
-const importResult = ref<string | null>(null)
+// Per source: an import may outlast the panel, and its outcome has to be there
+// when that source is opened again.
+const imports = reactive<Record<string, { pending: boolean; result: string | null; error: string | null }>>({})
 const { open, form, dirty, edit: openForm } = useEditForm<Record<string, string>>(() => ({}))
 
 const sourceCoverage = computed(() => props.coverage.find((entry) => entry.id === source.value?.id) ?? null)
@@ -26,13 +29,12 @@ const importRun = computed(() => {
   return SETTINGS_RUNS.find((item) => item.key === key) ?? null
 })
 const needsCsv = computed(() => source.value?.id === CSV_IMPORT_SOURCE)
-const importBusy = computed(() => importPending.value || (importRun.value !== null && isRunBusy(importRun.value.key)))
+const currentImport = computed(() => imports[source.value?.id ?? ''] ?? null)
+const importBusy = computed(() => currentImport.value?.pending || (importRun.value !== null && isRunBusy(importRun.value.key)))
 
 function edit(value: ExternalDataSource): void {
   source.value = value
   csvPath.value = ''
-  importResult.value = null
-  importError.value = null
   error.value = null
   openForm(Object.fromEntries(value.fields.map((field) => [field.key, field.storedValue != null ? String(field.storedValue) : ''])))
 }
@@ -45,30 +47,32 @@ async function save(): Promise<void> {
   emit('saved')
 }
 
+async function runImport(background: typeof importRun.value, path: string): Promise<string> {
+  if (background && 'start' in background) {
+    await $fetch(background.start, { method: 'POST', body: {} })
+    startProgressPolling(background.key)
+    await loadLlmBatchJobs()
+    return t('settings.externalData.cacheImport.started')
+  }
+  const summary = await $fetch<{ normalized?: number; generatedAt?: string }>('/api/settings/external-data/fr-dvf-cache', { method: 'POST', body: { csvPath: path } })
+  // A skipped import answers without a number of records.
+  if (typeof summary.normalized !== 'number') throw new Error(t('settings.externalData.cacheImport.skipped'))
+  return t('settings.externalData.cacheImport.done', { normalized: summary.normalized, at: formatBatchDate(summary.generatedAt ?? null) })
+}
+
 async function startImport(): Promise<void> {
-  importResult.value = null
-  const background = importRun.value
+  const id = source.value!.id
   const path = csvPath.value.trim()
-  if (!background && !path) {
-    importError.value = t('settings.externalData.cacheImport.csvPathRequired')
+  if (needsCsv.value && !path) {
+    imports[id] = { pending: false, result: null, error: t('settings.externalData.cacheImport.csvPathRequired') }
     return
   }
-  const id = source.value?.id
-  const text = await runImport(async () => {
-    if (background && 'start' in background) {
-      await $fetch(background.start, { method: 'POST', body: {} })
-      startProgressPolling(background.key)
-      await loadLlmBatchJobs()
-      return t('settings.externalData.cacheImport.started')
-    }
-    const summary = await $fetch<{ normalized?: number; generatedAt?: string }>('/api/settings/external-data/fr-dvf-cache', { method: 'POST', body: { csvPath: path } })
-    // A skipped import answers without a number of records.
-    if (typeof summary.normalized !== 'number') throw new Error(t('settings.externalData.cacheImport.skipped'))
-    return t('settings.externalData.cacheImport.done', { normalized: summary.normalized, at: formatBatchDate(summary.generatedAt ?? null) })
-  }, 'settings.externalData.cacheImport.error')
-  // The import may outlast the panel; its answer belongs to this source only.
-  if (source.value?.id === id) importResult.value = text ?? null
-  else importError.value = null
+  imports[id] = { pending: true, result: null, error: null }
+  try {
+    imports[id] = { pending: false, result: await runImport(importRun.value, path), error: null }
+  } catch (err) {
+    imports[id] = { pending: false, result: null, error: normalizeSettingsError(err, t('settings.externalData.cacheImport.error')) }
+  }
 }
 
 defineExpose({ edit })
@@ -107,8 +111,8 @@ defineExpose({ edit })
           {{ importBusy ? $t('settings.externalData.cacheImport.importing') : $t('settings.externalData.cacheImport.import') }}
         </Button>
         <p v-if="dirty" class="text-xs text-muted-foreground">{{ $t('settings.externalData.cacheImport.saveFirst') }}</p>
-        <p v-if="importResult" role="status" class="text-xs text-success">{{ importResult }}</p>
-        <p v-if="importError" role="alert" class="text-xs text-destructive">{{ importError }}</p>
+        <p v-if="currentImport?.result" role="status" class="text-xs text-success">{{ currentImport.result }}</p>
+        <p v-if="currentImport?.error" role="alert" class="text-xs text-destructive">{{ currentImport.error }}</p>
       </section>
 
       <section v-if="sourceCoverage" class="space-y-3 border-t pt-4">
