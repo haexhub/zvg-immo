@@ -50,9 +50,11 @@ export function parseAreaValue(text: string): number | null {
   // Hectare values are small comma-decimal figures in cadastral prose
   // ("2,575 ha" = 2.575 ha = 25.750 m²), never Anglo-grouped thousands —
   // parseLocaleNumber's lone-comma heuristic would read 2575 ha here, a
-  // silent factor-1000 error. Treat the comma as a decimal mark for ha.
+  // silent factor-1000 error. Treat the comma as a decimal mark for ha. The
+  // same goes for a dot that cannot group thousands ("0.0850 ha", "1.2345 ha");
+  // "1.234 ha" stays ambiguous and keeps the locale reading.
   const value =
-    isHa && /^\d{1,3},\d{3}$/.test(raw)
+    isHa && (/^\d{1,3},\d{3}$/.test(raw) || /^(?:0\.\d+|\d+\.\d{4,})$/.test(raw))
       ? Number(raw.replace(',', '.'))
       : parseLocaleNumber(raw)
   if (value == null) return null

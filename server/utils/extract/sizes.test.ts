@@ -358,6 +358,9 @@ describe('parseAreaValue — locale formats and units', () => {
   it('reads a lone comma before 3 digits as decimal for hectares', () => {
     // Cadastral comma-decimal ("2,575 ha" = 2.575 ha), not 2575 ha.
     expect(parseAreaValue('2,575 ha')).toBe(25750)
+    expect(parseAreaValue('0.0850 ha')).toBeCloseTo(850)
+    expect(parseAreaValue('0.125 ha')).toBeCloseTo(1250)
+    expect(parseAreaValue('1.2345 ha')).toBeCloseTo(12345)
   })
   it('still reads short comma decimals for hectares', () => {
     expect(parseAreaValue('2,5 ha')).toBe(25000)
