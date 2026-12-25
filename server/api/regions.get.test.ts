@@ -4,6 +4,7 @@ import { listCountries, listRegisteredCountries } from '../crawlers/registry'
 
 vi.mock('../utils/db', () => ({ getPool: vi.fn(() => null) }))
 
+const { CURRENT_AUCTION_CONDITIONS } = await import('../utils/current-auction-sql')
 const { applyPickerRegions, readStoredRegionNames } = await import('../utils/region-picker')
 const { getPool } = await import('../utils/db')
 
@@ -83,7 +84,7 @@ describe('readStoredRegionNames', () => {
     // the actual search results either (auction-search-filters.ts always
     // hides those) — the query must exclude them the same way it excludes
     // cancelled rows, or the picker offers another dead option.
-    expect(query.mock.calls[0]?.[0]).toMatch(/auction_date_iso IS NULL OR auction_date_iso >= now\(\)/)
+    expect(query.mock.calls[0]?.[0]).toContain(CURRENT_AUCTION_CONDITIONS.join(' AND '))
   })
 
   it('stays empty without Postgres, which keeps the payload as it was', async () => {

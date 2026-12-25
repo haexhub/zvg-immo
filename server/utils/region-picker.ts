@@ -10,6 +10,7 @@
 
 import { ALL_SCOPE } from '~/lib/auction-constants'
 import type { CountryEntry } from '../crawlers/registry'
+import { CURRENT_AUCTION_CONDITIONS } from './current-auction-sql'
 import { getPool } from './db'
 
 /** A country whose every registered region is the ALL_SCOPE pseudo-entry —
@@ -23,7 +24,7 @@ export function isNationwideOnlyCountry(country: { regions: Array<{ code: string
 
 /**
  * The distinct, non-empty `Auction.region` values these countries currently
- * serve. Cancelled rows and auctions whose date has passed are excluded so a
+ * serve. Cancelled rows and auctions no longer on offer are excluded so a
  * region that only exists on withdrawn or concluded listings doesn't become
  * another dead option — the search itself always applies both conditions
  * (see auction-search-filters.ts). Returns an empty map without Postgres,
@@ -39,11 +40,11 @@ export async function readStoredRegionNames(countryCodes: string[]): Promise<Map
     // lib/auction-search-filter-contract.ts), so such an option would split
     // into two keys that resolve to nothing. Only free-form region text can
     // hit this (is writes the auction venue's town verbatim).
-    `SELECT country, region FROM auctions
-      WHERE country = ANY($1) AND region <> '' AND region NOT LIKE '%,%' AND cancelled = false
-        AND (auction_date_iso IS NULL OR auction_date_iso >= now() OR auction_date_iso = date_trunc('day', now()))
-      GROUP BY country, region
-      ORDER BY country, region`,
+    `SELECT a.country, a.region FROM auctions a
+      WHERE a.country = ANY($1) AND a.region <> '' AND a.region NOT LIKE '%,%' AND a.cancelled = false
+        AND ${CURRENT_AUCTION_CONDITIONS.join(' AND ')}
+      GROUP BY a.country, a.region
+      ORDER BY a.country, a.region`,
     [countryCodes],
   )
   for (const row of rows) {

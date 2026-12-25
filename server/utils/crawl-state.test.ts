@@ -92,6 +92,14 @@ describe('recordCrawlScope', () => {
     expect(query).not.toHaveBeenCalled()
   })
 
+  it('stamps what an incomplete walk returned without advancing its scope', async () => {
+    const { recordCrawlScope } = await import('./crawl-state')
+    await recordCrawlScope('de', 'be', result({ platformsSucceeded: [], auctions: [auction('zvg-portal', '1')] }), AT)
+
+    expect(query).toHaveBeenCalledOnce()
+    expect(query.mock.calls[0]![0]).toContain('UPDATE auctions SET last_seen_at')
+  })
+
   it('records a platform that succeeded with zero listings, so its catalog can expire', async () => {
     const { recordCrawlScope } = await import('./crawl-state')
     await recordCrawlScope('de', 'be', result({ auctions: [] }), AT)
@@ -102,14 +110,6 @@ describe('recordCrawlScope', () => {
     expect(scopeSql).toContain('INSERT INTO crawl_state')
     expect(scopeValues).toContain('zvg-portal')
     expect(scopeValues).toContain(0)
-  })
-
-  it('does not believe a large scope that suddenly lists nothing', async () => {
-    const { recordCrawlScope } = await import('./crawl-state')
-    await recordCrawlScope('de', 'be', result({ auctions: [] }), AT)
-
-    const sql = String(query.mock.calls.at(-1)![0])
-    expect(sql).toContain('NOT (EXCLUDED.auction_count = 0 AND crawl_state.auction_count >= 20)')
   })
 
   it('counts listings per platform when several cover one region', async () => {
