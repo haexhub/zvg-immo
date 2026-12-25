@@ -215,8 +215,51 @@ const LAND_TOTAL_AREA_RES = [
   ),
 ]
 
+// German word orders the label-first pattern above misses: "Wohnfläche des
+// Hauses beträgt ca. 89 m²" and "ca. 89 m² Wohnfläche".
+const DE_LIVING = '(?:gesamt)?wohn(?:-?/?\\s?nutz|- und nutz)?(?:fläche|fl\\.?)'
+const DE_FILLER =
+  '(?:\\s|:|,|\\(|\\)|\\.|je|gesamt|insgesamt|beträgt|bemisst|sich|auf|wurde|mit|von|laut|lt|gemäß|aufmaß|der|des|die|wohnung|hauses|' +
+  'gebäudes|hauptwohnung|einfamilienhauses|mehrfamilienhauses|einschließlich|anbau|überschlägig|ermittelt|ca|rd|rund|etwa|circa)*'
+const DE_LIVING_SENTENCE_RE = new RegExp(`${DE_LIVING}${DE_FILLER}(${AREA_TOKEN})(?![a-zäöü\\d])`, 'i')
+const DE_LIVING_AFTER_RE = new RegExp(`(?<![\\d.,])(${AREA_TOKEN})\\s*(?:interne[rn]?\\s+)?(?:${DE_LIVING})(?![a-zäöü])`, 'gi')
+
+/** Figure-first mentions are only trusted when the first one is the whole:
+ *  any later one must be a small part of it (a terrace share), otherwise the
+ *  text lists floors or flats and no single figure is the living area. */
+function findDeFigureFirstLivingArea(text: string): number | null {
+  const hits = [...text.matchAll(DE_LIVING_AFTER_RE)]
+  // "EG: 96 qm, DG: 42 qm Wohnfläche": the labelled figure is only the last part.
+  if (hits[0] && /\d\s*(?:m²|m2|qm)[^.\n]{0,15}$/i.test(text.slice(Math.max(0, hits[0].index - 25), hits[0].index))) return null
+  const [first, ...rest] = hits.map((m) => parseAreaValue(m[1]!))
+  if (first == null) return null
+  return rest.every((area) => area != null && (area === first || area < first / 4)) ? first : null
+}
+
 export function findLivingAreaSqm(text: string): number | null {
   return findLabeledArea(text, LIVING_AREA_RE)
+    ?? findLabeledArea(text, DE_LIVING_SENTENCE_RE)
+    ?? findDeFigureFirstLivingArea(text)
+}
+
+// German construction year: "Baujahr ca. 1920", "Bj. 1998", "erbaut 1965",
+// "1949 errichtet". Ranges ("vor 1900", "zwischen …") are no year.
+const DE_YEAR = '(1[5-9]\\d\\d|20[0-4]\\d)(?![\\d.,]\\d)'
+const DE_YEAR_FILLER = '(?:\\s|:|,|\\.|\\(geschätzt\\)|geschätzt|vermutlich|wahrscheinlich|vermutl|vermtl|ursprünglich|ca|circa|etwa|um|im|jahre?)*'
+const DE_YEAR_RES = [
+  new RegExp(`(?<![a-zäöü])(?:ursprungs)?(?:baujahr|bj(?![a-zäöü])|erbaut|errichtet)${DE_YEAR_FILLER}${DE_YEAR}`, 'gi'),
+  new RegExp(`(?<![\\d./])${DE_YEAR}\\s+(?:in \\S*bauweise\\s+)?(?:erbaut|errichtet)`, 'gi'),
+]
+// The year of a part of the property, or a notional one used for the appraisal.
+const DE_YEAR_OTHER_RE =
+  /(?:(?:anbau|umbau|ausbau|garage|scheune|nebengebäude|stall|schuppen|fenster|dach(?!geschoss)|fiktiv\w*|modifiziert\w*)[^\n;,.]{0,15}|(?:heizung|therme|kessel)[^\n;.]{0,15})$/i
+
+export function findYearBuilt(text: string): number | null {
+  const hits = DE_YEAR_RES.flatMap((re) => [...text.matchAll(re)])
+    .filter((m) => !DE_YEAR_OTHER_RE.test(text.slice(Math.max(0, m.index - 30), m.index))
+      && !/^\s*\(?fiktiv/i.test(text.slice(m.index + m[0].length)))
+    .sort((a, b) => a.index - b.index)
+  return hits[0] ? Number(hits[0][1]) : null
 }
 
 export function findTotalLandAreaSqm(text: string): number | null {
@@ -258,7 +301,8 @@ const ROOM_WORDS =
   '|toaline|tuba' + // Estonian ("3-toaline", "3 tuba")
   '|huonetta' + // Finnish
   '|værelser' + // Danish
-  '|δωμάτι\\w*' // Greek
+  '|δωμάτι\\w*' + // Greek
+  '|raum-?\\s?wohnung' // German "2-Raum-Wohnung"
 
 const ROOMS_NUM_FIRST_RE = new RegExp(`(${NUM})[\\s-]*(?:${ROOM_WORDS})`, 'i')
 const ROOMS_LABEL_FIRST_RE = new RegExp(

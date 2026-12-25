@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  findYearBuilt,
   findLandAreaSqm,
   findLivingAreaSqm,
   findRooms,
@@ -425,5 +426,53 @@ describe('"fläche gesamt" is not a plot label inside a compound', () => {
     expect(findLandAreaSqm('Fläche gesamt 500 m²')).toBe(500)
     expect(findLandAreaSqm('Gesamtfläche 500 m²')).toBe(500)
     expect(findLandAreaSqm('Grundstücksgröße gesamt 1.220 m², Wohnfläche gesamt ca. 130 m²')).toBe(1220)
+  })
+})
+
+describe('German living area word orders', () => {
+  it('reads a sentence between label and figure', () => {
+    expect(findLivingAreaSqm('Die Wohnfläche des Mehrfamilienhauses beträgt ca. 627,19 m², welche sich verteilt')).toBe(627.19)
+    expect(findLivingAreaSqm('Wohnfläche gesamt ca. 130 m²')).toBe(130)
+  })
+
+  it('reads a figure in front of the label', () => {
+    expect(findLivingAreaSqm('Einfamilienhaus, 129 m² Wohnfläche')).toBe(129)
+    expect(findLivingAreaSqm('ca. 161,35 m² Wohnfläche (mit Terrasse mit 8,50 m² Wfl.)')).toBe(161.35)
+  })
+
+  it('stays empty when the text lists floors or flats', () => {
+    expect(findLivingAreaSqm('im EG ca. 52 m² Wohnfläche und im Dachgeschoss ca. 47 m² Wohnfläche')).toBeNull()
+  })
+
+  it('does not take the last floor of a list for the whole', () => {
+    expect(findLivingAreaSqm('(EG: 96,82 qm, DG: 42,01 qm Wohnfläche)')).toBeNull()
+  })
+
+  it('counts a "2-Raum-Wohnung"', () => {
+    expect(findRooms('2-Raum-Wohnung mit Balkon')).toBe(2)
+  })
+})
+
+describe('findYearBuilt', () => {
+  it.each([
+    ['Einfamilienhaus, Baujahr ca. 1998, Garage', 1998],
+    ['(Bj. geschätzt 1960, Wfl. ca. 118 m²), einer Scheune (Bj. geschätzt 1900)', 1960],
+    ['Wohnhaus erbaut 1965', 1965],
+    ['Das Wohnhaus wurde 1949 errichtet', 1949],
+    ['Baujahr: 1954/55', 1954],
+    ['Anbau Baujahr 1979, Wohnhaus Baujahr ca. 1920', 1920],
+  ])('reads %s', (text, year) => {
+    expect(findYearBuilt(text)).toBe(year)
+  })
+
+  it.each([
+    'Baujahr vor 1900',
+    'Baujahr zwischen 1850 und 1900',
+    'Baujahr: unbekannt, saniert 1994',
+    'Baujahr 1971 (fiktiv)',
+    'Bewertungsbaujahr 1973',
+    'Die Heizung, Baujahr 2010',
+  ])('ignores %s', (text) => {
+    expect(findYearBuilt(text)).toBeNull()
   })
 })

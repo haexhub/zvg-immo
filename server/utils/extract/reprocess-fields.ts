@@ -17,7 +17,8 @@ export function priorLlmFields(priorEntry: AuctionExtraction | undefined): LlmOw
     bathroomHasTub: priorEntry?.bathroomHasTub,
     bathroomHasShower: priorEntry?.bathroomHasShower,
     heating: priorEntry?.heating,
-    yearBuilt: priorEntry?.yearBuilt,
+    // Only when known: the text rules find a construction year as well.
+    ...(priorEntry?.yearBuilt != null ? { yearBuilt: priorEntry.yearBuilt } : {}),
     lastRenovationYear: priorEntry?.lastRenovationYear,
     renovationNotes: priorEntry?.renovationNotes,
     insights: priorEntry?.insights,
@@ -45,6 +46,7 @@ export function buildReprocessFields(
     rooms: auction.sourceRooms ?? rules.rooms,
     units: rules.units,
     securityDeposit: auction.sourceSecurityDeposit ?? rules.securityDeposit,
+    yearBuilt: rules.yearBuilt,
     ...priorLlmFields(documentSetChanged ? undefined : priorEntry),
   }
 }
