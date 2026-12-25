@@ -54,3 +54,14 @@ describe('parseAuctionsHtml', () => {
     ])
   })
 })
+
+describe('parseAuctionsHtml value cell with pasted Word markup', () => {
+  it('reads past nested closing tags up to the Termin row', () => {
+    const html =
+      '<!--Aktenzeichen---><tr><td><a href=index.php?button=showZvg&zvg_id=1&land_abk=rp><nobr>0003 K 0072/2024</nobr></a></td></tr>' +
+      '<TR><TD>Verkehrswert in &#128;</TD><td><strong><p><strong>Lfd. Nr. 1 Verkehrswert:</strong> 111.000,00 &euro;</p>' +
+      '<p><strong>Lfd. Nr. 2 Verkehrswert:</strong> 144.000,00 &euro;</p></strong></td></tr>' +
+      '<TR><TD>Termin</TD><td><strong>Freitag, 08. Januar 2027, 09:00 Uhr</strong></td></tr>'
+    expect(parseAuctionsHtml(html, 'rp', 'zvg-portal').auctions[0]?.marketValueEur).toBe(255000)
+  })
+})
