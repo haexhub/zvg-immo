@@ -40,7 +40,7 @@ function formatDay(day: string): string {
 const chartData = computed(() => ({
   labels: props.rows.map((row) => formatDay(row.snapshotDate)),
   datasets: visibleSeries.value.map((item) => ({
-    label: t(`settings.statusOverview.bucket${item.key[0]!.toUpperCase()}${item.key.slice(1)}`),
+    label: t(`settings.buckets.${item.key}`),
     data: props.rows.map((row) => row[item.key]),
     borderColor: item.color,
     backgroundColor: item.color,

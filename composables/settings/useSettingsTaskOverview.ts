@@ -114,16 +114,22 @@ export function useSettingsTaskOverview() {
   const llmBatchJobsPending = useState('settings-llm-batch-jobs-pending', () => false)
   const llmBatchJobsError = useState<string | null>('settings-llm-batch-jobs-error', () => null)
 
-  function anyTrackedTaskRunning(): boolean {
+  const runningTaskCount = computed(() => {
     const overview = llmBatchJobs.value
-    if (!overview) return false
-    return overview.enrichStatus.status === 'running' ||
-      overview.reprocessStatus.status === 'running' ||
-      overview.externalEnrichmentStatus.status === 'running' ||
-      overview.offloadImagesStatus?.status === 'running' ||
-      overview.copernicusEffisImportStatus?.status === 'running' ||
-      overview.euFloodRiskImportStatus?.status === 'running' ||
-      overview.eurostatTourismNutsImportStatus?.status === 'running'
+    if (!overview) return 0
+    return [
+      overview.enrichStatus,
+      overview.reprocessStatus,
+      overview.externalEnrichmentStatus,
+      overview.offloadImagesStatus,
+      overview.copernicusEffisImportStatus,
+      overview.euFloodRiskImportStatus,
+      overview.eurostatTourismNutsImportStatus,
+    ].filter((task) => task?.status === 'running').length
+  })
+
+  function anyTrackedTaskRunning(): boolean {
+    return runningTaskCount.value > 0
   }
 
   const llmBatchBacklog = computed(() => llmBatchJobs.value?.backlog ?? {
@@ -237,6 +243,7 @@ export function useSettingsTaskOverview() {
     loadLlmBatchJobs,
     startProgressPolling,
     stopProgressPolling,
+    runningTaskCount,
     anyTrackedTaskRunning,
   }
 }

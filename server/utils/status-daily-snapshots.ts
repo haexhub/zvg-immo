@@ -1,4 +1,4 @@
-// Durable daily readings of the same aggregates shown by SettingsCountryStatusOverview.
+// Durable daily readings of the same aggregates shown under /settings/countries.
 // A snapshot is an upsert: an operator can safely re-run the task after a
 // deployment without getting multiple incomparable readings for one day.
 

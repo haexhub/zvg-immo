@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Admin-only technical overview for one auction (docs/plans/2026-08-08-
-// admin-auktions-technikseite.md, WP-3). Same auth pattern as pages/settings.vue
+// admin-auktions-technikseite.md, WP-3). Same auth pattern as layouts/settings.vue
 // — this route deliberately lives outside pages/settings/ (see the plan's
 // routing decision) but calls the same /api/settings/* endpoints, which is
 // what server/middleware/settings-auth.ts actually guards.

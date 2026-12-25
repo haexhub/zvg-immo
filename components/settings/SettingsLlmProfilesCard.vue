@@ -301,7 +301,7 @@ onMounted(async () => {
               </div>
               <div v-else class="flex gap-2">
                 <Select v-model="profile.model" :disabled="profile.modelOptionsPending || !profile.modelOptions.length">
-                  <SelectTrigger class="w-full">
+                  <SelectTrigger class="min-w-0 flex-1">
                     <SelectValue
                       :placeholder="profile.modelOptionsPending ? $t('settings.llmProvider.modelLoading') : $t('settings.llmProvider.modelSelectPlaceholder')"
                     />
