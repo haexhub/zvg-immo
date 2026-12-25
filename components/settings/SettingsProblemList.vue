@@ -8,6 +8,7 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 import { collectProblems, problemKey, type ProblemSources, type SettingsProblem } from '~/lib/settings-problems'
 import { countrySelectionQuery } from '~/lib/settings-status'
+import type { ErrorReason, StatusErrorReasons } from '~/server/utils/status-error-reasons'
 
 type AuctionProblem = Extract<SettingsProblem, { kind: 'auctions' }>
 
@@ -83,6 +84,20 @@ function text(problem: SettingsProblem): string {
   }
 }
 
+const reasons = ref<StatusErrorReasons | null>(null)
+
+/** Only crawling and AI extraction record why an auction failed. */
+function reason({ country, selection }: AuctionProblem): ErrorReason | null {
+  return selection.stage === 'crawl' || selection.stage === 'llm' ? reasons.value?.[selection.stage][country] ?? null : null
+}
+
+// Follows the counts it explains. Without an answer only this hint is missing.
+watch(() => props.countries, async () => {
+  if (!auctions.value.some(({ selection }) => selection.stage === 'crawl' || selection.stage === 'llm')) return
+  const result = await $fetch<StatusErrorReasons>('/api/settings/status-error-reasons', { cache: 'no-store' }).catch(() => null)
+  if (result) reasons.value = result
+}, { immediate: true })
+
 async function load(): Promise<void> {
   await Promise.all([
     loadLlmBatchJobs(),
@@ -137,7 +152,12 @@ defineExpose({ reload: load })
       <li v-for="problem in visibleAuctions" :key="problemKey(problem)" class="flex gap-3 p-4">
         <TriangleAlert class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <div class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
-          <p class="min-w-0 flex-1 basis-56 text-sm">{{ text(problem) }}</p>
+          <div class="min-w-0 flex-1 basis-56 space-y-1">
+            <p class="text-sm">{{ text(problem) }}</p>
+            <p v-if="reason(problem)" class="break-words text-xs text-muted-foreground">
+              {{ $t('settings.problems.reason', { message: reason(problem)!.message, count: reason(problem)!.count.toLocaleString(locale) }) }}
+            </p>
+          </div>
           <div class="flex flex-wrap gap-2">
             <!-- Missing OSM data needs an import for the whole country, not a retry. -->
             <Button

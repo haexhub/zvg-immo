@@ -252,7 +252,7 @@
     },
     "lawyers": {
       "title": "Anwälte",
-      "add": "+ Anwalt anlegen",
+      "add": "Anwalt anlegen",
       "description": "Katalog der vermittelten Anwälte (Pay-per-Lead). Anfragen laufen über die Objektseite; die E-Mail-Adresse wird nie an den Client ausgeliefert.",
       "loadError": "Anwälte konnten nicht geladen werden.",
       "updateError": "Aktualisieren fehlgeschlagen.",
@@ -260,33 +260,29 @@
       "deleteError": "Löschen fehlgeschlagen.",
       "deleteConfirm": "Anwalt „{name}“ wirklich löschen?",
       "saveError": "Speichern fehlgeschlagen.",
-      "colName": "Name",
-      "colCountries": "Länder",
-      "colCommission": "Provision",
-      "colStatus": "Status",
-      "colActions": "Aktionen",
       "active": "Aktiv",
       "inactive": "Deaktiviert",
-      "edit": "Bearbeiten",
-      "activate": "Aktivieren",
-      "deactivate": "Deaktivieren",
       "delete": "Löschen (nur ohne Anfragen möglich)",
       "empty": "Noch keine Anwälte angelegt.",
       "editHeading": "Anwalt bearbeiten",
       "createHeading": "Neuen Anwalt anlegen",
-      "namePlaceholder": "Name *",
-      "firmPlaceholder": "Kanzlei",
-      "emailPlaceholder": "E-Mail *",
-      "phonePlaceholder": "Telefon",
-      "countriesPlaceholder": "Länder (z.B. de, at) *",
-      "specializationPlaceholder": "Spezialisierung",
-      "languagesPlaceholder": "Sprachen (z.B. Deutsch, Englisch)",
-      "websitePlaceholder": "Website",
-      "commissionPlaceholder": "Provision pro Lead (EUR)",
       "activeLabel": "Aktiv",
-      "saving": "Speichere …",
-      "save": "Speichern",
-      "cancel": "Abbrechen"
+      "commission": "{amount} je Anfrage",
+      "fields": {
+        "name": "Name",
+        "firm": "Kanzlei",
+        "email": "E-Mail",
+        "phone": "Telefon",
+        "countries": "Länder",
+        "specialization": "Spezialisierung",
+        "languages": "Sprachen",
+        "website": "Website",
+        "commissionEur": "Provision je Anfrage (EUR)"
+      },
+      "hints": {
+        "countries": "Länderkürzel mit Komma getrennt, z. B. de, at",
+        "languages": "Mit Komma getrennt, z. B. Deutsch, Englisch"
+      }
     },
     "llmKillSwitch": {
       "title": "KI-Not-Aus",
@@ -329,21 +325,15 @@
       "save": "Speichern"
     },
     "llmProvider": {
-      "title": "LLM-Provider",
-      "description": "Zugangsdaten für LLM-Provider anlegen und verwalten — Provider, Modell, Base-URL und API-Key je Profil. Welches Profil für welchen Anwendungsfall genutzt wird, legst du im Reiter „Verwendung“ fest.",
-      "profilesEmpty": "Noch keine Provider-Profile eingerichtet.",
-      "addProfile": "Profil hinzufügen",
-      "removeProfile": "Profil entfernen",
+      "title": "Zugänge",
+      "description": "Anbieter, Modell und Schlüssel, über die KI-Aufrufe laufen. Wofür ein Zugang genutzt wird, legst du unter „Verwendung“ fest. Bei Claude und Abacus.AI meldest du dich beim Bearbeiten oder Anlegen mit dem Abo an.",
+      "profilesEmpty": "Noch kein Zugang eingerichtet.",
+      "addProfile": "Zugang anlegen",
       "deleteError": "Löschen fehlgeschlagen.",
-      "deleteConfirm": "Profil „{name}“ wirklich löschen? Der gespeicherte API-Key wird entfernt und das Profil aus allen Modellzuordnungen gestrichen.",
-      "profileNameLabel": "Profilname",
-      "newProfileName": "Neues LLM-Profil",
-      "providerLabel": "Provider",
-      "providerClaudeProxy": "Claude-Proxy (OAuth)",
-      "providerOpenaiCompatible": "OpenAI-kompatibel",
-      "providerOpenrouter": "OpenRouter",
-      "providerAbacusProxy": "Abacus.AI (Abo via CLI)",
-      "providerGeminiNative": "Gemini (native)",
+      "deleteConfirm": "Zugang „{name}“ wirklich löschen? Der gespeicherte API-Key wird entfernt und der Zugang aus allen Modellzuordnungen gestrichen.",
+      "profileNameLabel": "Name",
+      "newProfileName": "Neuer Zugang",
+      "providerLabel": "Anbieter",
       "executionModeLabel": "API-Aufruf",
       "executionModeSync": "Sync",
       "executionModeBatch": "Batch",
@@ -351,8 +341,6 @@
       "batchBroken": "Batch-API zuletzt fehlgeschlagen: {message}",
       "batchConfigGated": "Batch-API aktuell deaktiviert (Free-Tier-Konfiguration)",
       "batchTextOnly": "OpenRouters Batch-API akzeptiert nur Text — Auktionen mit Fotos/Bild-PDFs laufen dafür automatisch synchron.",
-      "batchKeyRequired": "Batch über Claude-Proxy benötigt einen gespeicherten Proxy-/API-Key.",
-      "batchOpenAiRequired": "OpenAI-Batch benötigt https://api.openai.com/v1 als Base-URL und einen gespeicherten API-Key.",
       "openaiCompatibleHint": "Beispiel Abacus.AI (ChatLLM-Abo): https://routellm.abacus.ai/v1 mit dem RouteLLM-API-Key; Modell z. B. route-llm. „Aktualisieren“ lädt die Modellliste des Endpunkts.",
       "baseUrlLabel": "Base-URL",
       "modelLabel": "Modell",
@@ -368,9 +356,25 @@
       "apiKeyMissing": "Für diesen Provider ist ein API-Key erforderlich. Ohne Key schlagen alle Anfragen fehl.",
       "loadError": "Konfiguration konnte nicht geladen werden.",
       "saveError": "Speichern fehlgeschlagen.",
-      "saved": "Gespeichert.",
-      "saving": "Speichere …",
-      "save": "Speichern"
+      "providers": {
+        "claude-proxy": "Claude-Proxy (OAuth)",
+        "gemini-native": "Gemini (native)",
+        "openai-compatible": "OpenAI-kompatibel",
+        "openrouter": "OpenRouter",
+        "abacus-proxy": "Abacus.AI (Abo via CLI)"
+      },
+      "createHeading": "Zugang anlegen",
+      "editHeading": "Zugang bearbeiten",
+      "modelRequired": "Bitte ein Modell angeben.",
+      "otherKeyMissing": "Speichern nicht möglich: Dem Zugang „{name}“ fehlt der API-Key. Ergänze ihn dort zuerst oder lösche den Zugang.",
+      "states": {
+        "keyMissing": "API-Key fehlt",
+        "signedIn": "Angemeldet",
+        "signedOut": "Nicht angemeldet",
+        "signInUnknown": "Anmeldung unbekannt",
+        "keySet": "API-Key hinterlegt",
+        "noKey": "Ohne API-Key"
+      }
     },
     "llmAssignment": {
       "title": "Modellzuordnung",
@@ -414,20 +418,7 @@
       "description": "Aktive Länder erscheinen in der Suche und werden regelmäßig gecrawlt. Der Schalter wirkt sofort.",
       "enabledCount": "{enabled} von {total} Ländern aktiv",
       "loadError": "Länder konnten nicht geladen werden.",
-      "saveError": "Änderung konnte nicht gespeichert werden.",
-      "externalStatusRunning": "Lagebewertung läuft seit {at} …",
-      "externalStatusProgress": "{done} von {total} geprüft",
-      "externalStatusLastRun": "Letzte Lagebewertung: {at} — {processed} geprüft, {written} gespeichert, {duration}s.",
-      "externalStatusLastError": "Lagebewertung zuletzt fehlgeschlagen: {message}",
-      "copernicusEffisStatusRunning": "Import läuft seit {at} — kann mehrere Minuten dauern …",
-      "copernicusEffisStatusLastRun": "Letzter Import: {at} — {normalized} von {fetched} Brandflächen übernommen ({pages} Seiten).",
-      "copernicusEffisStatusLastError": "Import zuletzt fehlgeschlagen: {message}",
-      "euFloodRiskStatusRunning": "Import läuft seit {at} — kann mehrere Minuten dauern …",
-      "euFloodRiskStatusLastRun": "Letzter Import: {at} — {normalized} von {fetched} Hochwasserzonen übernommen ({pages} Seiten).",
-      "euFloodRiskStatusLastError": "Import zuletzt fehlgeschlagen: {message}",
-      "eurostatTourismNutsStatusRunning": "Import läuft seit {at} …",
-      "eurostatTourismNutsStatusLastRun": "Letzter Import: {at} — {regionsWithData} von {regionCount} Regionen mit Daten.",
-      "eurostatTourismNutsStatusLastError": "Import zuletzt fehlgeschlagen: {message}"
+      "saveError": "Änderung konnte nicht gespeichert werden."
     },
     "osmImport": {
       "rawRowCount": "{count} OSM-Rohobjekte verfügbar",
@@ -448,17 +439,11 @@
     },
     "externalData": {
       "title": "Externe Datenquellen",
-      "description": "POI/ÖPNV, Lärm, Hochwasser und Marktvergleich auf der Detailseite kommen aus diesen Diensten. Ein leeres Feld übernimmt den per Deployment (Env-Var) gesetzten Wert, sofern vorhanden — sonst bleibt die Quelle inaktiv. „Alle Auktionen neu anreichern“ oben schreibt diese Daten für jede Auktion neu; „Cache jetzt importieren“ bei einer Quelle aktualisiert dagegen nur deren Rohdaten und lässt bestehende Auktionsdaten unverändert.",
+      "description": "Aus diesen Diensten kommen Umgebung, Lärm, Hochwasser und Marktvergleich auf der Detailseite. Für alle Auktionen neu ermittelt werden sie unter „Läufe“ mit der Lagebewertung.",
       "configured": "Aktiv",
       "notConfigured": "Nicht konfiguriert",
       "loadError": "Datenquellen konnten nicht geladen werden.",
       "saveError": "Speichern fehlgeschlagen.",
-      "saved": "Gespeichert.",
-      "saving": "Speichere …",
-      "save": "Speichern",
-      "refreshNow": "Alle Auktionen neu anreichern",
-      "refreshing": "Anreicherung wird gestartet …",
-      "triggerError": "Anstoßen fehlgeschlagen.",
       "usageHints": {
         "fr-dvf-geolocated": "Marktvergleich auf der Detailseite (nur Frankreich).",
         "eu-flood-risk-areas": "Hochwasser-Hinweis auf der Detailseite.",
@@ -473,18 +458,24 @@
         "summary": "{covered} von {total} geocodierten Auktionen ({percent} %)",
         "lastSuccessAt": "Zuletzt erfolgreich aktualisiert: {at}",
         "empty": "Noch keine geocodierten Auktionen für diese Quelle.",
-        "loadError": "Datenabdeckung konnte nicht geladen werden."
+        "loadError": "Datenabdeckung konnte nicht geladen werden.",
+        "short": "{percent} % der Auktionen"
       },
       "cacheImport": {
-        "import": "Cache jetzt importieren",
+        "import": "Rohdaten importieren",
         "importing": "Importiere …",
-        "csvPathPlaceholder": "Pfad zur DVF-CSV-Datei",
-        "csvPathRequired": "csvPath ist erforderlich.",
+        "csvPathRequired": "Bitte den Pfad zur CSV-Datei angeben.",
         "done": "Import abgeschlossen: {normalized} Datensätze übernommen ({at}).",
-        "started": "Import gestartet — läuft im Hintergrund und kann mehrere Minuten dauern. Status siehe oben.",
-        "skipped": "Import übersprungen — für diese Quelle ist kein Cache-Pfad konfiguriert.",
-        "error": "Import fehlgeschlagen."
-      }
+        "started": "Import gestartet. Er läuft im Hintergrund, den Stand zeigt „Läufe“.",
+        "skipped": "Import übersprungen: Für diese Quelle ist kein Cache-Pfad eingerichtet.",
+        "error": "Import fehlgeschlagen.",
+        "title": "Rohdaten",
+        "description": "Der Import erneuert nur die Rohdaten dieser Quelle. In die Auktionen kommen sie mit der nächsten Lagebewertung.",
+        "csvPathLabel": "Pfad zur DVF-CSV-Datei auf dem Server",
+        "saveFirst": "Bitte zuerst die Änderungen speichern."
+      },
+      "fieldHint": "Ein leeres Feld übernimmt den Wert aus der Server-Konfiguration. Ohne Wert bleibt die Quelle inaktiv.",
+      "toRuns": "Zu den Läufen"
     },
     "reprocess": {
       "title": "Extraktions-Testlauf",
@@ -868,7 +859,21 @@
         "outbound": "Nachrichten"
       },
       "extractionBusy": "Eine KI-Extraktion läuft. Ein weiterer Versuch würde sie abbrechen und ist erst danach möglich.",
-      "llmFailing": "Alle KI-Aufrufe der letzten KI-Extraktion sind gescheitert"
+      "llmFailing": "Alle KI-Aufrufe der letzten KI-Extraktion sind gescheitert",
+      "reason": "Häufigster Grund: {message} ({count}-mal)"
+    },
+    "editPanel": {
+      "edit": "Bearbeiten",
+      "editNamed": "{name} bearbeiten",
+      "save": "Speichern",
+      "saving": "Speichere …",
+      "cancel": "Abbrechen",
+      "delete": "Löschen",
+      "saved": "Gespeichert.",
+      "deleted": "Gelöscht.",
+      "discardTitle": "Eingaben verwerfen?",
+      "discardText": "Die Änderungen sind noch nicht gespeichert.",
+      "discard": "Verwerfen"
     }
   },
   "localeSwitcher": {

@@ -21,8 +21,8 @@
 
 ## PR 3: KI, Datenquellen, Gründe (Story 5, 6)
 
-- [ ] T014 [US5] Zugänge, Anwälte und Datenquellen als Liste mit Seitenpanel
-- [ ] T015 [US6] Endpunkt für häufigste Gründe mit Tests, Anzeige auf der Übersicht
-- [ ] T016 Prüfung wie T010
+- [x] T014 [US5] Zugänge, Anwälte und Datenquellen als Liste mit Seitenpanel
+- [x] T015 [US6] Endpunkt für häufigste Gründe mit Tests, Anzeige auf der Übersicht
+- [x] T016 Prüfung wie T010
 
 T001 bis T003 vor allem anderen; T004 vor T005 bis T008.

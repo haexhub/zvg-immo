@@ -28,7 +28,9 @@ Vue 3 / Nuxt 4, Tailwind 4, reka-ui, vue-i18n ohne Adress-Präfix. Vitest ohne K
   - `components/settings/`: `SettingsProblemList`, `SettingsRunsCard`.
   - `lib/settings-nav.ts`: Bereiche und aktiver Eintrag der Navigation.
   - `components/settings/`: `SettingsStatusSummary`, `SettingsStatusTable`, `SettingsRunIndicator`, `SettingsAutomationCard`, `SettingsLlmBudgetCard`.
-  - `server/api/settings/status-error-reasons.get.ts` mit `server/utils/llm-error-reasons.ts`: KI-Gründe aus `llm_usage_events`. Kein Kandidat; `lastErrorMessages` im Länder-Endpunkt gilt nur für eine Tabellenseite.
+  - `server/api/settings/status-error-reasons.get.ts` mit `server/utils/status-error-reasons.ts`: KI-Gründe aus `llm_usage_events`, Crawling-Gründe über `crawl-status.ts`. Kein Kandidat; `lastErrorMessages` im Länder-Endpunkt gilt nur für eine Tabellenseite.
+  - `components/settings/SettingsEditPanel.vue` mit `composables/settings/useEditForm.ts`: Seitenpanel mit Rückfrage bei ungespeicherten Eingaben, genutzt von den Panels für Zugang, Anwalt und Datenquelle.
+  - `lib/llm-profile-form.ts` und `lib/external-data-sources.ts`: Logik der Zugänge und Datenquellen, aus den Karten herausgezogen.
 
 ## UI Building Blocks
 
@@ -37,6 +39,7 @@ Vue 3 / Nuxt 4, Tailwind 4, reka-ui, vue-i18n ohne Adress-Präfix. Vitest ohne K
 - **New** (alle mit Eintrag in `DESIGN.md`):
   - `components/ui/switch` (Ein/Aus mit Sofortwirkung; Checkbox bleibt für Formulare und Listen). Gibt es auch in haex-ui.
   - `components/settings/SettingsStatusBar.vue`: gestapelter Balken; `Progress` kennt nur einen Wert.
+  - `components/settings/SettingsEditPanel.vue`: Seitenpanel auf Basis von `Sheet` mit Formular, Fehlerzeile und Fußleiste.
   - Layout `layouts/settings.vue` mit `components/settings/SettingsNav.vue`: `DESIGN.md` verbietet Seiten eine eigene äußere Struktur, darum ein Layout. Mit dem Entwurf freigegeben.
   - Token `info` für „In Arbeit“, hell und dunkel; ersetzt die festen Farben in `STATUS_COLORS`.
 
