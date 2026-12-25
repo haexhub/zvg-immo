@@ -69,6 +69,18 @@ describe('buildDetailInfo', () => {
     expect(info.sourceRooms).toBeNull()
   })
 
+  it('reads the room count of a flat from title or category', () => {
+    const a = auctionPayload()
+    a.features.facts[0] = { key: 'Objekttyp', value: 'Dreizimmerwohnung' }
+    a.title = '3 ½ Zimmerwohnung mit Stellplatz'
+    expect(buildDetailInfo(a).sourceRooms).toBe(3.5)
+    a.title = 'Wohnung Nr. 5 mit Garage'
+    expect(buildDetailInfo(a).sourceRooms).toBe(3)
+    a.features.facts[0] = { key: 'Objekttyp', value: 'Sonstige Wohnung' }
+    a.title = 'Eigentumswohnung (3 bis 4 Zimmer)'
+    expect(buildDetailInfo(a).sourceRooms).toBeNull()
+  })
+
   it('maps a Zimmer fact to sourceRooms', () => {
     const a = auctionPayload()
     a.features.facts.push({ key: 'Zimmer', value: '4,5' })
