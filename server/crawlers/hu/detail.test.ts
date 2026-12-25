@@ -176,6 +176,26 @@ describe('enrichOne', () => {
     expect(a.description).toContain('Terület: 9 643 m2')
   })
 
+  /** Sheet rows of a house lot: register name plus the offered share. */
+  const house = (register: string, share: string) =>
+    DETAIL_FIXTURE +
+    `<table><tr><th>Tulajdoni h&#225;nyad:</th><td>${share}</td></tr></table>` +
+    `<script>var selVal = '${register}'; var itemId = 'estate_register_name_1';</script>`
+
+  it.each([
+    ['kivett lakohaz, udvar', '1/1', 9643, undefined],
+    ['kivett lakohaz, udvar', '27/96', undefined, undefined],
+    ['lak\xe1s', '1/1', undefined, 9643],
+  ])('books the area of "%s" (%s)', async (register, share, land, living) => {
+    // The page is ISO-8859-2: encode the fixture byte by byte.
+    const body = Buffer.from(house(register, share), 'latin1')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)))
+    const a = makeAuction({ title: 'Lak\xf3h\xe1z' })
+    await enrichOne(a)
+    expect(a.sourceLandAreaSqm).toBe(land)
+    expect(a.sourceLivingAreaSqm).toBe(living)
+  })
+
   it('throws on upstream errors so the enrich task retries', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 500 })))
     await expect(enrichOne(makeAuction())).rejects.toThrow('500')
