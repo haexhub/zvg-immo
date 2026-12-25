@@ -1,5 +1,24 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
+import {
+  Archive, Bot, Coins, Earth, History, LayoutDashboard, Mail, MapPinned, Scale, Search, Server,
+} from 'lucide-vue-next'
 import { activeSettingsNavKey, SETTINGS_NAV } from '~/lib/settings-nav'
+
+type NavKey = (typeof SETTINGS_NAV)[number]['items'][number]['key']
+const ICONS: Record<NavKey, Component> = {
+  overview: LayoutDashboard,
+  countries: Earth,
+  runs: History,
+  ai: Bot,
+  aiCosts: Coins,
+  locationData: MapPinned,
+  search: Search,
+  lawyers: Scale,
+  messages: Mail,
+  archive: Archive,
+  system: Server,
+}
 
 const route = useRoute()
 const activeKey = computed(() => activeSettingsNavKey(route.path))
@@ -17,7 +36,9 @@ const activeKey = computed(() => activeSettingsNavKey(route.path))
         class="w-full justify-start"
         :class="activeKey === item.key ? 'bg-accent font-semibold' : 'font-normal'"
       >
-        <NuxtLink :to="item.to" :aria-current="activeKey === item.key ? 'page' : undefined">{{ $t(`settings.nav.${item.key}`) }}</NuxtLink>
+        <NuxtLink :to="item.to" :aria-current="activeKey === item.key ? 'page' : undefined">
+          <component :is="ICONS[item.key]" class="h-4 w-4" aria-hidden="true" /> {{ $t(`settings.nav.${item.key}`) }}
+        </NuxtLink>
       </Button>
     </div>
   </nav>
