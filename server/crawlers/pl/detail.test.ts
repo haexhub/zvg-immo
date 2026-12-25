@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Auction } from '~/types/auction'
 import { parseDetailHtml, enrichOne } from './detail'
-import { parseLivingAreaSqm } from './text'
+import { parseLivingAreaSqm } from './areas'
 
 /** Trimmed-down detail page mirroring the live SSR markup (notice 45036, Juli 2026). */
 const DETAIL_HTML = `
@@ -117,6 +117,8 @@ describe('parseDetailHtml', () => {
       sumaOszacowaniaPln: null,
       cenaWywolaniaPln: null,
       livingAreaSqm: null,
+      landAreaSqm: null,
+      rooms: null,
     })
   })
 
