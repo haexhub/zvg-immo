@@ -109,3 +109,32 @@ describe('applyDetail', () => {
     expect(a.authority).toBe('C.Branco - JC Cível - Juiz 2')
   })
 })
+
+describe('applyDetail areas and typology', () => {
+  it.each([
+    ['Rústico', { areaUtilPrivativa: 585, areaTotal: 585 }, undefined, 585],
+    ['Apartamento', { areaUtilPrivativa: 64, areaTotal: 128 }, 64, undefined],
+    ['Moradia', { areaUtilPrivativa: 604, areaUtilDependente: 342.56, areaTotal: 2843 }, 604, 2843],
+    ['Moradia', { areaUtilPrivativa: 60, areaUtilDependente: 20, areaTotal: 80 }, 60, undefined],
+    ['Garagem / Arrumos', { areaUtilPrivativa: 13.75, areaTotal: 13.75 }, undefined, undefined],
+  ])('assigns the areas of a %s', (subtipo, areas, living, land) => {
+    const a = auction()
+    applyDetail(a, item({ subtipo, ...areas }))
+    expect(a.sourceLivingAreaSqm).toBe(living)
+    expect(a.sourceLandAreaSqm).toBe(land)
+  })
+
+  it('gives no plot size to a share of a property', () => {
+    const a = auction()
+    a.title = '*1/10 DE PRÉDIO URBANO*'
+    applyDetail(a, item({ subtipo: 'Rústico', areaTotal: 1000 }))
+    expect(a.sourceLandAreaSqm).toBeUndefined()
+  })
+
+  it('reads bedrooms from the typology and lists encumbrances', () => {
+    const a = auction()
+    applyDetail(a, item({ tipologia: 'T3', onus: [{ tipoDesc: 'arrendamento' }] }))
+    expect(a.sourceRooms).toBe(3)
+    expect(a.description).toBe('Ónus: arrendamento')
+  })
+})
