@@ -23,6 +23,9 @@ const IMAGES_DIR = join(process.cwd(), '.cache_zvg', 'images')
 // week's result should not pay a redirect per photo. Purely a latency trade —
 // correctness-wise any uploaded file is safe to drop immediately.
 const OFFLOAD_AFTER_DAYS = 7
+// An auction without a date never "ends". Once no crawl has returned it for
+// this long, it is treated the same way.
+const OFFLOAD_UNSEEN_AFTER_DAYS = 14
 
 export interface OffloadImagesResult {
   /** `<platform>/<externalId>` directories considered ended. */
@@ -83,14 +86,16 @@ export function offloadInactiveReason(): string | null {
   return null
 }
 
-/** Auctions whose date has passed long enough to offload, keyed platform:id. */
-async function endedBefore(cutoffIso: string): Promise<Set<string>> {
+/** Auctions to offload, keyed platform:id: their date passed before `cutoffIso`,
+ *  or they have none and no crawl has returned them since `unseenIso`. */
+async function endedBefore(cutoffIso: string, unseenIso: string): Promise<Set<string>> {
   const db = getPool()
   if (!db) return new Set()
   const { rows } = await db.query<{ platform: string; external_id: string }>(
     `SELECT platform, external_id FROM auctions
-     WHERE auction_date_iso IS NOT NULL AND auction_date_iso < $1`,
-    [cutoffIso],
+     WHERE auction_date_iso < $1
+        OR (auction_date_iso IS NULL AND COALESCE(last_seen_at, first_seen_at) < $2)`,
+    [cutoffIso, unseenIso],
   )
   return new Set(rows.map((row) => cacheKey(row.platform, row.external_id)))
 }
@@ -135,8 +140,9 @@ export async function runOffloadImages(signal?: AbortSignal): Promise<OffloadIma
     return result
   }
 
-  const cutoff = new Date(startedAt - OFFLOAD_AFTER_DAYS * 24 * 60 * 60 * 1000).toISOString()
-  const [ended, known] = await Promise.all([endedBefore(cutoff), knownAuctions()])
+  const daysAgo = (days: number) => new Date(startedAt - days * 24 * 60 * 60 * 1000).toISOString()
+  const cutoff = daysAgo(OFFLOAD_AFTER_DAYS)
+  const [ended, known] = await Promise.all([endedBefore(cutoff, daysAgo(OFFLOAD_UNSEEN_AFTER_DAYS)), knownAuctions()])
 
   // A reachable pool that reports zero auctions (empty/misconfigured DB,
   // pre-migration, replica lag) is indistinguishable from "no auctions are

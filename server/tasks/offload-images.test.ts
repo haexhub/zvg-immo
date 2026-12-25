@@ -124,7 +124,7 @@ describe('runOffloadImages', () => {
     expect(await remaining('42')).toEqual(['aabbccdd.jpg'])
   })
 
-  it('counts an auction as ended seven days after its date', async () => {
+  it('counts an auction as ended seven days after its date, or unseen for fourteen without one', async () => {
     const pool = poolReturning([auction('42')], [])
     vi.mocked(getPool).mockReturnValue(pool as never)
     const { runOffloadImages } = await import('./offload-images')
@@ -135,10 +135,13 @@ describe('runOffloadImages', () => {
 
     const call = (pool.query.mock.calls as unknown as Array<[string, string[]?]>)
       .find(([sql]) => sql.includes('auction_date_iso <'))
-    const cutoff = Date.parse(call?.[1]?.[0] ?? '')
-    const sevenDays = 7 * 24 * 60 * 60 * 1000
-    expect(cutoff).toBeGreaterThanOrEqual(before - sevenDays)
-    expect(cutoff).toBeLessThanOrEqual(after - sevenDays)
+    expect(call?.[0]).toMatch(/auction_date_iso IS NULL AND COALESCE\(last_seen_at, first_seen_at\) < \$2/)
+    for (const [index, days] of [[0, 7], [1, 14]] as const) {
+      const cutoff = Date.parse(call?.[1]?.[index] ?? '')
+      const age = days * 24 * 60 * 60 * 1000
+      expect(cutoff).toBeGreaterThanOrEqual(before - age)
+      expect(cutoff).toBeLessThanOrEqual(after - age)
+    }
   })
 
   it('names the reason it is inactive, so a zero run is not mistaken for a healthy one', async () => {
