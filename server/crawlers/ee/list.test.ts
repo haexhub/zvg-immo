@@ -20,9 +20,10 @@ const DETAIL_HTML = `
   </tr>
 </table>
 <div class="announcement-body"><p>Kohtutäitur müüb korteriomandi.</p></div>
-<img src="/media/5/ad/5ad107311d4f4c20aa8bebcdaeb39d60.jpg" />
-<img src="/media/6/c4/6c41ce01bb810800c0bdc26177ddf094.jpg" />
-<img src="/img/logo.png" />
+<script>
+var lightGalleryData = [{"src":"\\/media\\/5\\/ad\\/a_1280x960.jpg","thumb":"\\/media\\/5\\/ad\\/a.jpg"},{"src":"\\/media\\/6\\/c4\\/b_1280x960.jpg","thumb":"\\/media\\/6\\/c4\\/b.jpg"}];
+</script>
+<div class="newAuctionItem"><img src="/media/2/10/sidebar.jpeg" /></div>
 `
 
 describe('mapDetail', () => {
@@ -52,20 +53,19 @@ describe('mapDetail', () => {
     expect(auction.pdfUrlUpstream).toBe('https://www.oksjonikeskus.ee/oksjon/dopdf/?okid=100001')
   })
 
-  it('collects the /media/ gallery as absolute photoUrls', () => {
+  it('takes the full-size gallery and leaves out sidebar teasers', () => {
     expect(auction.photoUrls).toEqual([
-      'https://www.oksjonikeskus.ee/media/5/ad/5ad107311d4f4c20aa8bebcdaeb39d60.jpg',
-      'https://www.oksjonikeskus.ee/media/6/c4/6c41ce01bb810800c0bdc26177ddf094.jpg',
+      'https://www.oksjonikeskus.ee/media/5/ad/a_1280x960.jpg',
+      'https://www.oksjonikeskus.ee/media/6/c4/b_1280x960.jpg',
     ])
     expect(auction.photoCount).toBe(2)
-    expect(auction.thumbnailUrl).toBe(
-      'https://www.oksjonikeskus.ee/media/5/ad/5ad107311d4f4c20aa8bebcdaeb39d60.jpg',
-    )
+    expect(auction.thumbnailUrl).toBe('https://www.oksjonikeskus.ee/media/5/ad/a_1280x960.jpg')
   })
 
   it('keeps mapping the pre-existing fields', () => {
     expect(auction.address).toBe('Tallinn, Näituse 5-2')
-    expect(auction.marketValueEur).toBe(1700)
+    expect(auction.startingBid).toBe(1700)
+    expect(auction.marketValueEur).toBeNull()
     expect(auction.auctionDateIso).toBe('2026-07-14T10:00:00')
     expect(auction.cancelled).toBe(false)
   })
@@ -80,8 +80,8 @@ describe('fetchAllListings', () => {
   function stubOksjonikeskus(opts: { page2Status: number; failingOkid?: string; failingStatus?: number }): void {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url.includes('page=1')) return new Response('<a href="?okid=100001"></a><a href="?okid=100002"></a>')
-      if (url.includes('page=')) return new Response('<a href="?okid=100001"></a>', { status: opts.page2Status })
+      if (url.includes('page=1')) return new Response('<a href="oksjon/view/?okid=100001&amp;varaliik=KI&offers=aktiiv"></a><a href="oksjon/view/?okid=100002&amp;varaliik=KI&offers=aktiiv"></a><a href="/oksjon/view/?okid=999"></a>')
+      if (url.includes('page=')) return new Response('<a href="oksjon/view/?okid=100001&amp;varaliik=KI&offers=aktiiv"></a>', { status: opts.page2Status })
       if (opts.failingOkid && url.endsWith(`okid=${opts.failingOkid}`)) return new Response('', { status: opts.failingStatus ?? 502 })
       return new Response(DETAIL_HTML)
     }))

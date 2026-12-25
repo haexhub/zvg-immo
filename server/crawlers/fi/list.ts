@@ -2,8 +2,11 @@ import { toAuctionWallClock } from '~/lib/auction-time'
 import type { Attachment, Auction } from '~/types/auction'
 import { classifyAttachment } from '~/server/utils/classify-attachment'
 import { FI_BASE, LIST_URL, REAL_ESTATE_CATEGORY, UA, COUNTRY } from './constants'
+import { parseFiFacts } from './facts'
 
-const DETAIL_CONCURRENCY = 4
+const DETAIL_CONCURRENCY = 3
+/** Waits before repeating a rate-limited (429) detail call. */
+const RATE_LIMIT_BACKOFF_MS = [5_000, 15_000, 30_000]
 const MAX_PAGES = 30
 
 interface ApiAttachment {
@@ -107,10 +110,18 @@ function formatAuctionDateText(iso: string | null | undefined): string | null {
 }
 
 async function fetchDetail(id: string): Promise<ApiResponse | null> {
-  const res = await fetch(`${FI_BASE}/api/net-auctions/${id}`, {
-    headers: { Accept: 'application/json', 'User-Agent': UA },
-    signal: AbortSignal.timeout(20_000),
-  })
+  const request = () =>
+    fetch(`${FI_BASE}/api/net-auctions/${id}`, {
+      headers: { Accept: 'application/json', 'User-Agent': UA },
+      signal: AbortSignal.timeout(20_000),
+    })
+  let res = await request()
+  for (const delay of RATE_LIMIT_BACKOFF_MS) {
+    if (res.status !== 429) break
+    await res.body?.cancel().catch(() => undefined)
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    res = await request()
+  }
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`huutokaupat.com detail ${id}: HTTP ${res.status}`)
   const data = (await res.json()) as Partial<ApiResponse> | null
@@ -124,8 +135,6 @@ export function mapDetail(id: string, data: ApiResponse, platformId: string): Au
   const { entry, seller } = data
   const upstreamDescription = entry.description ? stripHtml(entry.description) : null
   const bid = entry.highestBid ?? 0
-  const price = bid > 0 ? bid : (entry.startPrice ?? null)
-  const priceLabel = bid > 0 ? 'korkein tarjous' : 'lähtöhinta'
 
   const attachments: Attachment[] = (entry.attachments ?? []).map((a) => ({
     kind: classifyAttachment(a.filename),
@@ -148,7 +157,10 @@ export function mapDetail(id: string, data: ApiResponse, platformId: string): Au
   const thumbnailUrl = photos[0]?.thumbnail ?? photos[0]?.largeImage ?? null
 
   const exhibit = entry.exhibit?.trim() || null
-  const description = [upstreamDescription, exhibit ? `Besichtigung: ${exhibit}` : null]
+  // The seller's headline often carries the only size and room figures.
+  const headline = entry.title?.trim() || null
+  const listingText = [headline, upstreamDescription].filter(Boolean).join('\n')
+  const description = [listingText || null, exhibit ? `Besichtigung: ${exhibit}` : null]
     .filter(Boolean)
     .join('\n') || null
 
@@ -165,9 +177,11 @@ export function mapDetail(id: string, data: ApiResponse, platformId: string): Au
     authority: seller?.displayName ?? 'Ulosottolaitos',
     title: entry.categoryName ?? null,
     address: entry.location ?? null,
-    marketValueEur: price,
-    marketValueText: price != null ? `${price.toLocaleString('de-DE')} € (${priceLabel})` : null,
-    startingBid: entry.startPrice ?? null,
+    // The portal publishes no appraisal: a start price or a running bid is
+    // not a market value.
+    marketValueEur: null,
+    marketValueText: null,
+    startingBid: entry.startPrice || null,
     currentBid: bid > 0 ? bid : null,
     auctionDateIso: toAuctionWallClock(entry.auctionEnd, 'fi'),
     auctionDateText: formatAuctionDateText(entry.auctionEnd),
@@ -182,6 +196,7 @@ export function mapDetail(id: string, data: ApiResponse, platformId: string): Au
     photoCount: photoUrls.length,
     thumbnailUrl,
     photoUrls,
+    ...parseFiFacts(entry.categoryName, listingText),
     lat: typeof entry.geocode?.latitude === 'number' ? entry.geocode.latitude : null,
     lng: typeof entry.geocode?.longitude === 'number' ? entry.geocode.longitude : null,
   }

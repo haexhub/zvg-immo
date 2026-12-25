@@ -93,7 +93,9 @@ const LIVING_LABELS =
   // Lithuanian
   '|gyvenamasis plotas|naudingasis plotas' +
   // Swedish
-  '|boarea|bostadsyta|boyta|lägenhetsyta|storlek' +
+  '|boarea|bostadsyta|boyta|lägenhetsyta' +
+  // "Fastighetens/Tomtens storlek" is the plot (LAND_LABELS), not a dwelling.
+  '|(?<!fastighetens |tomtens )storlek' +
   // Spanish
   '|superficie construida|superficie útil|superficie habitable' +
   // Italian
@@ -130,7 +132,7 @@ const LAND_LABELS =
   // Lithuanian
   '|sklypo plotas|žemės plotas' +
   // Swedish
-  '|tomtmark|tomtyta|tomtareal|markareal(?:en)?|fastighetens areal|tomtstorlek' +
+  '|tomtmark|tomtyta|tomtareal|markareal(?:en)?|fastighetens areal|tomtstorlek|fastighetens storlek|tomtens storlek' +
   // Spanish
   '|superficie del solar|superficie de la parcela|extensión superficial|superficie de la finca' +
   // Italian
