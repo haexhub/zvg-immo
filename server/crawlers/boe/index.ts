@@ -4,7 +4,8 @@ import { BOE_BASE, COUNTRY, ES_REGIONS, ES_REGION_NAMES } from './constants'
 import { boeFetch, looksLikeCaptcha, markBoeCaptcha } from './fetch'
 import { buildSearchUrl, buildPageUrl, extractBusquedaToken, parseListingHtml, PAGE_HITS } from './list'
 import { enrichInBatches, type DetailInfo } from './detail'
-import { parseEuroEs } from './text'
+import { parseAreas } from './areas'
+import { parseEuroEs, parseSpanishDateTime } from './text'
 
 type AuctionDetailFields = Pick<
   Auction,
@@ -15,6 +16,12 @@ type AuctionDetailFields = Pick<
   | 'pdfUrl'
   | 'pdfUrlUpstream'
   | 'startingBid'
+  | 'attachments'
+  | 'auctionDateIso'
+  | 'auctionDateText'
+  | 'sourceSecurityDeposit'
+  | 'sourceLandAreaSqm'
+  | 'sourceLivingAreaSqm'
 >
 
 const PLATFORM_ID = 'boe'
@@ -36,8 +43,16 @@ async function fetchListHtml(url: string, provincia: string): Promise<string> {
 }
 
 export function applyDetail(auction: AuctionDetailFields, info: DetailInfo): void {
-  if (info.tasacionEur != null) auction.marketValueEur = info.tasacionEur
-  if (info.tasacionText) auction.marketValueText = info.tasacionText
+  auction.marketValueEur = info.tasacionEur
+  auction.marketValueText = info.tasacionText
+  if (!auction.auctionDateIso && info.conclusionText) {
+    auction.auctionDateText = info.conclusionText
+    auction.auctionDateIso = parseSpanishDateTime(info.conclusionText)
+  }
+  auction.attachments = info.attachments
+  auction.sourceSecurityDeposit = info.depositEur
+  // The lot tab shows the first lot only; its sizes don't describe the whole auction.
+  if (info.lotCount === 1) Object.assign(auction, parseAreas(info.description, info.assetType))
   // "Valor subasta" is the minimum acceptable bid, distinct from the
   // Tasación (appraisal) mapped to marketValueEur above.
   auction.startingBid = info.valorSubastaText ? parseEuroEs(info.valorSubastaText) : null
@@ -45,9 +60,12 @@ export function applyDetail(auction: AuctionDetailFields, info: DetailInfo): voi
   // the cadastral reference only exist on the detail tabs — surface them as
   // labelled lines in the description.
   const description = [
+    info.lotCount > 1 ? `Lotes: ${info.lotCount} (se muestran los datos del lote 1)` : null,
     info.description,
     info.valorSubastaText ? `Valor subasta: ${info.valorSubastaText}` : null,
     info.referenciaCatastral ? `Referencia catastral: ${info.referenciaCatastral}` : null,
+    info.possession ? `Situación posesoria: ${info.possession}` : null,
+    info.charges ? `Cargas: ${info.charges}` : null,
   ]
     .filter(Boolean)
     .join('\n')
