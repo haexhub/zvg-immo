@@ -1,11 +1,11 @@
 import { load } from 'cheerio'
 import type { Auction } from '~/types/auction'
+import { areasForCategory } from '../bg/category-areas'
 import { BASE_URL, COUNTRY, LIST_PATH, MAX_PAGES, PAGE_SIZE, UA } from './constants'
 import { throttledFetch } from './fetch'
 import {
   buildAddress,
   clean,
-  isLandTitle,
   isNonPropertyTitle,
   parseAreaSqm,
   parseDateTime,
@@ -104,8 +104,13 @@ export function parseListPage(html: string): ListItem[] {
 
 export function mapItem(item: ListItem, platformId: string): Auction {
   const price = parsePrice(item.priceText)
-  const areaSqm = parseAreaSqm(item.areaText)
-  const land = isLandTitle(item.title)
+  // Without the announcement text only units and bare land are decidable;
+  // detail.ts settles the rest.
+  const areas = areasForCategory({
+    category: item.title,
+    area: parseAreaSqm(item.areaText),
+    description: null,
+  })
   const { iso: auctionDateIso, label: auctionDateText } = parseDateTime(item.announcedAtText)
 
   return {
@@ -126,8 +131,8 @@ export function mapItem(item: ListItem, platformId: string): Auction {
     marketValueEur: null,
     marketValueText: null,
     startingBid: price,
-    sourceLivingAreaSqm: land ? null : areaSqm,
-    sourceLandAreaSqm: land ? areaSqm : null,
+    sourceLivingAreaSqm: areas.living,
+    sourceLandAreaSqm: areas.land,
     sourceRooms: parseRoomCount(item.title),
     auctionDateIso,
     auctionDateText,

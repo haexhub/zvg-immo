@@ -139,6 +139,15 @@ describe('enrichOne', () => {
     expect(a.thumbnailUrl).toBe('https://sales.bcpea.org/upload/91381/455825/20260804_125953.jpg')
   })
 
+  it('settles the area of a commercial lot from the announcement', async () => {
+    const html = DETAIL_HTML.replace('<p align="justify">', '<p>ПОЗЕМЛЕН ИМОТ с площ от 55.74 кв.м.</p><p>')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(html)))
+    const a = makeAuction({ title: 'Производствен имот', sourceLivingAreaSqm: 55.74 })
+    await enrichOne(a)
+    expect(a.sourceLandAreaSqm).toBe(55.74)
+    expect(a.sourceLivingAreaSqm).toBeNull()
+  })
+
   it('leaves photos/description untouched when the info box is missing', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html><body>gone</body></html>')))
     const a = makeAuction()
