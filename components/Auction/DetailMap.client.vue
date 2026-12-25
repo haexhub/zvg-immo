@@ -470,7 +470,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-    <div class="absolute bottom-2 left-2 z-10 flex items-start gap-1">
+    <div class="absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-start gap-1">
       <AuctionDetailMapLegend
         v-model:open="legendOpen"
         :feature-entries="featureLegendEntries"

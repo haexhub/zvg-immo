@@ -484,7 +484,7 @@ function onPointerMove(evt: any): void {
       </ol-overlay>
     </ol-map>
     <AuctionMapBaseLayerToggle v-model="baseLayer" />
-    <div class="absolute bottom-2 left-2 z-10 flex items-start gap-1">
+    <div class="absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-start gap-1">
       <AuctionTourismLegend v-model:category="tourismCategory" v-model:open="tourismGridPanelOpen" :categories="tourismCategories" />
       <AuctionTourismVisitorLegend
         v-if="tourismVisitorAvailable !== false"
