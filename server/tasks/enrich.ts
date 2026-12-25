@@ -30,6 +30,11 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     return {}
   }
   return await runExclusiveTask('enrich', async (signal) => {
+    // The switch may have been turned off while the resume was queued.
+    if (options.resumeInterrupted && !await isAutomaticCrawlingEnabled()) {
+      console.log('[enrich] automatic crawling disabled — skipping the queued resume')
+      return {}
+    }
     const resume = options.resumeInterrupted ? await nextEnrichResume() : 0
     if (resume === null) return {}
     if (resume > 0) console.log(`[enrich] resuming the run a restart interrupted (attempt ${resume})`)

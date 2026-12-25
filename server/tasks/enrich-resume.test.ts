@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { isAutomaticCrawlingEnabled } from '../utils/automatic-task-gate'
 import { recordTaskRunStart } from '../utils/task-runs'
 import { runEnrich } from '../utils/tasks/enrich-worker'
 
@@ -92,5 +93,15 @@ describe('resuming an enrich run that a restart interrupted', () => {
     release()
     await Promise.all([manual, resumed])
     expect(runEnrich).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not run when automatic crawling was switched off while it waited', async () => {
+    settings.set(MARKER, { resumes: 0 })
+    vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+    await expect(runEnrichTask({ resumeInterrupted: true })).resolves.toStrictEqual({})
+
+    expect(runEnrich).not.toHaveBeenCalled()
+    expect(settings.get(MARKER)).toEqual({ resumes: 0 })
   })
 })
