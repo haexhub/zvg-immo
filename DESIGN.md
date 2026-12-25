@@ -59,7 +59,7 @@ Headings have three steps:
 | Card | a titled block | none | none | `components/ui/card` |
 | Input, Textarea, Label | text fields with their label | none | focus, disabled, invalid | `components/ui/input`, `components/ui/textarea`, `components/ui/label` |
 | Select, Checkbox, Slider | choosing a value | none | focus, disabled | `components/ui/select`, `components/ui/checkbox`, `components/ui/slider` |
-| Switch | a setting that takes effect at once; a Checkbox stays for forms and lists | none | focus, disabled while saving, falls back when saving fails | `components/ui/switch` |
+| Switch | a setting that takes effect at once, in list rows too; a Checkbox stays for forms and for choosing several entries | none | focus, disabled while saving, falls back when saving fails | `components/ui/switch` |
 | Popover, Sheet | floating panel, side panel | none | closes on Escape and outside click | `components/ui/popover`, `components/ui/sheet` |
 | Tabs, Accordion | switching or folding content | none | keyboard operable | `components/ui/tabs`, `components/ui/accordion` |
 | Table, Progress, Separator | data rows, progress, dividing line | none | none | `components/ui/table`, `components/ui/progress`, `components/ui/separator` |
