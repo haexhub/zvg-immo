@@ -1,3 +1,4 @@
+import { withoutInlinePhotos } from '~/lib/inline-photos'
 import type { Attachment, Auction } from '~/types/auction'
 import { getPool } from './db'
 import { jsonbStringify } from './jsonb'
@@ -162,7 +163,7 @@ export async function writeAuctionCrawlFetchState(auctions: Auction[]): Promise<
         auction.detailUrl,
         auction.detailUrlUpstream,
         jsonbStringify(auction.attachments),
-        auction.photoUrls ?? null,
+        withoutInlinePhotos(auction.photoUrls),
         auction.sourceUpdatedIso,
         auction.detailFetchedAt ?? null,
         auction.detailFetchedAt ? auction.sourceUpdatedIso : null,

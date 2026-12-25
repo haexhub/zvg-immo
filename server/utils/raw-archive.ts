@@ -9,6 +9,7 @@
 // Schreibpfad: Bytes zuerst in eine lokale Outbox (schnell, netzunabhängig);
 // server/utils/storage-uploader.ts drainiert sie später nach S3-compatible storage.
 
+import { dropInlinePhotos } from '~/lib/inline-photos'
 import { createHash } from 'node:crypto'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
@@ -455,8 +456,10 @@ export async function archiveDocumentSet(
  * propagate.
  */
 export async function archiveAuction(auction: Auction, capturedAt: string): Promise<void> {
-  const canonicalBytes = Buffer.from(JSON.stringify(canonicalizeAuction(auction)))
-  const bytes = Buffer.from(JSON.stringify(auction))
+  const archived = { ...auction }
+  dropInlinePhotos(archived)
+  const canonicalBytes = Buffer.from(JSON.stringify(canonicalizeAuction(archived)))
+  const bytes = Buffer.from(JSON.stringify(archived))
   const hash = await archiveBlob(bytes, 'application/json', auction.country, { canonicalBytesForHash: canonicalBytes })
   if (!hash) return
 

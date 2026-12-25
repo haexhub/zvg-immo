@@ -1,3 +1,4 @@
+import { dropInlinePhotos } from '~/lib/inline-photos'
 import type { Auction, CrawlResult } from '~/types/auction'
 import { MULTI_PLATFORM } from '~/lib/auction-constants'
 import { platforms } from '~/server/crawlers/registry'
@@ -230,6 +231,9 @@ export async function prepareEnrichWork({
       needsPhotoBackfill(a, 'eligibility'),
   )
   const todo = interleaveByPlatform(eligible)
+  // A run can take hours: hold embedded photos only for auctions it works on.
+  const selected = new Set(eligible)
+  for (const a of auctions) if (!selected.has(a)) dropInlinePhotos(a)
 
   return {
     byPlatform,

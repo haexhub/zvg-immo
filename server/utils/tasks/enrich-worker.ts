@@ -1,3 +1,4 @@
+import { dropInlinePhotos } from '~/lib/inline-photos'
 import type { AuctionExtraction } from '~/types/auction'
 import { crawlAll, ensureEnabledCountriesLoaded, listRegions, platforms } from '~/server/crawlers/registry'
 import { ensureAuctionIdentity, upsertCurrentAuctions } from '~/server/utils/current-auctions'
@@ -365,6 +366,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
             nativePhotoUrls,
             targetPhotoPipelineVersion,
           })
+          dropInlinePhotos(a)
           if (photoOutcome.minedDocuments) photoExtractions++
           photosTotal += photoOutcome.photoCount
           if (photoOutcome.error) {
