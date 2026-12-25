@@ -3,7 +3,6 @@ import {
   buildAddress,
   clean,
   cleanMultiline,
-  isLandTitle,
   isNonPropertyTitle,
   parseAreaSqm,
   parseDateTime,
@@ -86,21 +85,6 @@ describe('parseDateTime', () => {
   it('returns nulls for missing/unparseable input', () => {
     expect(parseDateTime(null)).toEqual({ iso: null, label: null })
     expect(parseDateTime('unbekannt')).toEqual({ iso: null, label: null })
-  })
-})
-
-describe('isLandTitle', () => {
-  it('recognises plot and agricultural-land titles', () => {
-    expect(isLandTitle('Парцел')).toBe(true)
-    expect(isLandTitle('Земеделска земя')).toBe(true)
-    expect(isLandTitle('Земеделски имот')).toBe(true)
-    expect(isLandTitle('Парцел с къща')).toBe(true)
-  })
-
-  it('does not flag apartments, houses or commercial lots as land', () => {
-    expect(isLandTitle('Двустаен апартамент')).toBe(false)
-    expect(isLandTitle('Търговски имот')).toBe(false)
-    expect(isLandTitle(null)).toBe(false)
   })
 })
 

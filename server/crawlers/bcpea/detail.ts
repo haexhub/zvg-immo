@@ -3,9 +3,10 @@ import type { AnyNode } from 'domhandler'
 import type { Attachment, Auction } from '~/types/auction'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import type { DocumentIdentity } from '~/server/utils/raw-archive'
+import { areasForCategory } from '../bg/category-areas'
 import { BASE_URL, UA } from './constants'
 import { throttledFetch } from './fetch'
-import { clean, cleanMultiline } from './text'
+import { clean, cleanMultiline, parseAreaSqm } from './text'
 
 function absoluteUrl(path: string): string {
   return path.startsWith('http') ? path : `${BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`
@@ -106,6 +107,14 @@ export async function enrichOne(auction: Auction): Promise<void> {
   // the description LLM extraction relies on.
   const description = extractDescription($, infoBox)
   if (description) auction.description = description
+
+  const areaText = findLabelGroup($, infoBox, 'ПЛОЩ')?.find('.info').first().text()
+  const area = parseAreaSqm(clean(areaText))
+  if (area != null) {
+    const areas = areasForCategory({ category: auction.title, area, description })
+    auction.sourceLivingAreaSqm = areas.living
+    auction.sourceLandAreaSqm = areas.land
+  }
 
   const attachments = extractAttachments($, infoBox)
   if (attachments.length > 0) auction.attachments = attachments

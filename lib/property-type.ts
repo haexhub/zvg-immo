@@ -1,3 +1,5 @@
+import { classifyBulgarianTitle } from './property-type-bg'
+
 export interface PropertyTypeCategory {
   id: string
   label: string
@@ -144,7 +146,8 @@ export function classifyPropertyType(title: string | null | undefined): Property
   for (const r of RULES) {
     if (r.test.test(folded)) return { id: r.id, label: r.label }
   }
-  return SONSTIGES
+  const bulgarian = RULES.find((r) => r.id === classifyBulgarianTitle(title))
+  return bulgarian ? { id: bulgarian.id, label: bulgarian.label } : SONSTIGES
 }
 
 /** All categories classifyPropertyType can return, in display order. */

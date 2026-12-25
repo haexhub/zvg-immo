@@ -97,6 +97,22 @@ describe('enrichOne', () => {
     expect(a.attachments).toEqual([])
   })
 
+  it('takes category and area from the single announced object', async () => {
+    const items = [
+      {
+        identifier: '07079.608.95.1.8',
+        title: 'Двустаен апартамент / 56.22 / 07079.608.95.1.8 ',
+        description: 'Двустаен апартамент, 56.22 кв.м.,   Описание: <p>АПАРТАМЕНТ в гр. БУРГАС</p>',
+      },
+    ]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ items, attachments: null }))))
+    const a = makeAuction()
+    await enrichOne(a)
+    expect(a.sourceLivingAreaSqm).toBe(56.22)
+    expect(a.sourceLandAreaSqm).toBeNull()
+    expect(a.sourceRooms).toBe(2)
+  })
+
   it('throws on upstream errors so the enrich task retries', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 502 })))
     await expect(enrichOne(makeAuction())).rejects.toThrow('502')
