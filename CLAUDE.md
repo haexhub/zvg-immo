@@ -94,9 +94,17 @@ Einrichtung und Tool-Liste: `tools/admin-mcp/README.md`.
 
 `extractByRules` (`server/utils/extract/rules.ts`, `sizes.ts`) sieht nur Titel und Beschreibung und kennt keinen Provider; seine Muster sind sprachbezogen und gelten für jeden Provider mit Text in dieser Sprache. Was nur ein Provider liefert (feste Seitenstruktur wie die ZVG-Grundbuchzeile `Flurstück …; 1220 m²`), gehört in dessen Crawler und wird als `source*`-Feld (`sourceLandAreaSqm`, …) gesetzt; `buildReprocessFields` zieht diese Werte den Textregeln vor. Wirkt für bestehende Auktionen erst nach dem nächsten Crawl/Enrich.
 
+## Parser-Änderungen an bestehenden Auktionen
+
+Liest ein Detail-Parser (`enrichOne`) mehr als bisher, bekommt die Plattform in `server/utils/tasks/detail-parser-epochs.ts` den Zeitpunkt der Änderung: Enrich ruft ältere Details dann genau einmal neu ab. Der Wert darf nicht in der Zukunft liegen, sonst wiederholt jeder Lauf den Abruf. `PHOTO_PIPELINE_VERSION` (`enrich-work-selection.ts`) baut entsprechend alle Fotosätze einmal neu auf. Nennt die Liste denselben Wert gröber als die Detailseite, gehört das Feld in `keepDetailFacts` (`auction-merge.ts`), sonst überschreibt ihn der nächste Listen-Crawl. `refreshExtractionSizes` füllt danach fehlende Flächen, Zimmer und Baujahre, ohne LLM-Werte zu überschreiben.
+
+Fotos, die eine Quelle als `data:`-URL einbettet (`pl-komornik`), dienen nur der Foto-Pipeline und dürfen nicht in Datenbank oder Roharchiv landen (`lib/inline-photos.ts`).
+
+`certs/missing-intermediates.pem` (`NODE_EXTRA_CA_CERTS` im Dockerfile) ergänzt Zertifikate, die `e-arveres.mnv.hu` und `e-leiloes.pt` nicht mitsenden. Lokal ohne diese Variable scheitern Abrufe von `hu-mnv`.
+
 ## Marktwert bei Startpreis-Plattformen
 
-`bg-bcpea` und `bg-zapori` veröffentlichen nur den Startpreis: der Crawler setzt `startingBid`, nie einen Marktwert. Der Marktwert kommt allein aus dem Gutachten (LLM, `list-price-market-value.ts`); ohne Verkehrswert bleibt er leer. Ältere Zeilen mit Startpreis als Marktwert werden beim Lesen bereinigt; die direkten SQL-Lesepfade (Suche, Liste der Daten-API) zeigen sie korrekt erst nach dem nächsten Crawl.
+`agi`, `bg-bcpea`, `bg-zapori`, `dga-ag`, `ee-oksjonikeskus`, `fi-huutokaupat`, `fr-avoventes`, `fr-licitor`, `gr-eauction24` und `lt-eaukcionai` (`LIST_PRICE_ONLY_PLATFORMS`) veröffentlichen nur den Startpreis: der Crawler setzt `startingBid`, nie einen Marktwert. Der Marktwert kommt allein aus dem Gutachten (LLM, `list-price-market-value.ts`); ohne Verkehrswert bleibt er leer. Ältere Zeilen mit Startpreis als Marktwert werden beim Lesen bereinigt; die direkten SQL-Lesepfade (Suche, Liste der Daten-API) zeigen sie korrekt erst nach dem nächsten Crawl.
 
 ## Gescannte Gutachten (kein Textlayer)
 
@@ -145,7 +153,9 @@ Portal echte Zeitpunkte liefert, rechnen mit `toAuctionWallClock` um, Anzeige im
 gilt bis zum Ende seines Tages. Liefert ein Scope nach mindestens 20 Listings plötzlich 0,
 zählt der Crawl nicht als erfolgreich (`IMPLAUSIBLE_DROP_TO_ZERO`, `crawl-state.ts`): die
 Zeilen bleiben sichtbar. Geglaubt wird die 0 erst bei einem weiteren 0-Crawl mehr als 7 Tage
-nach dem letzten Erfolg; datierte Auktionen laufen unabhängig davon mit ihrem Termin ab. Zeilen ohne `crawl_region`
+nach dem letzten Erfolg; datierte Auktionen laufen unabhängig davon mit ihrem Termin ab. `bg-alo` (private
+Anzeigen ohne Termin) verschwindet zusätzlich, wenn 14 Tage lang kein Crawl die Anzeige bestätigt
+hat, auch bei nicht erreichbarem Portal. Zeilen ohne `crawl_region`
 laufen ab, sobald jeder Scope ihrer Plattform im Land danach erfolgreich lief.
 `pages/search.vue` pollt nur den Cache-Fortschritt und bricht einen laufenden
 Poll beim Stoppen ab. Detail-Reads für `location_enrichment` sind per
