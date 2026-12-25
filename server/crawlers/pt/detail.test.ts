@@ -116,6 +116,7 @@ describe('applyDetail areas and typology', () => {
     ['Apartamento', { areaUtilPrivativa: 64, areaTotal: 128 }, 64, undefined],
     ['Moradia', { areaUtilPrivativa: 604, areaUtilDependente: 342.56, areaTotal: 2843 }, 604, 2843],
     ['Moradia', { areaUtilPrivativa: 60, areaUtilDependente: 20, areaTotal: 80 }, 60, undefined],
+    ['Moradia', { areaUtilPrivativa: 1380000 }, undefined, undefined],
     ['Garagem / Arrumos', { areaUtilPrivativa: 13.75, areaTotal: 13.75 }, undefined, undefined],
   ])('assigns the areas of a %s', (subtipo, areas, living, land) => {
     const a = auction()

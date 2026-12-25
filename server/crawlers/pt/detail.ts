@@ -65,7 +65,11 @@ function applyAreas(auction: Auction, item: PtEventoDetail): void {
     if (land != null && !share) auction.sourceLandAreaSqm = land
     return
   }
-  if (useful != null && !/garagem|arrumos/i.test(subtype)) auction.sourceLivingAreaSqm = useful
+  // Executors sometimes drop the decimal separator ("1380000" for a house).
+  const typo = /moradia|apartamento/i.test(subtype) && (useful ?? 0) > 5000
+  if (useful != null && !typo && !/garagem|arrumos/i.test(subtype)) {
+    auction.sourceLivingAreaSqm = useful
+  }
   // A total that merely adds up the unit's own areas says nothing about a plot.
   const unit = (useful ?? 0) + (positive(item.areaUtilDependente) ?? 0)
   const hasPlot = /moradia|pr[eé]dio|quinta|armaz[eé]m/i.test(subtype)
