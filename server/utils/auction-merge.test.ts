@@ -136,3 +136,65 @@ describe('mergeStoredAuction', () => {
     })
   })
 })
+
+describe('mergeStoredAuction: facts the detail page states better than the list', () => {
+  const at = '2027-01-10T10:00:00.000Z'
+  const doc = (id: string) => ({ kind: 'other' as const, label: id, filename: id, sizeBytes: null, fileId: id, proxyUrl: `https://x.test/${id}` })
+
+  it('keeps corrected areas, including ones the detail page ruled out', () => {
+    const merged = mergeStoredAuction(
+      auction({ platform: 'bg-bcpea', sourceLivingAreaSqm: 400 }),
+      auction({ platform: 'bg-bcpea', sourceLandAreaSqm: 400, sourceLivingAreaSqm: null, detailFetchedAt: at }),
+    )
+    expect([merged.sourceLivingAreaSqm, merged.sourceLandAreaSqm]).toEqual([null, 400])
+
+    const share = mergeStoredAuction(
+      auction({ platform: 'lv-eizsoles', sourceLivingAreaSqm: 80, sourceRooms: 3 }),
+      auction({ platform: 'lv-eizsoles', detailFetchedAt: at }),
+    )
+    expect([share.sourceLivingAreaSqm, share.sourceRooms]).toEqual([null, null])
+  })
+
+  it('takes the list areas while the stored detail predates the current parser', () => {
+    const merged = mergeStoredAuction(
+      auction({ platform: 'bg-bcpea', sourceLivingAreaSqm: 80 }),
+      auction({ platform: 'bg-bcpea', detailFetchedAt: '2026-01-01T00:00:00.000Z' }),
+    )
+    expect(merged.sourceLivingAreaSqm).toBe(80)
+  })
+
+  it('keeps the lowest admissible offer of the same agi sale only', () => {
+    const stored = auction({ platform: 'agi', startingBid: 75_000, auctionDateIso: '2027-02-01T10:00:00', detailFetchedAt: at })
+    const listed = (auctionDateIso: string) => auction({ platform: 'agi', startingBid: 100_000, auctionDateIso })
+    expect(mergeStoredAuction(listed('2027-02-01T10:00:00'), stored).startingBid).toBe(75_000)
+    expect(mergeStoredAuction(listed('2027-05-01T10:00:00'), stored).startingBid).toBe(100_000)
+  })
+
+  it('keeps an appraisal over the repeated hu starting price, but follows a changed starting price', () => {
+    const listed = () => auction({ platform: 'hu-mnv', marketValue: 900, startingBid: 900, currency: 'HUF' })
+    const stored = (marketValue: number) =>
+      auction({ platform: 'hu-mnv', marketValue, startingBid: 1000, currency: 'HUF', detailFetchedAt: at })
+    expect(mergeStoredAuction(listed(), stored(5000)).marketValue).toBe(5000)
+    expect(mergeStoredAuction(listed(), stored(1000)).marketValue).toBe(900)
+  })
+
+  it('adds the stored detail documents to the ones the us list shares', () => {
+    const merged = mergeStoredAuction(
+      auction({ platform: 'us-bid4assets', attachments: [doc('terms')] }),
+      auction({ platform: 'us-bid4assets', attachments: [doc('terms'), doc('appraisal')], pdfUrl: 'https://x.test/appraisal', detailFetchedAt: at }),
+    )
+    expect(merged.attachments.map((a) => a.fileId)).toEqual(['terms', 'appraisal'])
+    expect(merged.pdfUrl).toBe('https://x.test/appraisal')
+  })
+
+  it('keeps the ba title and the si description', () => {
+    expect(mergeStoredAuction(
+      auction({ platform: 'ba-pravosudje', title: 'Nekretnina' }),
+      auction({ platform: 'ba-pravosudje', title: 'Stan', detailFetchedAt: at }),
+    ).title).toBe('Stan')
+    expect(mergeStoredAuction(
+      auction({ platform: 'si-sodnedrazbe', description: 'kurz' }),
+      auction({ platform: 'si-sodnedrazbe', description: 'Lang und anders', detailFetchedAt: at }),
+    ).description).toBe('Lang und anders')
+  })
+})
