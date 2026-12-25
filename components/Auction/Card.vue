@@ -50,7 +50,9 @@ function detailPath(a: AuctionSummary): string {
 
 // The whole card is a link so clicking the photo opens the detail page too,
 // but the swiper arrows and the watchlist toggle must keep their own click
-// behavior instead of navigating away.
+// behavior instead of navigating away. The router's own click handler runs
+// before this one, so the toggle also prevents the default at its button;
+// Swiper does the same for its arrows.
 function onCardClick(event: MouseEvent): void {
   const target = event.target as HTMLElement
   if (target.closest('.swiper-button-prev, .swiper-button-next, [data-watchlist-toggle]')) {
@@ -172,7 +174,7 @@ const isGallery = useMediaQuery('(min-width: 640px)')
           :class="{ 'text-red-500': props.inWatchlist }"
           :aria-label="props.inWatchlist ? $t('search.removeFromWatchlist') : $t('search.addToWatchlist')"
           :title="props.inWatchlist ? $t('search.removeFromWatchlist') : $t('search.addToWatchlist')"
-          @click="emit('toggle-watchlist')"
+          @click.prevent="emit('toggle-watchlist')"
         >
           <Heart class="h-4 w-4" :class="{ 'fill-current': props.inWatchlist }" />
         </button>

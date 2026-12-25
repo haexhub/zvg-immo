@@ -208,14 +208,18 @@ const listActionError = ref<string | null>(null)
 const loadMorePending = ref(false)
 async function loadMoreUnbounded(): Promise<void> {
   if (!data.value || loadMorePending.value || data.value.auctions.length >= data.value.total) return
+  // Same guard as pollGeoOnce: a reply for the previous filters must not be
+  // appended to the new results.
+  const requestQuery = { ...queryParams.value }
   loadMorePending.value = true
   listActionError.value = null
   try {
     const nextPage = Math.floor(data.value.auctions.length / LIST_PAGE_SIZE) + 1
     const next = await $fetch<AuctionSearchResponse>('/api/auctions', {
-      query: { ...queryParams.value, page: nextPage, pageSize: LIST_PAGE_SIZE },
+      query: { ...requestQuery, page: nextPage, pageSize: LIST_PAGE_SIZE },
       cache: 'no-store',
     })
+    if (JSON.stringify(requestQuery) !== JSON.stringify(queryParams.value) || !data.value) return
     data.value = {
       ...next,
       auctions: [...data.value.auctions, ...next.auctions],
@@ -276,7 +280,7 @@ watch(boundedQuery, async (query) => {
 
 const boundedLoadMorePending = ref(false)
 async function loadMoreBounded(): Promise<void> {
-  if (!boundedData.value || boundedLoadMorePending.value || boundedData.value.auctions.length >= boundedData.value.total) return
+  if (!boundedData.value || boundedPending.value || boundedLoadMorePending.value || boundedData.value.auctions.length >= boundedData.value.total) return
   const key = boundedRequestKey
   const requestQuery = { ...boundedQuery.value }
   boundedLoadMorePending.value = true
@@ -379,6 +383,9 @@ function handleMapViewChange(mapView: { lat: number; lng: number; zoom: number }
 // Validate URL-restored authorityFilter / categoryFilter once data has loaded.
 // Invalid values produce silent 0-result filtering otherwise.
 watch(data, () => {
+  // A failed request resets data to null; its empty facets say nothing about
+  // the filters.
+  if (!data.value) return
   if (!isAllScope(authorityFilter.value) && !courts.value.includes(authorityFilter.value)) {
     authorityFilter.value = ALL_SCOPE
   }

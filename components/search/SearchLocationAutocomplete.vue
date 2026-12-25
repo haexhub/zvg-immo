@@ -31,6 +31,7 @@ const emit = defineEmits<{
   (e: 'select-country', code: string): void
 }>()
 
+const countryLabel = useCountryLabel()
 const open = ref(false)
 const activeIndex = ref(-1)
 // Combobox wiring: focus stays in the input while the arrow keys move
@@ -52,8 +53,8 @@ const countryMatches = computed<Suggestion[]>(() => {
   const q = foldDrop(model.value.trim())
   if (q.length < 2) return []
   return props.countries
+    .map((c): Suggestion => ({ kind: 'country', code: c.code, name: countryLabel(c.code, c.name) }))
     .filter((c) => foldDrop(c.name).includes(q))
-    .map((c) => ({ kind: 'country', code: c.code, name: c.name }))
 })
 
 const suggestions = computed<Suggestion[]>(() => {
