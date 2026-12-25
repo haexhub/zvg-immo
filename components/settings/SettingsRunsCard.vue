@@ -59,7 +59,7 @@ const STATE_CLASS: Record<string, string> = {
       <ShadcnCardAction>
         <ShadcnButton type="button" variant="outline" size="sm" :disabled="llmBatchJobsPending" @click="loadLlmBatchJobs">
           <RefreshCw class="h-4 w-4" :class="{ 'animate-spin': llmBatchJobsPending }" />
-          {{ $t('settings.refresh') }}
+          <span class="max-sm:sr-only">{{ $t('settings.refresh') }}</span>
         </ShadcnButton>
       </ShadcnCardAction>
     </ShadcnCardHeader>
