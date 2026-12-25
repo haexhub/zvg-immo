@@ -114,3 +114,10 @@ describe('fetchAllListings', () => {
     expect(result.complete).toBe(true)
   })
 })
+
+describe('mapDetail with a broken gallery', () => {
+  it('keeps the lot without photos', () => {
+    const html = DETAIL_HTML.replace(/var lightGalleryData = \[/, 'var lightGalleryData = [{broken,')
+    expect(mapDetail('100001', html, 'ee-oksjonikeskus')).toMatchObject({ externalId: '100001', photoUrls: [] })
+  })
+})

@@ -87,7 +87,14 @@ async function fetchListedIds(): Promise<{ ids: string[]; complete: boolean }> {
 function extractPhotos(html: string): string[] {
   const data = html.match(/var lightGalleryData\s*=\s*(\[[\s\S]*?\]);/)?.[1]
   if (!data) return []
-  const paths = (JSON.parse(data) as { src?: string }[]).map((image) => image.src)
+  let images: { src?: string }[]
+  try {
+    images = JSON.parse(data) as { src?: string }[]
+  } catch {
+    // One lot's broken gallery must not fail the whole crawl.
+    return []
+  }
+  const paths = images.map((image) => image.src)
   return [...new Set(paths.filter((src): src is string => !!src && src.startsWith('/media/')))]
     .map((src) => `${EE_BASE}${src}`)
 }
