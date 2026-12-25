@@ -130,10 +130,8 @@ onMounted(() => {
             @pick-recent="pickRecent"
           />
           <ShadcnSelect v-model="sortBy">
-            <!-- SelectTrigger's own `data-[size=default]:h-9` outranks a plain
-                 `h-14`, so the height answers in the same variant. -->
             <ShadcnSelectTrigger
-              class="w-14 shrink-0 justify-center rounded-full p-0 data-[size=default]:h-14 [&>svg]:hidden"
+              class="size-14 shrink-0 justify-center rounded-full p-0 [&>svg]:hidden"
               :title="$t('search.sortLabel')"
               :aria-label="$t('search.sortLabel')"
             >

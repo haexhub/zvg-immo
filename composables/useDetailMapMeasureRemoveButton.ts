@@ -38,7 +38,7 @@ export function useDetailMapMeasureRemoveButton(options: {
   const button = document.createElement('button')
   button.type = 'button'
   button.textContent = '×'
-  button.className = 'flex size-6 cursor-pointer items-center justify-center rounded-full border border-slate-900/20 bg-white text-base leading-none font-bold text-red-600 shadow-md hover:bg-red-50'
+  button.className = 'haex-dense flex size-6 cursor-pointer items-center justify-center rounded-full border border-slate-900/20 bg-white text-base leading-none font-bold text-red-600 shadow-md hover:bg-red-50'
   watchEffect(() => button.setAttribute('aria-label', t('map.measureRemove')))
 
   const overlay = new Overlay({ element: button, positioning: 'center-center' })

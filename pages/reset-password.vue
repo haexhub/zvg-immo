@@ -80,7 +80,7 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4">
+  <main class="min-h-[calc(100vh-var(--spacing)*16)] flex items-center justify-center px-4">
     <p v-if="state === 'checking'" class="text-sm text-muted-foreground">{{ $t('auth.reset.checking') }}</p>
     <div v-else-if="state === 'invalid'" class="w-full max-w-sm space-y-4 text-center">
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.reset.title') }}</h1>

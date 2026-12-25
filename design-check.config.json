@@ -24,19 +24,32 @@
     },
     {
       "path": "components/Auction/Card.vue",
-      "reason": "Favourite heart: red is a recognised symbol, not a state."
+      "reason": "Favourite heart: red is a recognised symbol, not a state. Slider arrows sit on photos.",
+      "rules": [
+        "palette-class",
+        "colour-literal"
+      ]
     },
     {
-      "path": "pages/objekt/**",
-      "reason": "Favourite heart: red is a recognised symbol, not a state."
+      "path": "pages/objekt/*/*.vue",
+      "reason": "Favourite heart: red is a recognised symbol, not a state.",
+      "rules": [
+        "palette-class"
+      ]
     },
     {
       "path": "components/site/SiteHeader.vue",
-      "reason": "Logo in the brand colour."
+      "reason": "Logo in the brand colour.",
+      "rules": [
+        "palette-class"
+      ]
     },
     {
       "path": "pages/index.vue",
-      "reason": "Logo in the brand colour."
+      "reason": "Logo in the brand colour.",
+      "rules": [
+        "palette-class"
+      ]
     },
     {
       "path": "components/Auction/PhotoGallery.vue",

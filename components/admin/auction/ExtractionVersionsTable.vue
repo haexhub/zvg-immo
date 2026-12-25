@@ -23,7 +23,7 @@ const formatTokens = (input: number | null, output: number | null): string =>
 </script>
 
 <template>
-  <ShadcnTable v-if="props.rows.length">
+  <ShadcnTable v-if="props.rows.length" class="whitespace-nowrap">
     <ShadcnTableHeader>
       <ShadcnTableRow>
         <ShadcnTableHead />

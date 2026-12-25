@@ -198,7 +198,7 @@ function pickRecent(query: Record<string, string>): void {
           <ShadcnButton
             type="submit"
             class="shrink-0 rounded-full p-0 transition-all duration-200"
-            :class="compact ? 'h-9 w-9' : 'h-14 w-14'"
+            :class="compact ? 'size-9' : 'h-14 w-14'"
           >
             <Search class="h-4 w-4" />
             <span class="sr-only">{{ $t('landing.hero.searchCta') }}</span>
