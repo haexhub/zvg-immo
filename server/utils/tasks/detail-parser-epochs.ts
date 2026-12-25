@@ -1,4 +1,4 @@
-const PARSER_OVERHAUL = '2026-12-25T11:12:00Z'
+const PARSER_OVERHAUL = '2026-12-25T18:45:00Z'
 
 /** Detail pages parsed before a platform's entry here miss fields the parser
  *  has learned since, so enrich fetches them once more. Set the entry to the
