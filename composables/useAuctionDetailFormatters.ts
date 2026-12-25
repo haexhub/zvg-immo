@@ -1,3 +1,4 @@
+import { formatAuctionDate } from '~/lib/auction-time'
 import type { LocationDemographicContext, NearbyPlace } from '~/types/auction'
 
 export function useAuctionDetailFormatters() {
@@ -18,13 +19,7 @@ export function useAuctionDetailFormatters() {
   }
 
   function formatDate(iso: string | null, fallback: string | null): string {
-    if (!iso) return fallback ?? '–'
-    const d = new Date(iso)
-    if (Number.isNaN(d.getTime())) return fallback ?? iso
-    return d.toLocaleString(intlLocale.value, {
-      weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
-    })
+    return formatAuctionDate(iso, fallback, intlLocale.value)
   }
 
   function formatArea(n: number | null): string {

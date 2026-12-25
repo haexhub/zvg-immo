@@ -71,7 +71,7 @@ describe('enrichStoredVerkehrswert', () => {
     const result = await enrichStoredVerkehrswert(['at', 'be'], new AbortController().signal)
 
     const [sql, params] = query.mock.calls[0]!
-    expect(sql).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= now()')
+    expect(sql).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= ')
     expect(params).toEqual(['at-edikte', ['at', 'be']])
     expect(vi.mocked(readAuctionRecordsByKeys).mock.calls.map(([keys]) => keys.map((k) => k.externalId)).sort())
       .toEqual([['a2'], ['b3']])

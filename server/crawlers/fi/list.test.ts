@@ -50,6 +50,10 @@ describe('mapDetail', () => {
     const a = mapDetail('123456', makeResponse({ startPrice: null }), 'fi-huutokaupat')
     expect(a.startingBid).toBeNull()
   })
+
+  it('stores the end as the Finnish clock time, not as the UTC instant', () => {
+    expect(mapDetail('123456', makeResponse(), 'fi-huutokaupat').auctionDateIso).toBe('2026-08-15T18:00:00')
+  })
 })
 
 describe('fetchAllListings', () => {

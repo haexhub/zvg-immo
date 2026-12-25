@@ -54,12 +54,7 @@ export function auctionToCurrentRow(a: Auction, updatedAt: string): CurrentAucti
     authority: a.authority,
     case_number: a.caseNumber,
     title: a.title,
-    // ponytail: most crawlers hand over court-local wall-clock times without
-    // an offset (date-only for some), and timestamptz reads them as UTC, so
-    // expiry (date-only: end of the UTC day, see current-auction-sql.ts) and
-    // display are off by the zone offset (1-3 h in Europe, 4+ h for us).
-    // Upgrade: convert to an instant with the country's (us: channel's) zone
-    // at parse time, then re-crawl to rewrite stored rows.
+    // Wall clock at the auction place, read as UTC (lib/auction-time.ts).
     auction_date_iso: a.auctionDateIso,
     auction_date_text: a.auctionDateText,
     cancelled: a.cancelled,

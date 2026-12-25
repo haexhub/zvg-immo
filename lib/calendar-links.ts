@@ -2,27 +2,36 @@
 // involved, so these are pure string builders the detail page renders as
 // plain <a> hrefs (Google/Outlook web deeplinks) or a download link (.ics).
 
+import { auctionInstant, isDateOnly } from './auction-time'
+
 export interface CalendarEvent {
   title: string
   description?: string
   location?: string
-  /** ISO 8601 start timestamp. */
+  /** Stored auction date: the wall clock at the auction place (lib/auction-time.ts). */
   startIso: string
+  country: string
 }
 
 /** Versteigerungstermine don't carry an end time upstream — 2 hours covers the
  *  typical hearing without under-blocking the calendar. */
 const DEFAULT_DURATION_HOURS = 2
 
-/** UTC basic format required by both Google Calendar and the .ics spec: YYYYMMDDTHHMMSSZ. */
-function toUtcBasic(d: Date): string {
-  return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
+/** Start and end as extended ISO strings. A date without a time is an all-day
+ *  event (exclusive end). Without a known zone the times stay floating, i.e.
+ *  without a trailing Z, so the calendar shows the clock time of the place. */
+function eventBounds(event: CalendarEvent): { start: string; end: string; allDay: boolean } {
+  const allDay = isDateOnly(event.startIso)
+  const instant = allDay ? null : auctionInstant(event.startIso, event.country)
+  const start = instant ?? new Date(event.startIso)
+  const end = new Date(start.getTime() + (allDay ? 24 : DEFAULT_DURATION_HOURS) * 3_600_000)
+  const iso = (d: Date) => allDay ? d.toISOString().slice(0, 10) : `${d.toISOString().slice(0, 19)}${instant ? 'Z' : ''}`
+  return { start: iso(start), end: iso(end), allDay }
 }
 
-function eventBounds(event: CalendarEvent): { start: Date; end: Date } {
-  const start = new Date(event.startIso)
-  const end = new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000)
-  return { start, end }
+/** Basic format required by Google Calendar and the .ics spec: YYYYMMDDTHHMMSS. */
+function toBasic(iso: string): string {
+  return iso.replace(/[-:]/g, '')
 }
 
 export function googleCalendarUrl(event: CalendarEvent): string {
@@ -30,7 +39,7 @@ export function googleCalendarUrl(event: CalendarEvent): string {
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: event.title,
-    dates: `${toUtcBasic(start)}/${toUtcBasic(end)}`,
+    dates: `${toBasic(start)}/${toBasic(end)}`,
   })
   if (event.description) params.set('details', event.description)
   if (event.location) params.set('location', event.location)
@@ -38,14 +47,15 @@ export function googleCalendarUrl(event: CalendarEvent): string {
 }
 
 export function outlookCalendarUrl(event: CalendarEvent): string {
-  const { start, end } = eventBounds(event)
+  const { start, end, allDay } = eventBounds(event)
   const params = new URLSearchParams({
     path: '/calendar/action/compose',
     rru: 'addevent',
     subject: event.title,
-    startdt: start.toISOString(),
-    enddt: end.toISOString(),
+    startdt: start,
+    enddt: end,
   })
+  if (allDay) params.set('allday', 'true')
   if (event.description) params.set('body', event.description)
   if (event.location) params.set('location', event.location)
   return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`
@@ -57,16 +67,17 @@ function icsEscape(text: string): string {
 
 /** Returns a `data:` URI for a minimal single-event .ics file, suitable as an `<a download>` href. */
 export function icsDataUrl(event: CalendarEvent): string {
-  const { start, end } = eventBounds(event)
+  const { start, end, allDay } = eventBounds(event)
+  const type = allDay ? ';VALUE=DATE' : ''
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//zvg-immo//auction-detail//DE',
     'BEGIN:VEVENT',
-    `UID:${toUtcBasic(start)}-${Math.random().toString(36).slice(2)}@zvg-immo`,
-    `DTSTAMP:${toUtcBasic(new Date(start))}`,
-    `DTSTART:${toUtcBasic(start)}`,
-    `DTEND:${toUtcBasic(end)}`,
+    `UID:${toBasic(start)}-${Math.random().toString(36).slice(2)}@zvg-immo`,
+    `DTSTAMP:${toBasic(new Date().toISOString().slice(0, 19))}Z`,
+    `DTSTART${type}:${toBasic(start)}`,
+    `DTEND${type}:${toBasic(end)}`,
     `SUMMARY:${icsEscape(event.title)}`,
   ]
   if (event.description) lines.push(`DESCRIPTION:${icsEscape(event.description)}`)

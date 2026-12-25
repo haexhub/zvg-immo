@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatAuctionDate } from '~/lib/auction-time'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { Navigation, Pagination, Keyboard } from 'swiper/modules'
 import 'swiper/css'
@@ -110,13 +111,7 @@ function formatPrice(n: number | null): string {
 }
 
 function formatDate(iso: string | null, fallback: string | null): string {
-  if (!iso) return fallback ?? '–'
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return fallback ?? iso
-  return d.toLocaleString(intlLocale.value, {
-    weekday: 'short', day: '2-digit', month: 'short',
-    hour: '2-digit', minute: '2-digit',
-  })
+  return formatAuctionDate(iso, fallback, intlLocale.value, 'short')
 }
 
 const swiperModules = [Navigation, Pagination, Keyboard]

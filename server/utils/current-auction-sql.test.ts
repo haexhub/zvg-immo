@@ -61,6 +61,16 @@ describeDb('CURRENT_AUCTION_CONDITIONS (real Postgres)', () => {
     expect(await currentIds()).toEqual(['day-only'])
   })
 
+  it('compares a timed auction with the clock at its place, not with UTC', async () => {
+    const { rows } = await pool.query<{ id: string }>(`
+      SELECT a.id FROM (VALUES
+        ('bg-over', 'bg', (now() AT TIME ZONE 'Europe/Sofia') AT TIME ZONE 'UTC' - interval '1 minute'),
+        ('bg-next', 'bg', (now() AT TIME ZONE 'Europe/Sofia') AT TIME ZONE 'UTC' + interval '1 minute'),
+        ('ca-next', 'ca', (now() AT TIME ZONE 'America/Toronto') AT TIME ZONE 'UTC' + interval '1 minute')
+      ) AS a(id, country, auction_date_iso) WHERE ${CURRENT_AUCTION_CONDITIONS[0]} ORDER BY a.id`)
+    expect(rows.map(({ id }) => id)).toEqual(['bg-next', 'ca-next'])
+  })
+
   it('expires an unstamped listing once every scope of its platform completed after it was last seen', async () => {
     await insertAuction('ghost', { crawlRegion: null, lastSeenAt: '2026-08-19T20:00:00Z' })
     await crawled('bb', '2026-10-19T12:00:00Z')

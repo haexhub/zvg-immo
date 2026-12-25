@@ -55,7 +55,7 @@ describe('mapAnnouncement', () => {
 
   it('converts the genuine UTC auctionStartDate straight through, with a Sofia-local label', () => {
     const a = mapAnnouncement(makeAnnouncement(), 'bg-zapori')
-    expect(a.auctionDateIso).toBe('2026-09-17T06:00:00Z')
+    expect(a.auctionDateIso).toBe('2026-09-17T09:00:00')
     expect(a.auctionDateText).toBe('17.09.2026, 09:00 Uhr')
   })
 

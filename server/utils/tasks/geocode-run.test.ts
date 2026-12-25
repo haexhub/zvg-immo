@@ -102,7 +102,7 @@ describe('findGeocodeCandidates', () => {
     expect(sql).toContain('a.cancelled = false')
     expect(sql).toContain('a.lat IS NULL OR a.lng IS NULL OR (a.lat = 0 AND a.lng = 0)')
     expect(sql).toContain('d.is_latest = true')
-    expect(sql).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= now()')
+    expect(sql).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= ')
     expect(sql).toContain('a.last_seen_at < cs.last_success_at')
     expect(sql).toMatch(/ORDER BY a\.geocode_attempted_at ASC NULLS FIRST/)
     expect(params).toEqual([['de']])
