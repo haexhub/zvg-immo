@@ -232,7 +232,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
        *  differs between them: supportsNativeBatchDocuments() and
        *  buildReprocessInput's own `nativeDocuments` default only disagree for
        *  gemini-native/claude-proxy, and both are batch-multimodal, so they
-       *  never fall through. */
+       *  only fall through for an incomplete set, which is built anew. */
       let batchFallbackBase: ReprocessInput | undefined
       if (useBatch && llmReady) {
         const base = await buildReprocessInput(platform, externalId, priorEntry, llmConfig, {
@@ -249,13 +249,14 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
         // below instead of being queued: submitting it would just skip it
         // into retryItems, and since that never sets an llmBatchJob marker,
         // it would stay eligible and get queued into the same doomed batch
-        // again every run, forever.
-        if (batchSupportsMultimodal(llmConfig) || !inputNeedsMultimodal(base.input)) {
+        // again every run, forever. An incomplete document set goes there too:
+        // the poller cannot tell it from a fully parsed one.
+        if (base.documentSetComplete && (batchSupportsMultimodal(llmConfig) || !inputNeedsMultimodal(base.input))) {
           releaseReservation()
           bump(country, 'llmCalls')
           llmCallsByPlatform.set(platform, (llmCallsByPlatform.get(platform) ?? 0) + 1)
           batchItems.push({ key, input: base.input })
-          batchArtifactVersions.set(key, base.documentSetComplete ? base.artifactVersionId : artifactState.parsedArtifactVersionId)
+          batchArtifactVersions.set(key, base.artifactVersionId)
           batchRulesHints.set(key, base.input.rulesHint ?? null)
           // Keep the currently visible extraction intact while the replacement
           // is pending. The poller rebuilds a fresh merge base for changed sets.
@@ -273,7 +274,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
             .catch((persistErr) => { throw markPersistFailure(persistErr) })
           return
         }
-        batchFallbackBase = base
+        if (!batchSupportsMultimodal(llmConfig)) batchFallbackBase = base
       }
 
       // Models already known to be over their daily quota are dropped from
