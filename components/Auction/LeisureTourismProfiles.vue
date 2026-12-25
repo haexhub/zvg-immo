@@ -76,11 +76,11 @@ function formatCriterionValue(row: CriterionRow): string {
   <div class="space-y-4">
     <div class="flex flex-wrap gap-2" role="tablist">
       <ShadcnButton
-        variant="plain"
-        size="none"
         v-for="key in PROFILE_KEYS"
         :id="`leisure-tourism-tab-${key}`"
         :key="key"
+        variant="plain"
+        size="none"
         type="button"
         role="tab"
         :aria-selected="activeProfile === key"

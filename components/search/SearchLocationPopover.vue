@@ -98,10 +98,10 @@ function pickRecent(entry: { label: string; query: Record<string, string> }): vo
     <div v-if="recentSearches.length" class="space-y-1">
       <p class="px-1 text-xs font-medium text-muted-foreground">{{ $t('searchBar.location.recent') }}</p>
       <ShadcnButton
-        variant="plain"
-        size="none"
         v-for="(entry, i) in recentSearches"
         :key="i"
+        variant="plain"
+        size="none"
         type="button"
         class="flex w-full gap-3 rounded-md px-2 py-2.5 hover:bg-muted"
         @click="pickRecent(entry)"
@@ -126,10 +126,10 @@ function pickRecent(entry: { label: string; query: Record<string, string> }): vo
       </ShadcnButton>
       <p v-if="geoError" role="alert" class="px-2 text-xs text-destructive">{{ geoError }}</p>
       <ShadcnButton
-        variant="plain"
-        size="none"
         v-for="c in suggestedCountries"
         :key="c.code"
+        variant="plain"
+        size="none"
         type="button"
         class="flex w-full gap-3 rounded-md px-2 py-2.5 hover:bg-muted"
         @click="pickCountry(c.code)"
