@@ -66,6 +66,8 @@ describe('fetchAllPublicSales', () => {
     expect(auctions).toHaveLength(1)
     expect(auctions[0]?.auction.startingBid).toBe(200000)
     expect(auctions[0]?.auction.currentBid).toBe(215000)
+    // 12:00Z is 14:00 on the clock in Brussels.
+    expect(auctions[0]?.auction.auctionDateIso).toBe('2026-08-01T14:00:00')
   })
 
   it('leaves startingBid/currentBid null when the listing has no price yet', async () => {

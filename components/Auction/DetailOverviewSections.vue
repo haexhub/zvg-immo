@@ -144,6 +144,7 @@ const calendarEvent = computed(() => {
     description: `${props.auction.authority} · ${props.auction.caseNumber}`,
     location: props.displayAddress ?? undefined,
     startIso: props.auction.auctionDateIso,
+    country: props.auction.country,
   }
 })
 

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { RelatedAuction } from '~/server/utils/auction-relationships'
 import { Link2 } from 'lucide-vue-next'
+import { formatAuctionDate } from '~/lib/auction-time'
 
 const props = defineProps<{ relatedAuctions: RelatedAuction[] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const groups = computed(() => {
   const byKind = new Map<RelatedAuction['kind'], RelatedAuction[]>()
@@ -23,7 +24,7 @@ function detailPath(auction: RelatedAuction): string {
 }
 
 function dateLabel(auction: RelatedAuction): string | null {
-  return auction.auctionDateText ?? auction.auctionDateIso
+  return auction.auctionDateText ?? (auction.auctionDateIso ? formatAuctionDate(auction.auctionDateIso, null, locale.value) : null)
 }
 </script>
 

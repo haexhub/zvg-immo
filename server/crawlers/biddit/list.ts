@@ -1,3 +1,4 @@
+import { toAuctionWallClock } from '~/lib/auction-time'
 import type { Auction } from '~/types/auction'
 import { BIDDIT_BASE, COUNTRY, HANDLING_METHOD_PUBLIC, PAGE_SIZE, REGION_NAME, UA } from './constants'
 import { formatAddress, pickLocalized, type AddressLike, type LocalizedString } from './text'
@@ -116,7 +117,7 @@ function mapItem(inner: SearchItemInner, platformId: string): MappedAuction | nu
     marketValueText: null,
     startingBid: inner.startingPrice ?? null,
     currentBid: inner.currentPrice ?? null,
-    auctionDateIso: inner.biddingEndDateTime ?? inner.biddingStartDateTime ?? null,
+    auctionDateIso: toAuctionWallClock(inner.biddingEndDateTime ?? inner.biddingStartDateTime, 'be'),
     auctionDateText: formatTerminText(inner.biddingEndDateTime),
     cancelled,
     sourceUpdatedIso: inner.firstPublicationDateTime ?? null,

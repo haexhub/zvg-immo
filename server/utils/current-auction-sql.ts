@@ -1,3 +1,12 @@
+import { AUCTION_TIME_ZONES } from '~/lib/auction-time'
+
+/** now() in the form auction dates are stored in: the wall clock of the
+ *  auction's country as if it were UTC. The us zone is not stated, so its
+ *  westernmost mainland one keeps a listing rather than hiding it early. */
+const ZONE_CASE = Object.entries({ ...AUCTION_TIME_ZONES, us: 'America/Los_Angeles' })
+  .map(([country, zone]) => `WHEN '${country}' THEN '${zone}'`).join(' ')
+const LOCAL_NOW = `((now() AT TIME ZONE CASE a.country ${ZONE_CASE} ELSE 'UTC' END) AT TIME ZONE 'UTC')`
+
 /**
  * SQL conditions (alias `a` = auctions) for "this auction is still on offer".
  * One definition for everything that must ignore expired listings: public
@@ -24,7 +33,12 @@
  * (no crawl_state row, no timestamp) on "keep".
  */
 export const CURRENT_AUCTION_CONDITIONS: readonly string[] = [
-  "(a.auction_date_iso IS NULL OR a.auction_date_iso >= now() OR a.auction_date_iso = date_trunc('day', now()))",
+  // The two plain comparisons settle all but the listings around today, so the
+  // zone is not worked out for the whole table on every search.
+  `(a.auction_date_iso IS NULL OR a.auction_date_iso >= now() + interval '1 day' OR (
+    a.auction_date_iso >= now() - interval '2 days'
+    AND (a.auction_date_iso >= ${LOCAL_NOW} OR a.auction_date_iso = date_trunc('day', ${LOCAL_NOW}, 'UTC'))
+  ))`,
   `NOT EXISTS (
     SELECT 1 FROM crawl_state cs
      WHERE cs.country = a.country

@@ -1,3 +1,4 @@
+import { toAuctionWallClock } from '~/lib/auction-time'
 import { load } from 'cheerio'
 import type { Attachment, Auction } from '~/types/auction'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
@@ -151,7 +152,7 @@ function parseDetailPage(html: string, href: string): DetailInfo {
   const authority = clean($('.AdContent .Court').first().text()) || null
 
   const $time = $('.AdContent .Date time').first()
-  const auctionDateIso = $time.attr('datetime') ?? null
+  const auctionDateIso = toAuctionWallClock($time.attr('datetime'), 'fr')
   const auctionDateText = clean($time.text()) || null
 
   const lots = $('.AddressBlock .Lot > div[class*="SousLot"]')

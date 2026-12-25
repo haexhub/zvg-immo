@@ -40,7 +40,7 @@ describe('buildAuctionSearchFilter', () => {
     const { buildAuctionSearchFilter } = await import('./auction-search-filters')
     const { predicate } = await buildAuctionSearchFilter(db, { llmOnly: '0' })
 
-    expect(predicate).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= now()')
+    expect(predicate).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= ')
   })
 
   it('drops a requested country that the admin paused', async () => {
@@ -100,7 +100,7 @@ describe('buildAuctionSearchFilter', () => {
     const { buildAuctionSearchFilter } = await import('./auction-search-filters')
     const { predicate } = await buildAuctionSearchFilter(db, { llmOnly: '0' })
 
-    expect(predicate).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= now()')
+    expect(predicate).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= ')
   })
 
   it('adds an auction_geo_metrics proximity clause for a set Umgebung filter', async () => {

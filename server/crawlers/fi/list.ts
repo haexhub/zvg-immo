@@ -1,3 +1,4 @@
+import { toAuctionWallClock } from '~/lib/auction-time'
 import type { Attachment, Auction } from '~/types/auction'
 import { classifyAttachment } from '~/server/utils/classify-attachment'
 import { FI_BASE, LIST_URL, REAL_ESTATE_CATEGORY, UA, COUNTRY } from './constants'
@@ -168,7 +169,7 @@ export function mapDetail(id: string, data: ApiResponse, platformId: string): Au
     marketValueText: price != null ? `${price.toLocaleString('de-DE')} € (${priceLabel})` : null,
     startingBid: entry.startPrice ?? null,
     currentBid: bid > 0 ? bid : null,
-    auctionDateIso: entry.auctionEnd ?? null,
+    auctionDateIso: toAuctionWallClock(entry.auctionEnd, 'fi'),
     auctionDateText: formatAuctionDateText(entry.auctionEnd),
     cancelled: Boolean(entry.isCancelled) || Boolean(entry.fundsAreCanceled),
     sourceUpdatedIso: null,

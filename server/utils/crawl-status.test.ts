@@ -32,7 +32,7 @@ describe('readCrawlStatusByCountry', () => {
 
     await readCrawlStatusByCountry()
     const sql = String((query.mock.calls[0] as unknown[])[0])
-    expect(sql).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= now()')
+    expect(sql).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= ')
     expect(sql).toContain('a.last_seen_at < cs.last_success_at')
   })
 

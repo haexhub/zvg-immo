@@ -1,5 +1,6 @@
 import type { Auction } from '~/types/auction'
 import { BG_API_BASE, BG_BASE, COUNTRY, REAL_ESTATE_PROPERTY_TYPE, UA } from './constants'
+import { toAuctionWallClock } from '~/lib/auction-time'
 import { clean, formatBgDateText, formatBgPrice, parseBgAddress, parseBgPrice, stripBgHtml } from './text'
 
 const LIST_URL = `${BG_API_BASE}/announcements`
@@ -42,7 +43,7 @@ export function mapAnnouncement(a: BgAnnouncement, platformId: string): Auction 
     // the reserve, same convention as si/fi/hu/pl/boe.
     startingBid: price,
     sourceSecurityDeposit: parseBgPrice(a.gpkTax),
-    auctionDateIso: a.auctionStartDate ?? null,
+    auctionDateIso: toAuctionWallClock(a.auctionStartDate, 'bg'),
     auctionDateText: formatBgDateText(a.auctionStartDate),
     cancelled: a.cancelled,
     sourceUpdatedIso: null,
