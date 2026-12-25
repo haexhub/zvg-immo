@@ -72,10 +72,6 @@
       "reason": "Map layer colour scales, shared with their legends."
     },
     {
-      "path": "components/**/*Chart*.client.vue",
-      "reason": "Canvas charts with their own series colours; not yet on the chart tokens."
-    },
-    {
       "path": "components/LotPopover.vue",
       "reason": "Photo slider controls on top of photos."
     }

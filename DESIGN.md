@@ -26,7 +26,7 @@ The roles of the layer apply. In this project:
 | `primary` | also highlighted icons |
 | `destructive` | errors, cancelled auctions, deleting |
 | `info` | work in progress (added by this project) |
-| `chart-1` … `chart-5` | data series only; unused so far |
+| `chart-1` … `chart-5` | data series only, in this order; charts read them through `composables/useChartColors.ts`, and a chart of states uses the state tokens |
 
 - State colours are tokens: `success`, `warning`, `info`, `destructive`. No palette class stands in for them.
 - Literal colours and palette classes are allowed only as listed under Exceptions.
@@ -52,7 +52,7 @@ How this project uses the layer's primitives:
 - Button: while pending the caller disables it and shows `Loader2`.
 - Switch: a setting that takes effect at once, in list rows too; a Checkbox stays for forms and for choosing several entries. It is disabled while saving and falls back when saving fails.
 - Sheet: pass `close-label` with the translation of `common.close`.
-- `haex-dense`: only for a small control on top of a picture or beside a heading (favourite heart, close button of the photo view).
+- `haex-dense`: only for a small control on top of a picture or a map, or beside a heading (favourite heart, close button of the photo view, map controls).
 
 | Component of this project | Use it for | States and behaviour | Path |
 | ------------------------- | ---------- | -------------------- | ---- |
@@ -97,7 +97,7 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 - **Loading and empty**: `Loader2` spinning for an action, `animate-pulse` placeholders for the result list (`components/Auction/ListPane.vue`), a centred muted text for an empty list.
 - **Destructive action**: when data is lost, confirmed in the shared confirmation dialog, never with `window.confirm`. Removing something that can be added back at once (watchlist entry, model assignment) asks nothing.
 - **Delete buttons**: always the `destructive` variant of Button, in list rows too.
-- **Keyboard and focus**: buttons show the `ring` token on keyboard focus, fields and select triggers the `primary` token (the layer's choice).
+- **Keyboard and focus**: buttons show the `ring` token on keyboard focus (destructive ones their own colour), fields and select triggers the `primary` token (the layer's choice).
 
 ## 7. Do and don't
 
@@ -112,7 +112,6 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 | Map drawing, layers, legends and controls (`components/Auction/Map.client.vue`, `DetailMap.client.vue`, `DetailMapLegend.vue`, `DetailMapMeasureControl.vue`, `MapBaseLayerToggle.vue`, `TourismLegend.vue`, `TourismVisitorLegend.vue`, `composables/useDetailMapMeasureRemoveButton.ts`, `composables/useDetailMapDistanceMeasure.ts`, `lib/auction-map-*`, `lib/map*Icon.ts`, `lib/tourism-*-categories.ts`) | literal colours and raw form elements | colours must match the map drawing; controls sit on the map |
 | Favourite heart (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`) | a red palette class | a recognised symbol, not a state |
 | Logo (`components/site/SiteHeader.vue`, `pages/index.vue`) | an amber palette class | the brand colour |
-| Charts (`components/**/*Chart*.client.vue`) | literal colours | drawn on a canvas; not yet moved to the tokens |
 | Slider arrows of the result cards (`components/Auction/Card.vue`) | literal colours | they sit on photos |
 | Lot popover (`components/LotPopover.vue`) | literal colours for the slider arrows and dots | they sit on photos |
 | Full-screen photo view (`components/Auction/PhotoGallery.vue`) | a dark backdrop and white controls, in both themes | photos are judged against a dark surface |
