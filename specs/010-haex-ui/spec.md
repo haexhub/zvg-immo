@@ -14,7 +14,7 @@ Voraussetzung in haex-ui (Repository `haextension`, `packages/haex-ui`): Eine Ap
 
 1. **Given** eine App ohne eigene Werte, **Then** sieht sie aus wie bisher.
 2. **Given** eine App mit eigenen Werten, **Then** nutzen die Komponenten der Schicht diese Werte.
-3. **Given** eine Extension, der der Host Farben sendet, **Then** ist festgelegt, ob die Werte des Hosts oder der App gelten.
+3. **Given** eine Extension, der der Host Farben sendet, **Then** gelten für gesendete Tokens die Werte des Hosts; die übrigen Werte der App, auch eigene Tokens, bleiben.
 4. **Given** eine Komponente mit fester Farbe außerhalb der Token-Definition, **Then** meldet die Design-Prüfung sie weiterhin.
 
 ### User Story 2 - zvg-immo nutzt die Komponenten von haex-ui (P2)
@@ -52,6 +52,6 @@ Voraussetzung in haex-ui (Repository `haextension`, `packages/haex-ui`): Eine Ap
 
 ## Assumptions
 
-- zvg-immo übernimmt Komponenten, Abstände und Radien der Schicht, aber nicht deren Farben (FR-004).
+- zvg-immo übernimmt Komponenten, Abstände und Radien der Schicht, aber nicht deren Farben (FR-004; vom Nutzer bestätigt am 2026-12-25).
 - Die Änderung an haex-ui wird vor der Umstellung als neue Version veröffentlicht.
 - Teil 2 der Angleichung (PR #588) ist gemergt, bevor die Umstellung beginnt.
