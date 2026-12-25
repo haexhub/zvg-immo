@@ -56,7 +56,7 @@ async function onResend(): Promise<void> {
     <form class="w-full max-w-sm space-y-4" @submit.prevent="onSubmit">
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.login.title') }}</h1>
       <div class="space-y-1">
-        <Label for="email">{{ $t('auth.email') }}</Label>
+        <ShadcnLabel for="email">{{ $t('auth.email') }}</ShadcnLabel>
         <Input
           id="email"
           v-model="email"
@@ -66,7 +66,7 @@ async function onResend(): Promise<void> {
         />
       </div>
       <div class="space-y-1">
-        <Label for="password">{{ $t('auth.password') }}</Label>
+        <ShadcnLabel for="password">{{ $t('auth.password') }}</ShadcnLabel>
         <Input
           id="password"
           v-model="password"
@@ -80,13 +80,13 @@ async function onResend(): Promise<void> {
       <div v-if="unconfirmed" class="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
         <p role="alert" class="text-destructive">{{ $t('auth.login.emailNotConfirmed') }}</p>
         <p v-if="resendDone" class="text-success">{{ $t('auth.login.resendSent') }}</p>
-        <Button v-else type="button" variant="outline" size="sm" :disabled="resendPending" @click="onResend">
+        <ShadcnButton v-else type="button" variant="outline" size="sm" :disabled="resendPending" @click="onResend">
           {{ t('auth.login.resendConfirmation') }}
-        </Button>
+        </ShadcnButton>
       </div>
-      <Button type="submit" :disabled="pending" class="w-full">
+      <ShadcnButton type="submit" :disabled="pending" class="w-full">
         {{ pending ? $t('auth.login.submitting') : $t('auth.login.submit') }}
-      </Button>
+      </ShadcnButton>
       <p class="text-sm text-muted-foreground">
         {{ $t('auth.login.noAccount') }}
         <NuxtLink :to="`/signup?redirect=${encodeURIComponent(redirectTarget())}`" class="text-primary hover:underline">{{ $t('auth.login.signupLink') }}</NuxtLink>

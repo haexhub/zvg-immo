@@ -4,7 +4,7 @@
 // — this route deliberately lives outside pages/settings/ (see the plan's
 // routing decision) but calls the same /api/settings/* endpoints, which is
 // what server/middleware/settings-auth.ts actually guards.
-import { ArrowLeft } from 'lucide-vue-next'
+import { ArrowLeft } from '@lucide/vue'
 import type { DisplayRunRow } from '~/components/admin/auction/ExtractionVersionsTable.vue'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
 import { useLlmProfileOptions } from '~/composables/settings/useLlmProfileOptions'
@@ -300,33 +300,33 @@ onMounted(probeSession)
             :format-date="formatDate"
           />
 
-          <Card>
-            <CardHeader><CardTitle>{{ $t('settings.auctionTechnical.sections.extractionHistory') }}</CardTitle></CardHeader>
-            <CardContent>
+          <ShadcnCard>
+            <ShadcnCardHeader><ShadcnCardTitle>{{ $t('settings.auctionTechnical.sections.extractionHistory') }}</ShadcnCardTitle></ShadcnCardHeader>
+            <ShadcnCardContent>
               <div class="mb-4 flex flex-wrap items-center gap-2 border-b pb-4">
-                <Select v-model="trialProfileId" :disabled="trialRunning">
-                  <SelectTrigger class="w-64">
-                    <SelectValue :placeholder="$t('settings.auctionTechnical.trial.profilePlaceholder')" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem v-for="profile in llmProfileOptions" :key="profile.id" :value="profile.id">
+                <ShadcnSelect v-model="trialProfileId" :disabled="trialRunning">
+                  <ShadcnSelectTrigger class="w-64">
+                    <ShadcnSelectValue :placeholder="$t('settings.auctionTechnical.trial.profilePlaceholder')" />
+                  </ShadcnSelectTrigger>
+                  <ShadcnSelectContent>
+                    <ShadcnSelectItem v-for="profile in llmProfileOptions" :key="profile.id" :value="profile.id">
                       {{ profile.name || profile.model }}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button type="button" size="sm" :disabled="!trialProfileId || trialRunning" @click="startTrial">
+                    </ShadcnSelectItem>
+                  </ShadcnSelectContent>
+                </ShadcnSelect>
+                <ShadcnButton type="button" size="sm" :disabled="!trialProfileId || trialRunning" @click="startTrial">
                   {{ trialRunning ? $t('settings.auctionTechnical.trial.running') : $t('settings.auctionTechnical.trial.start') }}
-                </Button>
+                </ShadcnButton>
                 <p v-if="trialTriggerError" role="alert" class="w-full text-sm text-destructive">{{ trialTriggerError }}</p>
               </div>
 
               <div class="mb-4 flex flex-wrap items-center gap-2 border-b pb-4">
-                <Button type="button" size="sm" variant="outline" :disabled="!canDiff || diffPending" @click="loadDiff">
+                <ShadcnButton type="button" size="sm" variant="outline" :disabled="!canDiff || diffPending" @click="loadDiff">
                   {{ diffPending ? $t('settings.auctionTechnical.diff.loading') : $t('settings.auctionTechnical.diff.compare') }}
-                </Button>
-                <Button type="button" size="sm" variant="destructive" :disabled="!canBulkDelete || bulkDeletePending" @click="deleteSelected">
+                </ShadcnButton>
+                <ShadcnButton type="button" size="sm" variant="destructive" :disabled="!canBulkDelete || bulkDeletePending" @click="deleteSelected">
                   {{ $t('settings.auctionTechnical.versions.deleteSelected', { count: selectedVersions.size }) }}
-                </Button>
+                </ShadcnButton>
                 <span class="text-xs text-muted-foreground">{{ $t('settings.auctionTechnical.versions.selectHint') }}</span>
                 <p v-if="promoteError" role="alert" class="w-full text-sm text-destructive">{{ promoteError }}</p>
                 <p v-if="bulkDeleteError" role="alert" class="w-full text-sm text-destructive">{{ bulkDeleteError }}</p>
@@ -337,27 +337,27 @@ onMounted(probeSession)
                 <div class="flex items-center justify-between">
                   <p class="text-sm font-medium">{{ $t('settings.auctionTechnical.diff.title') }}</p>
                   <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Checkbox :model-value="diffShowAll" @update:model-value="(v) => diffShowAll = !!v" />
+                    <ShadcnCheckbox :model-value="diffShowAll" @update:model-value="(v) => diffShowAll = !!v" />
                     {{ $t('settings.auctionTechnical.diff.showAll') }}
                   </label>
                 </div>
                 <p v-if="!visibleDiffRows.length" class="text-sm text-muted-foreground">{{ $t('settings.auctionTechnical.diff.noDifferences') }}</p>
-                <Table v-else>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{{ $t('settings.auctionTechnical.fields.version') }}</TableHead>
-                      <TableHead>{{ [...selectedVersions].sort((a, b) => a - b)[0] }}</TableHead>
-                      <TableHead>{{ [...selectedVersions].sort((a, b) => a - b)[1] }}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    <TableRow v-for="row in visibleDiffRows" :key="row.key" :class="{ 'opacity-50': row.same }">
-                      <TableCell class="font-medium">{{ row.label }}</TableCell>
-                      <TableCell class="max-w-xs truncate">{{ row.left }}</TableCell>
-                      <TableCell class="max-w-xs truncate">{{ row.right }}</TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
+                <ShadcnTable v-else>
+                  <ShadcnTableHeader>
+                    <ShadcnTableRow>
+                      <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.version') }}</ShadcnTableHead>
+                      <ShadcnTableHead>{{ [...selectedVersions].sort((a, b) => a - b)[0] }}</ShadcnTableHead>
+                      <ShadcnTableHead>{{ [...selectedVersions].sort((a, b) => a - b)[1] }}</ShadcnTableHead>
+                    </ShadcnTableRow>
+                  </ShadcnTableHeader>
+                  <ShadcnTableBody>
+                    <ShadcnTableRow v-for="row in visibleDiffRows" :key="row.key" :class="{ 'opacity-50': row.same }">
+                      <ShadcnTableCell class="font-medium">{{ row.label }}</ShadcnTableCell>
+                      <ShadcnTableCell class="max-w-xs truncate">{{ row.left }}</ShadcnTableCell>
+                      <ShadcnTableCell class="max-w-xs truncate">{{ row.right }}</ShadcnTableCell>
+                    </ShadcnTableRow>
+                  </ShadcnTableBody>
+                </ShadcnTable>
               </div>
 
               <AdminAuctionExtractionVersionsTable
@@ -368,49 +368,49 @@ onMounted(probeSession)
                 @toggle-version="toggleVersionSelected"
                 @promote="promoteVersion"
               />
-            </CardContent>
-          </Card>
+            </ShadcnCardContent>
+          </ShadcnCard>
 
-          <Card>
-            <CardHeader><CardTitle>{{ $t('settings.auctionTechnical.sections.translations') }}</CardTitle></CardHeader>
-            <CardContent>
-              <Table v-if="overview.translations.length">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.lang') }}</TableHead>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.version') }}</TableHead>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.status') }}</TableHead>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.error') }}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow v-for="row in overview.translations" :key="`${row.version}-${row.lang}`">
-                    <TableCell>{{ row.lang }}</TableCell>
-                    <TableCell>{{ row.version }}</TableCell>
-                    <TableCell>
-                      <Badge :variant="row.status === 'failed' ? 'destructive' : row.status === 'completed' ? 'default' : 'secondary'">
+          <ShadcnCard>
+            <ShadcnCardHeader><ShadcnCardTitle>{{ $t('settings.auctionTechnical.sections.translations') }}</ShadcnCardTitle></ShadcnCardHeader>
+            <ShadcnCardContent>
+              <ShadcnTable v-if="overview.translations.length">
+                <ShadcnTableHeader>
+                  <ShadcnTableRow>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.lang') }}</ShadcnTableHead>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.version') }}</ShadcnTableHead>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.status') }}</ShadcnTableHead>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.error') }}</ShadcnTableHead>
+                  </ShadcnTableRow>
+                </ShadcnTableHeader>
+                <ShadcnTableBody>
+                  <ShadcnTableRow v-for="row in overview.translations" :key="`${row.version}-${row.lang}`">
+                    <ShadcnTableCell>{{ row.lang }}</ShadcnTableCell>
+                    <ShadcnTableCell>{{ row.version }}</ShadcnTableCell>
+                    <ShadcnTableCell>
+                      <ShadcnBadge :variant="row.status === 'failed' ? 'destructive' : row.status === 'completed' ? 'default' : 'secondary'">
                         {{ row.status }}
-                      </Badge>
-                    </TableCell>
-                    <TableCell class="text-destructive">{{ row.errorMessage ?? '—' }}</TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
+                      </ShadcnBadge>
+                    </ShadcnTableCell>
+                    <ShadcnTableCell class="text-destructive">{{ row.errorMessage ?? '—' }}</ShadcnTableCell>
+                  </ShadcnTableRow>
+                </ShadcnTableBody>
+              </ShadcnTable>
               <p v-else class="text-sm text-muted-foreground">{{ $t('settings.auctionTechnical.noData') }}</p>
-            </CardContent>
-          </Card>
+            </ShadcnCardContent>
+          </ShadcnCard>
 
-          <Card>
-            <CardHeader><CardTitle>{{ $t('settings.auctionTechnical.sections.externalData') }}</CardTitle></CardHeader>
-            <CardContent class="space-y-4 text-sm">
+          <ShadcnCard>
+            <ShadcnCardHeader><ShadcnCardTitle>{{ $t('settings.auctionTechnical.sections.externalData') }}</ShadcnCardTitle></ShadcnCardHeader>
+            <ShadcnCardContent class="space-y-4 text-sm">
               <div v-if="overview.externalData.coverage" class="flex flex-wrap gap-2">
-                <Badge
+                <ShadcnBadge
                   v-for="source in overview.externalData.coverage.sources"
                   :key="source.id"
                   :variant="source.covered ? 'default' : 'outline'"
                 >
                   {{ source.id }}
-                </Badge>
+                </ShadcnBadge>
               </div>
               <p v-else class="text-muted-foreground">{{ $t('settings.auctionTechnical.noData') }}</p>
               <div v-if="overview.externalData.geoMetrics" class="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -424,58 +424,58 @@ onMounted(probeSession)
                 <div><div class="text-xs text-muted-foreground">{{ $t('settings.auctionTechnical.fields.climateWinter') }}</div><div>{{ overview.externalData.climateCell.winterAvgTempC ?? '—' }} °C</div></div>
                 <div><div class="text-xs text-muted-foreground">{{ $t('settings.auctionTechnical.fields.climateSourceVersion') }}</div><div>{{ overview.externalData.climateCell.sourceVersion ?? '—' }}</div></div>
               </div>
-            </CardContent>
-          </Card>
+            </ShadcnCardContent>
+          </ShadcnCard>
 
-          <Card>
-            <CardHeader><CardTitle>{{ $t('settings.auctionTechnical.sections.llmBatchJobs') }}</CardTitle></CardHeader>
-            <CardContent>
-              <Table v-if="overview.llmBatchJobs.length">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.jobName') }}</TableHead>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.status') }}</TableHead>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.submittedAt') }}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow v-for="job in overview.llmBatchJobs" :key="job.jobName">
-                    <TableCell>{{ job.jobName }}</TableCell>
-                    <TableCell>{{ job.status }}</TableCell>
-                    <TableCell>{{ formatDate(job.submittedAt) }}</TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
+          <ShadcnCard>
+            <ShadcnCardHeader><ShadcnCardTitle>{{ $t('settings.auctionTechnical.sections.llmBatchJobs') }}</ShadcnCardTitle></ShadcnCardHeader>
+            <ShadcnCardContent>
+              <ShadcnTable v-if="overview.llmBatchJobs.length">
+                <ShadcnTableHeader>
+                  <ShadcnTableRow>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.jobName') }}</ShadcnTableHead>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.status') }}</ShadcnTableHead>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.submittedAt') }}</ShadcnTableHead>
+                  </ShadcnTableRow>
+                </ShadcnTableHeader>
+                <ShadcnTableBody>
+                  <ShadcnTableRow v-for="job in overview.llmBatchJobs" :key="job.jobName">
+                    <ShadcnTableCell>{{ job.jobName }}</ShadcnTableCell>
+                    <ShadcnTableCell>{{ job.status }}</ShadcnTableCell>
+                    <ShadcnTableCell>{{ formatDate(job.submittedAt) }}</ShadcnTableCell>
+                  </ShadcnTableRow>
+                </ShadcnTableBody>
+              </ShadcnTable>
               <p v-else class="text-sm text-muted-foreground">{{ $t('settings.auctionTechnical.noData') }}</p>
-            </CardContent>
-          </Card>
+            </ShadcnCardContent>
+          </ShadcnCard>
 
-          <Card>
-            <CardHeader><CardTitle>{{ $t('settings.auctionTechnical.sections.documents') }}</CardTitle></CardHeader>
-            <CardContent>
-              <Table v-if="overview.documents.length">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.kind') }}</TableHead>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.filename') }}</TableHead>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.setVersion') }}</TableHead>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.byteSize') }}</TableHead>
-                    <TableHead>{{ $t('settings.auctionTechnical.fields.capturedAt') }}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow v-for="doc in overview.documents" :key="doc.id">
-                    <TableCell>{{ doc.kind }}</TableCell>
-                    <TableCell>{{ doc.filename ?? doc.label ?? '—' }}</TableCell>
-                    <TableCell>{{ doc.setVersion ?? '—' }}</TableCell>
-                    <TableCell>{{ formatBytes(doc.byteSize) }}</TableCell>
-                    <TableCell>{{ formatDate(doc.capturedAt) }}</TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
+          <ShadcnCard>
+            <ShadcnCardHeader><ShadcnCardTitle>{{ $t('settings.auctionTechnical.sections.documents') }}</ShadcnCardTitle></ShadcnCardHeader>
+            <ShadcnCardContent>
+              <ShadcnTable v-if="overview.documents.length">
+                <ShadcnTableHeader>
+                  <ShadcnTableRow>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.kind') }}</ShadcnTableHead>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.filename') }}</ShadcnTableHead>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.setVersion') }}</ShadcnTableHead>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.byteSize') }}</ShadcnTableHead>
+                    <ShadcnTableHead>{{ $t('settings.auctionTechnical.fields.capturedAt') }}</ShadcnTableHead>
+                  </ShadcnTableRow>
+                </ShadcnTableHeader>
+                <ShadcnTableBody>
+                  <ShadcnTableRow v-for="doc in overview.documents" :key="doc.id">
+                    <ShadcnTableCell>{{ doc.kind }}</ShadcnTableCell>
+                    <ShadcnTableCell>{{ doc.filename ?? doc.label ?? '—' }}</ShadcnTableCell>
+                    <ShadcnTableCell>{{ doc.setVersion ?? '—' }}</ShadcnTableCell>
+                    <ShadcnTableCell>{{ formatBytes(doc.byteSize) }}</ShadcnTableCell>
+                    <ShadcnTableCell>{{ formatDate(doc.capturedAt) }}</ShadcnTableCell>
+                  </ShadcnTableRow>
+                </ShadcnTableBody>
+              </ShadcnTable>
               <p v-else class="text-sm text-muted-foreground">{{ $t('settings.auctionTechnical.noData') }}</p>
-            </CardContent>
-          </Card>
+            </ShadcnCardContent>
+          </ShadcnCard>
         </template>
       </template>
     </div>

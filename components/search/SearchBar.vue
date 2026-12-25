@@ -158,7 +158,7 @@ const environmentSummary = computed(() => {
       />
     </SearchBarSegment>
 
-    <Separator orientation="vertical" class="h-auto" :class="compact ? 'my-1.5' : 'my-2'" />
+    <ShadcnSeparator orientation="vertical" class="h-auto" :class="compact ? 'my-1.5' : 'my-2'" />
 
     <SearchBarSegment
       v-model:open="propertiesOpen"
@@ -193,7 +193,7 @@ const environmentSummary = computed(() => {
       />
     </SearchBarSegment>
 
-    <Separator orientation="vertical" class="h-auto" :class="compact ? 'my-1.5' : 'my-2'" />
+    <ShadcnSeparator orientation="vertical" class="h-auto" :class="compact ? 'my-1.5' : 'my-2'" />
 
     <SearchBarSegment
       v-model:open="environmentOpen"

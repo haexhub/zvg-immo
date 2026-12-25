@@ -94,7 +94,7 @@ async function onSubmit(): Promise<void> {
     <form v-else class="w-full max-w-sm space-y-4" @submit.prevent="onSubmit">
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.reset.title') }}</h1>
       <div class="space-y-1">
-        <Label for="password">{{ $t('auth.reset.newPassword') }}</Label>
+        <ShadcnLabel for="password">{{ $t('auth.reset.newPassword') }}</ShadcnLabel>
         <Input
           id="password"
           v-model="password"
@@ -105,7 +105,7 @@ async function onSubmit(): Promise<void> {
         />
       </div>
       <div class="space-y-1">
-        <Label for="confirm">{{ $t('auth.reset.confirmPassword') }}</Label>
+        <ShadcnLabel for="confirm">{{ $t('auth.reset.confirmPassword') }}</ShadcnLabel>
         <Input
           id="confirm"
           v-model="confirm"
@@ -116,9 +116,9 @@ async function onSubmit(): Promise<void> {
         />
       </div>
       <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
-      <Button type="submit" :disabled="pending" class="w-full">
+      <ShadcnButton type="submit" :disabled="pending" class="w-full">
         {{ pending ? $t('auth.reset.submitting') : $t('auth.reset.submit') }}
-      </Button>
+      </ShadcnButton>
     </form>
   </main>
 </template>

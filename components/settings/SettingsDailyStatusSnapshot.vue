@@ -40,16 +40,16 @@ function deltaClass(value: number, before: number, lowerIsBetter: boolean): stri
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.dailySnapshots.title') }}</CardTitle>
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.dailySnapshots.title') }}</ShadcnCardTitle>
       <p class="text-sm text-muted-foreground">
         <template v-if="latest && previous">{{ $t('settings.dailySnapshots.description', { latest: dateLabel(latest.snapshotDate), previous: dateLabel(previous.snapshotDate) }) }}</template>
         <template v-else-if="latest">{{ $t('settings.dailySnapshots.first', { latest: dateLabel(latest.snapshotDate) }) }}</template>
         <template v-else>{{ $t('settings.dailySnapshots.empty') }}</template>
       </p>
-    </CardHeader>
-    <CardContent v-if="latest" class="space-y-4">
+    </ShadcnCardHeader>
+    <ShadcnCardContent v-if="latest" class="space-y-4">
       <dl class="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div v-for="bucket in STATUS_BUCKETS" :key="bucket" class="rounded-md border p-3">
           <dt class="text-xs text-muted-foreground">{{ $t(`settings.buckets.${bucket}`) }}</dt>
@@ -60,21 +60,21 @@ function deltaClass(value: number, before: number, lowerIsBetter: boolean): stri
         </div>
       </dl>
       <div class="flex flex-wrap gap-2">
-        <Select v-model="chartStatus">
-          <SelectTrigger class="w-44" :aria-label="$t('settings.dailySnapshots.statusLabel')"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{{ $t('settings.dailySnapshots.allStatuses') }}</SelectItem>
-            <SelectItem v-for="bucket in STATUS_BUCKETS" :key="bucket" :value="bucket">{{ $t(`settings.buckets.${bucket}`) }}</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select v-model="chartPeriod">
-          <SelectTrigger class="w-32" :aria-label="$t('settings.dailySnapshots.periodLabel')"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="count in ['7', '14', '30', '90']" :key="count" :value="count">{{ $t('settings.dailySnapshots.days', { count }) }}</SelectItem>
-          </SelectContent>
-        </Select>
+        <ShadcnSelect v-model="chartStatus">
+          <ShadcnSelectTrigger class="w-44" :aria-label="$t('settings.dailySnapshots.statusLabel')"><ShadcnSelectValue /></ShadcnSelectTrigger>
+          <ShadcnSelectContent>
+            <ShadcnSelectItem value="all">{{ $t('settings.dailySnapshots.allStatuses') }}</ShadcnSelectItem>
+            <ShadcnSelectItem v-for="bucket in STATUS_BUCKETS" :key="bucket" :value="bucket">{{ $t(`settings.buckets.${bucket}`) }}</ShadcnSelectItem>
+          </ShadcnSelectContent>
+        </ShadcnSelect>
+        <ShadcnSelect v-model="chartPeriod">
+          <ShadcnSelectTrigger class="w-32" :aria-label="$t('settings.dailySnapshots.periodLabel')"><ShadcnSelectValue /></ShadcnSelectTrigger>
+          <ShadcnSelectContent>
+            <ShadcnSelectItem v-for="count in ['7', '14', '30', '90']" :key="count" :value="count">{{ $t('settings.dailySnapshots.days', { count }) }}</ShadcnSelectItem>
+          </ShadcnSelectContent>
+        </ShadcnSelect>
       </div>
       <SettingsDailyStatusChart :rows="chartRows" :status="chartStatus" />
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

@@ -26,11 +26,11 @@ onMounted(reload)
     </div>
     <div class="divide-y rounded-lg border">
       <div v-for="item in switches" :key="item.key" class="flex items-center justify-between gap-4 p-4">
-        <Label :for="`automation-${item.key}`" class="flex-col items-start gap-1">
+        <ShadcnLabel :for="`automation-${item.key}`" class="flex flex-col items-start gap-1">
           {{ $t(item.label) }}
           <span class="text-sm font-normal text-muted-foreground">{{ $t(item.help) }}</span>
-        </Label>
-        <Switch
+        </ShadcnLabel>
+        <ShadcnSwitch
           :id="`automation-${item.key}`"
           :model-value="settings?.[item.key] ?? false"
           :disabled="!settings || pending"
@@ -42,7 +42,7 @@ onMounted(reload)
           <p class="text-sm font-medium">{{ llmStopped ? $t('settings.llmKillSwitch.stoppedTitle') : $t('settings.llmKillSwitch.title') }}</p>
           <p class="text-sm text-muted-foreground">{{ $t('settings.llmKillSwitch.description') }}</p>
         </div>
-        <Button
+        <ShadcnButton
           type="button"
           :variant="llmStopped ? 'outline' : 'destructive'"
           size="sm"
@@ -50,12 +50,12 @@ onMounted(reload)
           @click="setStopped(!llmStopped)"
         >
           {{ llmStopped ? $t('settings.llmKillSwitch.release') : $t('settings.llmKillSwitch.stop') }}
-        </Button>
+        </ShadcnButton>
       </div>
     </div>
     <div v-if="error || stopError || stopSaveError" class="flex flex-wrap items-center gap-2">
       <p role="alert" class="text-sm text-destructive">{{ [error, stopError, stopSaveError].filter(Boolean).join(' ') }}</p>
-      <Button type="button" variant="outline" size="sm" :disabled="pending || stopPending" @click="reload">{{ $t('settings.automation.retry') }}</Button>
+      <ShadcnButton type="button" variant="outline" size="sm" :disabled="pending || stopPending" @click="reload">{{ $t('settings.automation.retry') }}</ShadcnButton>
     </div>
     <p class="text-xs text-muted-foreground">{{ $t('settings.automation.manualHint') }}</p>
   </section>

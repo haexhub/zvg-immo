@@ -97,17 +97,17 @@ function loginLink(): string {
 
     <form v-else class="space-y-4" @submit.prevent="submit">
       <div class="space-y-1">
-        <Label for="lawyer-select">{{ t('lawyerContact.lawyer') }}</Label>
-        <Select v-model="selectedLawyerId">
-          <SelectTrigger id="lawyer-select" class="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem v-for="l in lawyers" :key="l.id" :value="l.id">
+        <ShadcnLabel for="lawyer-select">{{ t('lawyerContact.lawyer') }}</ShadcnLabel>
+        <ShadcnSelect v-model="selectedLawyerId">
+          <ShadcnSelectTrigger id="lawyer-select" class="w-full">
+            <ShadcnSelectValue />
+          </ShadcnSelectTrigger>
+          <ShadcnSelectContent>
+            <ShadcnSelectItem v-for="l in lawyers" :key="l.id" :value="l.id">
               {{ l.name }}{{ l.firm ? ` (${l.firm})` : '' }}{{ l.specialization ? ` — ${l.specialization}` : '' }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
+            </ShadcnSelectItem>
+          </ShadcnSelectContent>
+        </ShadcnSelect>
         <p v-if="selectedLawyerId" class="text-xs text-muted-foreground">
           <template v-for="l in lawyers.filter((x) => x.id === selectedLawyerId)" :key="l.id">
             <span v-if="l.languages?.length">{{ t('lawyerContact.languages', { languages: l.languages.join(', ') }) }}</span>
@@ -117,8 +117,8 @@ function loginLink(): string {
       </div>
 
       <div class="space-y-1">
-        <Label for="lawyer-message">{{ t('lawyerContact.message') }}</Label>
-        <Textarea
+        <ShadcnLabel for="lawyer-message">{{ t('lawyerContact.message') }}</ShadcnLabel>
+        <ShadcnTextarea
           id="lawyer-message"
           v-model="message"
           rows="4"
@@ -130,9 +130,9 @@ function loginLink(): string {
       <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
       <p v-if="sent" class="text-sm text-success">{{ t('lawyerContact.sent') }}</p>
 
-      <Button type="submit" :disabled="pending || !selectedLawyerId || !message.trim()">
+      <ShadcnButton type="submit" :disabled="pending || !selectedLawyerId || !message.trim()">
         {{ pending ? t('lawyerContact.sending') : t('lawyerContact.send') }}
-      </Button>
+      </ShadcnButton>
     </form>
   </DetailSectionCard>
 </template>

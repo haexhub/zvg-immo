@@ -131,7 +131,7 @@ function onBlur() {
       role="option"
       :aria-selected="i === activeIndex"
       class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm"
-      :class="i === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent hover:text-accent-foreground'"
+      :class="i === activeIndex ? 'bg-hover text-hover-foreground' : 'hover:bg-hover hover:text-hover-foreground'"
       @mousedown.prevent="pick(s)"
     >
       <span>

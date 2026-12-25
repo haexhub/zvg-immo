@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, Loader2, RefreshCw } from 'lucide-vue-next'
+import { ArrowLeft, Loader2, RefreshCw } from '@lucide/vue'
 import { fetchStatusSnapshots } from '~/composables/settings/fetchCountryStatusOverview'
 import { useAutomationSettings } from '~/composables/settings/useAutomationSettings'
 import { useCountrySources } from '~/composables/settings/useCountrySources'
@@ -122,13 +122,13 @@ onMounted(async () => {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-bold">
           {{ name }}
-          <Badge v-if="source && !source.enabled" variant="outline" class="align-middle">{{ $t('settings.countries.inactive') }}</Badge>
+          <ShadcnBadge v-if="source && !source.enabled" variant="outline" class="align-middle">{{ $t('settings.countries.inactive') }}</ShadcnBadge>
         </h1>
-        <Button type="button" variant="outline" size="sm" :disabled="pending" @click="refresh">
+        <ShadcnButton type="button" variant="outline" size="sm" :disabled="pending" @click="refresh">
           <Loader2 v-if="pending" class="h-4 w-4 animate-spin" />
           <RefreshCw v-else class="h-4 w-4" />
           {{ $t('settings.refresh') }}
-        </Button>
+        </ShadcnButton>
       </div>
     </div>
 
@@ -148,7 +148,7 @@ onMounted(async () => {
           :key="`${item.stage}:${item.lang ?? ''}`"
           :to="{ query: countrySelectionQuery(item) }"
           :aria-current="isSelected(item) ? 'true' : undefined"
-          class="space-y-2 rounded-lg border p-3 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+          class="space-y-2 rounded-lg border p-3 outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50"
           :class="{ 'border-primary ring-1 ring-primary': isSelected(item) }"
         >
           <span class="block text-sm font-semibold">{{ stageLabel(item) }}</span>
@@ -156,33 +156,33 @@ onMounted(async () => {
         </NuxtLink>
       </nav>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{{ stageLabel(selection) }}</CardTitle>
+      <ShadcnCard>
+        <ShadcnCardHeader>
+          <ShadcnCardTitle>{{ stageLabel(selection) }}</ShadcnCardTitle>
           <p v-if="selection.stage === 'osm'" class="text-sm text-muted-foreground">
             <template v-if="osmStatus(country)?.requestedAt">{{ $t('settings.osmImport.pending', { at: formatBatchDate(osmStatus(country)!.requestedAt) }) }}</template>
             <template v-else>{{ $t('settings.osmImport.rawRowCount', { count: (osmStatus(country)?.rowCount ?? 0).toLocaleString(locale) }) }}</template>
           </p>
-        </CardHeader>
-        <CardContent class="space-y-4">
+        </ShadcnCardHeader>
+        <ShadcnCardContent class="space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <nav :aria-label="$t('settings.country.states')" class="flex flex-wrap gap-2">
-              <Button v-for="bucket in stageBuckets(selection.stage)" :key="bucket" as-child size="sm" :variant="selection.bucket === bucket ? 'secondary' : 'outline'">
+              <ShadcnButton v-for="bucket in stageBuckets(selection.stage)" :key="bucket" as-child size="sm" :variant="selection.bucket === bucket ? 'secondary' : 'outline'">
                 <NuxtLink :to="{ query: countrySelectionQuery({ ...selection, bucket }) }" :aria-current="selection.bucket === bucket ? 'true' : undefined">
                   {{ $t(`settings.buckets.${bucket}`) }}
                   <span class="tabular-nums">{{ counts[bucket].toLocaleString(locale) }}</span>
                 </NuxtLink>
-              </Button>
+              </ShadcnButton>
             </nav>
             <div class="flex flex-wrap gap-2">
-              <Button v-if="canForce" type="button" variant="outline" size="sm" :disabled="actionPending !== null" @click="forceAll">
+              <ShadcnButton v-if="canForce" type="button" variant="outline" size="sm" :disabled="actionPending !== null" @click="forceAll">
                 <Loader2 v-if="actionPending === 'force'" class="h-4 w-4 animate-spin" />
                 {{ forceLabel }}
-              </Button>
-              <Button v-if="mainAction" type="button" size="sm" class="h-auto min-h-8 shrink whitespace-normal" :disabled="actionPending !== null" @click="retryBucket(selection, mainAction.bucket)">
+              </ShadcnButton>
+              <ShadcnButton v-if="mainAction" type="button" size="sm" class="h-auto min-h-8 shrink whitespace-normal" :disabled="actionPending !== null" @click="retryBucket(selection, mainAction.bucket)">
                 <Loader2 v-if="actionPending === 'bulk'" class="h-4 w-4 animate-spin" />
                 {{ mainAction.label }}
-              </Button>
+              </ShadcnButton>
             </div>
           </div>
           <p v-if="actionError" role="alert" class="text-sm text-destructive">{{ actionError }}</p>
@@ -198,8 +198,8 @@ onMounted(async () => {
             :retryable="enabled"
             @retry="(item) => retryItem(selection, item)"
           />
-        </CardContent>
-      </Card>
+        </ShadcnCardContent>
+      </ShadcnCard>
 
       <p v-if="historyError" role="alert" class="text-sm text-destructive">{{ historyError }}</p>
       <SettingsDailyStatusSnapshot v-if="snapshots" :country="country" :stage="selection.stage" :lang="selection.lang" :snapshots="snapshots" />

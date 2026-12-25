@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Auctions of one country in one step and state. The parent remounts it (key)
 // when that selection changes, so sorting, filter and page always start over.
-import { ArrowDown, ArrowUp, ArrowUpDown, Loader2, RefreshCw, Search } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, ArrowUpDown, Loader2, RefreshCw, Search } from '@lucide/vue'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
 import type { StatusBucket, StatusList, StatusListItem } from '~/composables/settings/useSettingsStatusOverview'
 import type { StageSelection } from '~/lib/settings-status'
@@ -124,43 +124,43 @@ defineExpose({ reload: load })
     </div>
     <p v-else-if="!error && list.items.length === 0" class="py-8 text-center text-sm text-muted-foreground">{{ $t('settings.statusOverview.listEmpty') }}</p>
     <div v-else-if="list.items.length > 0" class="overflow-x-auto rounded-md border" :class="{ 'opacity-60': pending }" :aria-busy="pending">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead v-for="column in columns" :key="column.key" :aria-sort="column.sortable ? ariaSort(column.key) : undefined">
-              <Button v-if="column.sortable" type="button" variant="ghost" size="sm" class="-ml-2.5" @click="setSort(column.key)">
+      <ShadcnTable>
+        <ShadcnTableHeader>
+          <ShadcnTableRow>
+            <ShadcnTableHead v-for="column in columns" :key="column.key" :aria-sort="column.sortable ? ariaSort(column.key) : undefined">
+              <ShadcnButton v-if="column.sortable" type="button" variant="ghost" size="sm" class="-ml-2.5" @click="setSort(column.key)">
                 {{ $t(`settings.statusOverview.${column.label}`) }}
                 <component :is="sortIcon(column.key)" class="h-3.5 w-3.5" />
-              </Button>
+              </ShadcnButton>
               <template v-else>{{ $t(`settings.statusOverview.${column.label}`) }}</template>
-            </TableHead>
-            <TableHead v-if="canRetry" class="w-10"><span class="sr-only">{{ $t('settings.countryOverview.retryRow') }}</span></TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-for="item in list.items" :key="itemKey(item)">
-            <TableCell class="truncate" :class="selection.bucket === 'error' ? 'max-w-56' : 'max-w-xs'">
+            </ShadcnTableHead>
+            <ShadcnTableHead v-if="canRetry" class="w-10"><span class="sr-only">{{ $t('settings.countryOverview.retryRow') }}</span></ShadcnTableHead>
+          </ShadcnTableRow>
+        </ShadcnTableHeader>
+        <ShadcnTableBody>
+          <ShadcnTableRow v-for="item in list.items" :key="itemKey(item)">
+            <ShadcnTableCell class="truncate" :class="selection.bucket === 'error' ? 'max-w-56' : 'max-w-xs'">
               <NuxtLink :to="`/admin/auktion/${item.platform}/${item.externalId}`" class="font-medium hover:underline">{{ item.title || item.caseNumber }}</NuxtLink>
-            </TableCell>
-            <TableCell class="whitespace-nowrap text-xs text-muted-foreground">{{ item.platform }}</TableCell>
-            <TableCell class="whitespace-nowrap text-xs text-muted-foreground">{{ item.region }}</TableCell>
-            <TableCell v-if="isLlmError" class="text-xs tabular-nums">{{ item.llmFailures }}</TableCell>
-            <TableCell v-if="selection.bucket === 'error'" class="min-w-56 max-w-sm whitespace-normal break-words text-xs text-destructive">{{ item.lastErrorMessage }}</TableCell>
-            <TableCell v-if="canRetry" class="text-right">
-              <Button type="button" variant="ghost" size="icon-sm" :disabled="actionPending !== null" :aria-label="$t('settings.countryOverview.retryRow')" :title="$t('settings.countryOverview.retryRow')" @click="emit('retry', item)">
+            </ShadcnTableCell>
+            <ShadcnTableCell class="whitespace-nowrap text-xs text-muted-foreground">{{ item.platform }}</ShadcnTableCell>
+            <ShadcnTableCell class="whitespace-nowrap text-xs text-muted-foreground">{{ item.region }}</ShadcnTableCell>
+            <ShadcnTableCell v-if="isLlmError" class="text-xs tabular-nums">{{ item.llmFailures }}</ShadcnTableCell>
+            <ShadcnTableCell v-if="selection.bucket === 'error'" class="min-w-56 max-w-sm whitespace-normal break-words text-xs text-destructive">{{ item.lastErrorMessage }}</ShadcnTableCell>
+            <ShadcnTableCell v-if="canRetry" class="text-right">
+              <ShadcnButton type="button" variant="ghost" size="icon-sm" :disabled="actionPending !== null" :aria-label="$t('settings.countryOverview.retryRow')" :title="$t('settings.countryOverview.retryRow')" @click="emit('retry', item)">
                 <Loader2 v-if="actionPending === itemKey(item)" class="h-4 w-4 animate-spin" />
                 <RefreshCw v-else class="h-4 w-4" />
-              </Button>
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
+              </ShadcnButton>
+            </ShadcnTableCell>
+          </ShadcnTableRow>
+        </ShadcnTableBody>
+      </ShadcnTable>
     </div>
     <div v-if="list.total > PAGE_SIZE" class="flex items-center justify-between text-xs text-muted-foreground">
       <span>{{ $t('settings.statusOverview.pageInfo', { from: offset + 1, to: Math.min(offset + PAGE_SIZE, list.total), total: list.total }) }}</span>
       <div class="flex gap-2">
-        <Button type="button" variant="ghost" size="sm" :disabled="offset === 0 || pending" @click="changePage(-1)">{{ $t('settings.statusOverview.prevPage') }}</Button>
-        <Button type="button" variant="ghost" size="sm" :disabled="offset + PAGE_SIZE >= list.total || pending" @click="changePage(1)">{{ $t('settings.statusOverview.nextPage') }}</Button>
+        <ShadcnButton type="button" variant="ghost" size="sm" :disabled="offset === 0 || pending" @click="changePage(-1)">{{ $t('settings.statusOverview.prevPage') }}</ShadcnButton>
+        <ShadcnButton type="button" variant="ghost" size="sm" :disabled="offset + PAGE_SIZE >= list.total || pending" @click="changePage(1)">{{ $t('settings.statusOverview.nextPage') }}</ShadcnButton>
       </div>
     </div>
   </div>

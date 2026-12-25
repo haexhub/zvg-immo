@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RelatedAuction } from '~/server/utils/auction-relationships'
-import { Link2 } from 'lucide-vue-next'
+import { Link2 } from '@lucide/vue'
 import { formatAuctionDate } from '~/lib/auction-time'
 
 const props = defineProps<{ relatedAuctions: RelatedAuction[] }>()

@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import { Flame, Mountain, ShieldAlert, Waves } from 'lucide-vue-next'
+import { Flame, Mountain, ShieldAlert, Waves } from '@lucide/vue'
 
 /** Icon, labels and the detail line for one hazard assessment, shared out of
  *  the detail page so its section file stays inside the size gate. */

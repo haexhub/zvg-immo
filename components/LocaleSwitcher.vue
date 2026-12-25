@@ -3,7 +3,7 @@
 // runtime/types.d.ts ComposerCustomProperties) but doesn't merge that type
 // into vue-i18n's own Composer interface, so useI18n()'s return type is
 // missing it here.
-const { locale, locales } = useI18n() as ReturnType<typeof useI18n> & {
+const { locale, locales } = useI18n() as unknown as ReturnType<typeof useI18n> & {
   locales: Array<string | { code: string; name?: string }>
 }
 const { setPreferredLocale } = useLocalePreference()

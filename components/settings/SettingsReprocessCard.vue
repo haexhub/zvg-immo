@@ -70,11 +70,11 @@ async function runReprocessTest(): Promise<void> {
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.reprocess.title') }}</CardTitle>
-    </CardHeader>
-    <CardContent class="space-y-4">
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.reprocess.title') }}</ShadcnCardTitle>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">
         {{ $t('settings.reprocess.description') }}
       </p>
@@ -84,21 +84,21 @@ async function runReprocessTest(): Promise<void> {
       <form class="space-y-3" @submit.prevent="runReprocessTest">
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1">
-            <Label>{{ $t('settings.reprocess.limitLabel') }}</Label>
+            <ShadcnLabel>{{ $t('settings.reprocess.limitLabel') }}</ShadcnLabel>
             <Input v-model="reprocessLimit" type="number" min="1" max="200" step="1" />
           </div>
           <div class="space-y-1">
-            <Label>{{ $t('settings.reprocess.countryLabel') }}</Label>
+            <ShadcnLabel>{{ $t('settings.reprocess.countryLabel') }}</ShadcnLabel>
             <Input v-model="reprocessCountry" />
           </div>
         </div>
         <label class="flex items-center gap-2 text-sm">
-          <Checkbox v-model="reprocessBatch" />
+          <ShadcnCheckbox v-model="reprocessBatch" />
           {{ $t('settings.reprocess.batchLabel') }}
         </label>
-        <Button type="submit" :disabled="reprocessPending">
+        <ShadcnButton type="submit" :disabled="reprocessPending">
           {{ reprocessPending ? $t('settings.reprocess.running') : $t('settings.reprocess.run') }}
-        </Button>
+        </ShadcnButton>
       </form>
 
       <p v-if="reprocessAwaiting" class="text-sm text-muted-foreground">{{ $t('settings.reprocess.started') }}</p>
@@ -136,6 +136,6 @@ async function runReprocessTest(): Promise<void> {
         variant="error"
         role="alert"
       />
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

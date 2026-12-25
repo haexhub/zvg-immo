@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, Play, RefreshCw } from 'lucide-vue-next'
+import { Loader2, Play, RefreshCw } from '@lucide/vue'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 import { runProgress, SETTINGS_RUNS, type SettingsRunKey } from '~/lib/settings-runs'
@@ -53,17 +53,17 @@ const STATE_CLASS: Record<string, string> = {
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.runs.title') }}</CardTitle>
-      <CardAction>
-        <Button type="button" variant="outline" size="sm" :disabled="llmBatchJobsPending" @click="loadLlmBatchJobs">
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.runs.title') }}</ShadcnCardTitle>
+      <ShadcnCardAction>
+        <ShadcnButton type="button" variant="outline" size="sm" :disabled="llmBatchJobsPending" @click="loadLlmBatchJobs">
           <RefreshCw class="h-4 w-4" :class="{ 'animate-spin': llmBatchJobsPending }" />
           {{ $t('settings.refresh') }}
-        </Button>
-      </CardAction>
-    </CardHeader>
-    <CardContent class="space-y-3">
+        </ShadcnButton>
+      </ShadcnCardAction>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-3">
       <p v-if="llmBatchJobsError" role="alert" class="text-sm text-destructive">{{ llmBatchJobsError }}</p>
       <p v-if="startError" role="alert" class="text-sm text-destructive">{{ startError }}</p>
       <ul class="divide-y rounded-lg border">
@@ -71,7 +71,7 @@ const STATE_CLASS: Record<string, string> = {
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-sm font-medium">{{ $t(`settings.runs.names.${row.key}`) }}</span>
-              <Badge variant="outline" :class="STATE_CLASS[row.state] ?? 'text-muted-foreground'">{{ $t(`settings.runs.states.${row.state}`) }}</Badge>
+              <ShadcnBadge variant="outline" :class="STATE_CLASS[row.state] ?? 'text-muted-foreground'">{{ $t(`settings.runs.states.${row.state}`) }}</ShadcnBadge>
             </div>
             <p class="text-xs text-muted-foreground">{{ $t(`settings.runs.descriptions.${row.key}`) }}</p>
           </div>
@@ -80,7 +80,7 @@ const STATE_CLASS: Record<string, string> = {
             <template v-if="row.running">
               <p class="text-muted-foreground">{{ $t('settings.runs.since', { at: formatBatchDate(row.status!.startedAt) }) }}</p>
               <template v-if="row.progress">
-                <Progress :model-value="row.progress.percent" :aria-label="$t(`settings.runs.names.${row.key}`)" />
+                <ShadcnProgress :model-value="row.progress.percent" :aria-label="$t(`settings.runs.names.${row.key}`)" />
                 <p class="text-xs tabular-nums text-muted-foreground">
                   {{ $t('settings.runs.progress', { done: row.progress.done.toLocaleString(locale), total: row.progress.total.toLocaleString(locale) }) }}
                 </p>
@@ -97,17 +97,17 @@ const STATE_CLASS: Record<string, string> = {
           </div>
 
           <div class="md:text-right">
-            <Button v-if="row.start" type="button" variant="outline" size="sm" :disabled="startPending || !row.status || isRunBusy(row.key)" @click="start(row.key, row.start)">
+            <ShadcnButton v-if="row.start" type="button" variant="outline" size="sm" :disabled="startPending || !row.status || isRunBusy(row.key)" @click="start(row.key, row.start)">
               <Loader2 v-if="starting === row.key" class="h-4 w-4 animate-spin" />
               <Play v-else class="h-4 w-4" />
               {{ $t('settings.runs.start') }}
-            </Button>
-            <Button v-else-if="row.byCountry" as-child variant="outline" size="sm">
+            </ShadcnButton>
+            <ShadcnButton v-else-if="row.byCountry" as-child variant="outline" size="sm">
               <NuxtLink to="/settings/countries">{{ $t('settings.runs.byCountry') }}</NuxtLink>
-            </Button>
+            </ShadcnButton>
           </div>
         </li>
       </ul>
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

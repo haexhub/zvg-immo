@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, RefreshCw } from 'lucide-vue-next'
+import { Loader2, RefreshCw } from '@lucide/vue'
 import { useCountrySources } from '~/composables/settings/useCountrySources'
 import { useCountryStatus } from '~/composables/settings/useCountryStatus'
 import { countrySelectionQuery, countryStages, mostUrgentBucket, STATUS_BUCKETS, STATUS_STAGES, type StatusStage } from '~/lib/settings-status'
@@ -37,11 +37,11 @@ onMounted(loadSources)
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-bold">{{ $t('settings.nav.countries') }}</h1>
-      <Button type="button" variant="outline" size="sm" :disabled="pending" @click="load">
+      <ShadcnButton type="button" variant="outline" size="sm" :disabled="pending" @click="load">
         <Loader2 v-if="pending" class="h-4 w-4 animate-spin" />
         <RefreshCw v-else class="h-4 w-4" />
         {{ $t('settings.refresh') }}
-      </Button>
+      </ShadcnButton>
     </div>
     <p class="text-sm text-muted-foreground">{{ $t('settings.sources.description') }}</p>
 
@@ -53,10 +53,10 @@ onMounted(loadSources)
     </div>
     <template v-else-if="sources">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <Label class="flex items-center gap-2 font-normal">
-          <Checkbox v-model="onlyErrors" :disabled="!status" />
+        <ShadcnLabel class="flex items-center gap-2 font-normal">
+          <ShadcnCheckbox v-model="onlyErrors" :disabled="!status" />
           {{ $t('settings.countries.onlyErrors') }}
-        </Label>
+        </ShadcnLabel>
         <p class="text-xs text-muted-foreground">{{ $t('settings.sources.enabledCount', { enabled: enabledCodes.length, total: sources.length }) }}</p>
       </div>
       <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -68,47 +68,47 @@ onMounted(loadSources)
 
       <p v-if="rows.length === 0" class="py-12 text-center text-sm text-muted-foreground">{{ $t('settings.countries.noErrors') }}</p>
       <div v-else class="overflow-x-auto rounded-lg border">
-        <Table class="min-w-3xl">
-          <TableHeader>
-            <TableRow>
-              <TableHead>{{ $t('settings.countries.country') }}</TableHead>
-              <TableHead v-for="stage in STATUS_STAGES" :key="stage" class="w-[18%]">{{ $t(`settings.stages.${stage}`) }}</TableHead>
-              <TableHead class="w-16">{{ $t('settings.countries.active') }}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow v-for="row in rows" :key="row.code">
-              <TableCell class="whitespace-normal">
+        <ShadcnTable class="min-w-3xl">
+          <ShadcnTableHeader>
+            <ShadcnTableRow>
+              <ShadcnTableHead>{{ $t('settings.countries.country') }}</ShadcnTableHead>
+              <ShadcnTableHead v-for="stage in STATUS_STAGES" :key="stage" class="w-[18%]">{{ $t(`settings.stages.${stage}`) }}</ShadcnTableHead>
+              <ShadcnTableHead class="w-16">{{ $t('settings.countries.active') }}</ShadcnTableHead>
+            </ShadcnTableRow>
+          </ShadcnTableHeader>
+          <ShadcnTableBody>
+            <ShadcnTableRow v-for="row in rows" :key="row.code">
+              <ShadcnTableCell class="whitespace-normal">
                 <NuxtLink :to="stageLink(row.code, 'crawl').path" class="font-medium hover:underline">{{ row.label }}</NuxtLink>
                 <p class="text-xs text-muted-foreground" :title="row.platforms.map((platform) => platform.name).join(', ')">
                   {{ $t('settings.countries.summary', { auctions: status ? row.stages[0]!.counts.total.toLocaleString(locale) : '…', platforms: row.platforms.length }) }}
                 </p>
-              </TableCell>
+              </ShadcnTableCell>
               <template v-if="row.enabled">
-                <TableCell v-for="{ stage, counts } in row.stages" :key="stage">
+                <ShadcnTableCell v-for="{ stage, counts } in row.stages" :key="stage">
                   <NuxtLink
                     v-if="status"
                     :to="stageLink(row.code, stage)"
                     :aria-label="t('settings.countries.openStage', { country: row.label, stage: t(`settings.stages.${stage}`), open: counts.open, error: counts.error })"
-                    class="block rounded-md p-1.5 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+                    class="block rounded-md p-1.5 outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <SettingsStatusSummary :counts="counts" />
                   </NuxtLink>
                   <span v-else class="block h-2 rounded-full bg-muted" :class="{ 'animate-pulse': pending }" />
-                </TableCell>
+                </ShadcnTableCell>
               </template>
-              <TableCell v-else :colspan="STATUS_STAGES.length" class="text-sm text-muted-foreground">{{ $t('settings.countries.inactive') }}</TableCell>
-              <TableCell>
-                <Switch
+              <ShadcnTableCell v-else :colspan="STATUS_STAGES.length" class="text-sm text-muted-foreground">{{ $t('settings.countries.inactive') }}</ShadcnTableCell>
+              <ShadcnTableCell>
+                <ShadcnSwitch
                   :model-value="row.enabled"
                   :disabled="sourcesPending"
                   :aria-label="$t('settings.countries.toggle', { country: row.label })"
                   @update:model-value="(value: boolean) => setEnabled(row.code, value)"
                 />
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
+              </ShadcnTableCell>
+            </ShadcnTableRow>
+          </ShadcnTableBody>
+        </ShadcnTable>
       </div>
     </template>
   </div>

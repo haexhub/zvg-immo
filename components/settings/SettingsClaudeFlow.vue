@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ExternalLink, Loader2 } from 'lucide-vue-next'
+import { ExternalLink, Loader2 } from '@lucide/vue'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
 import { usePollWhileActive } from '~/composables/settings/usePollWhileActive'
 import type { ClaudeSetupStatus } from '~/server/api/settings/claude/status.get'
@@ -101,9 +101,9 @@ onMounted(refreshStatus)
   <div class="border-t pt-4 space-y-4">
     <div class="flex items-center justify-between">
       <h3 class="text-sm font-semibold">{{ $t('settings.claude.title') }}</h3>
-      <Button v-if="status?.credentialsExist" type="button" variant="ghost" size="sm" :disabled="actionPending" @click="claudeLogout">
+      <ShadcnButton v-if="status?.credentialsExist" type="button" variant="ghost" size="sm" :disabled="actionPending" @click="claudeLogout">
         {{ $t('settings.claude.logout') }}
-      </Button>
+      </ShadcnButton>
     </div>
     <p class="text-sm text-muted-foreground">
       {{ $t('settings.claude.description') }}
@@ -113,16 +113,16 @@ onMounted(refreshStatus)
 
     <!-- Status could not be loaded: the error is shown below, so don't keep
          claiming to load — offer a retry instead. -->
-    <Button v-else-if="!status" type="button" variant="outline" size="sm" @click="refreshStatus">
+    <ShadcnButton v-else-if="!status" type="button" variant="outline" size="sm" @click="refreshStatus">
       {{ $t('settings.claude.retry') }}
-    </Button>
+    </ShadcnButton>
 
     <template v-else>
       <div v-if="status.state === 'idle' && !status.credentialsExist" class="space-y-3">
         <p class="text-sm">{{ $t('settings.claude.statusLabel') }} <span class="font-medium">{{ $t('settings.claude.notConnected') }}</span></p>
-        <Button type="button" :disabled="actionPending" @click="startLogin">
+        <ShadcnButton type="button" :disabled="actionPending" @click="startLogin">
           {{ actionPending ? $t('settings.claude.starting') : $t('settings.claude.startLogin') }}
-        </Button>
+        </ShadcnButton>
       </div>
 
       <div v-else-if="status.state === 'idle' && status.credentialsExist" class="space-y-3">
@@ -132,7 +132,7 @@ onMounted(refreshStatus)
         </p>
         <p v-else class="text-sm text-muted-foreground">{{ $t('settings.claude.accountUnknown') }}</p>
         <div class="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" :disabled="actionPending" @click="startLogin">{{ $t('settings.claude.reconnect') }}</Button>
+          <ShadcnButton type="button" variant="outline" :disabled="actionPending" @click="startLogin">{{ $t('settings.claude.reconnect') }}</ShadcnButton>
         </div>
       </div>
 
@@ -144,24 +144,24 @@ onMounted(refreshStatus)
       <div v-else-if="status.state === 'awaiting-code'" class="space-y-4">
         <div>
           <p class="text-sm mb-2">{{ $t('settings.claude.step1') }}</p>
-          <Button v-if="status.oauthUrl" as-child variant="outline" size="sm">
+          <ShadcnButton v-if="status.oauthUrl" as-child variant="outline" size="sm">
             <a :href="status.oauthUrl" target="_blank" rel="noopener">
               <ExternalLink class="h-4 w-4" />
               {{ $t('settings.claude.openOauth') }}
             </a>
-          </Button>
+          </ShadcnButton>
         </div>
         <div>
           <p class="text-sm mb-2">{{ $t('settings.claude.step2') }}</p>
-          <Textarea v-model="codeInput" rows="2" :placeholder="$t('settings.claude.codePlaceholder')" class="font-mono" :disabled="actionPending" />
+          <ShadcnTextarea v-model="codeInput" rows="2" :placeholder="$t('settings.claude.codePlaceholder')" class="font-mono" :disabled="actionPending" />
         </div>
         <div class="flex flex-wrap gap-2">
-          <Button type="button" :disabled="actionPending || !codeInput.trim()" @click="submitCode">
+          <ShadcnButton type="button" :disabled="actionPending || !codeInput.trim()" @click="submitCode">
             {{ actionPending ? $t('settings.claude.submittingCode') : $t('settings.claude.confirm') }}
-          </Button>
-          <Button type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground" :disabled="actionPending" @click="resetFlow">
+          </ShadcnButton>
+          <ShadcnButton type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground" :disabled="actionPending" @click="resetFlow">
             {{ $t('settings.claude.cancel') }}
-          </Button>
+          </ShadcnButton>
         </div>
       </div>
 
@@ -172,16 +172,16 @@ onMounted(refreshStatus)
 
       <div v-else-if="status.state === 'done'" class="space-y-3">
         <p class="text-sm text-success">{{ $t('settings.claude.success') }}</p>
-        <Button type="button" :disabled="actionPending" @click="resetFlow">{{ $t('settings.claude.ok') }}</Button>
+        <ShadcnButton type="button" :disabled="actionPending" @click="resetFlow">{{ $t('settings.claude.ok') }}</ShadcnButton>
       </div>
 
       <div v-else-if="status.state === 'error'" class="space-y-3">
         <p role="alert" class="text-sm text-destructive">
           {{ status.errorMessage || $t('settings.claude.genericError') }}
         </p>
-        <Button type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground" :disabled="actionPending" @click="resetFlow">
+        <ShadcnButton type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground" :disabled="actionPending" @click="resetFlow">
           {{ $t('settings.claude.retry') }}
-        </Button>
+        </ShadcnButton>
       </div>
     </template>
 

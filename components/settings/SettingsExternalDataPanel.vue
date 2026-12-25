@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, Play } from 'lucide-vue-next'
+import { Loader2, Play } from '@lucide/vue'
 import { useEditForm } from '~/composables/settings/useEditForm'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
@@ -92,7 +92,7 @@ defineExpose({ edit })
       <a :href="source.sourceUrl" target="_blank" rel="noopener" class="block break-all text-xs underline underline-offset-2 hover:text-foreground">{{ source.sourceUrl }}</a>
       <p class="text-xs text-muted-foreground">{{ $t('settings.externalData.fieldHint') }}</p>
       <div v-for="field in source.fields" :key="field.key" class="space-y-1">
-        <Label :for="`source-${field.key}`" class="break-all">{{ field.envVar }}</Label>
+        <ShadcnLabel :for="`source-${field.key}`" class="break-all">{{ field.envVar }}</ShadcnLabel>
         <Input :id="`source-${field.key}`" v-model="form[field.key]" :type="field.type === 'number' ? 'number' : 'text'" step="any" :placeholder="String(field.effectiveValue)" />
       </div>
     </template>
@@ -102,14 +102,14 @@ defineExpose({ edit })
         <h3 class="text-sm font-semibold">{{ $t('settings.externalData.cacheImport.title') }}</h3>
         <p class="text-xs text-muted-foreground">{{ $t('settings.externalData.cacheImport.description') }}</p>
         <div v-if="needsCsv" class="space-y-1">
-          <Label for="source-csv-path">{{ $t('settings.externalData.cacheImport.csvPathLabel') }}</Label>
+          <ShadcnLabel for="source-csv-path">{{ $t('settings.externalData.cacheImport.csvPathLabel') }}</ShadcnLabel>
           <Input id="source-csv-path" v-model="csvPath" />
         </div>
-        <Button type="button" size="sm" variant="outline" :disabled="importBusy || dirty" @click="startImport">
+        <ShadcnButton type="button" size="sm" variant="outline" :disabled="importBusy || dirty" @click="startImport">
           <Loader2 v-if="importBusy" class="h-4 w-4 animate-spin" />
           <Play v-else class="h-4 w-4" />
           {{ importBusy ? $t('settings.externalData.cacheImport.importing') : $t('settings.externalData.cacheImport.import') }}
-        </Button>
+        </ShadcnButton>
         <p v-if="dirty" class="text-xs text-muted-foreground">{{ $t('settings.externalData.cacheImport.saveFirst') }}</p>
         <p v-if="currentImport?.result" role="status" class="text-xs text-success">{{ currentImport.result }}</p>
         <p v-if="currentImport?.error" role="alert" class="text-xs text-destructive">{{ currentImport.error }}</p>
@@ -127,7 +127,7 @@ defineExpose({ edit })
               <span>{{ countryLabel(row.country) }}</span>
               <span class="tabular-nums text-muted-foreground">{{ row.covered }}/{{ row.total }}</span>
             </div>
-            <Progress :model-value="coveragePercent(row)" class="h-1.5" :aria-label="countryLabel(row.country)" />
+            <ShadcnProgress :model-value="coveragePercent(row)" class="h-1.5" :aria-label="countryLabel(row.country)" />
           </li>
         </ul>
       </section>

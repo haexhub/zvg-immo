@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pencil, Plus } from 'lucide-vue-next'
+import { Pencil, Plus } from '@lucide/vue'
 import { useLlmProfileOptions } from '~/composables/settings/useLlmProfileOptions'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { llmProfileState, type LlmProfile, type LlmProfileState } from '~/lib/llm-profile-form'
@@ -59,14 +59,14 @@ onMounted(load)
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.llmProvider.title') }}</CardTitle>
-      <CardAction>
-        <Button type="button" size="sm" @click="edit(null)"><Plus class="h-4 w-4" /> {{ $t('settings.llmProvider.addProfile') }}</Button>
-      </CardAction>
-    </CardHeader>
-    <CardContent class="space-y-4">
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.llmProvider.title') }}</ShadcnCardTitle>
+      <ShadcnCardAction>
+        <ShadcnButton type="button" size="sm" @click="edit(null)"><Plus class="h-4 w-4" /> {{ $t('settings.llmProvider.addProfile') }}</ShadcnButton>
+      </ShadcnCardAction>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">{{ $t('settings.llmProvider.description') }}</p>
       <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
       <p v-if="message" role="status" class="text-sm text-success">{{ message }}</p>
@@ -77,10 +77,10 @@ onMounted(load)
             <p class="break-words text-sm font-medium">{{ profile.name }}</p>
             <p class="break-words text-xs text-muted-foreground">{{ coreData(profile) }}</p>
           </div>
-          <Badge variant="outline" :class="STATE_CLASS[llmProfileState(profile, signedIn)]">{{ $t(`settings.llmProvider.states.${llmProfileState(profile, signedIn)}`) }}</Badge>
-          <Button type="button" variant="outline" size="sm" :aria-label="$t('settings.editPanel.editNamed', { name: profile.name })" @click="edit(profile)">
+          <ShadcnBadge variant="outline" :class="STATE_CLASS[llmProfileState(profile, signedIn)]">{{ $t(`settings.llmProvider.states.${llmProfileState(profile, signedIn)}`) }}</ShadcnBadge>
+          <ShadcnButton type="button" variant="outline" size="sm" :aria-label="$t('settings.editPanel.editNamed', { name: profile.name })" @click="edit(profile)">
             <Pencil class="h-4 w-4" /> {{ $t('settings.editPanel.edit') }}
-          </Button>
+          </ShadcnButton>
         </li>
       </ul>
       <p v-else-if="profiles" class="text-sm text-muted-foreground">{{ $t('settings.llmProvider.profilesEmpty') }}</p>
@@ -91,6 +91,6 @@ onMounted(load)
         @deleted="message = $t('settings.editPanel.deleted')"
         @closed="load"
       />
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

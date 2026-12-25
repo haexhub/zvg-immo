@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, RefreshCw } from 'lucide-vue-next'
+import { Loader2, RefreshCw } from '@lucide/vue'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 
 const {
@@ -16,17 +16,17 @@ onMounted(loadLlmBatchJobs)
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.llmBatch.title') }}</CardTitle>
-      <CardAction>
-        <Button type="button" variant="outline" size="sm" :disabled="llmBatchJobsPending" @click="loadLlmBatchJobs">
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.llmBatch.title') }}</ShadcnCardTitle>
+      <ShadcnCardAction>
+        <ShadcnButton type="button" variant="outline" size="sm" :disabled="llmBatchJobsPending" @click="loadLlmBatchJobs">
           <RefreshCw class="h-4 w-4" :class="{ 'animate-spin': llmBatchJobsPending }" />
           {{ $t('settings.llmBatch.refresh') }}
-        </Button>
-      </CardAction>
-    </CardHeader>
-    <CardContent class="space-y-4">
+        </ShadcnButton>
+      </ShadcnCardAction>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">
         {{ $t('settings.llmBatch.description') }}
       </p>
@@ -82,9 +82,9 @@ onMounted(loadLlmBatchJobs)
           <div class="min-w-0">
             <div class="font-mono text-xs break-all">{{ job.jobName }}</div>
             <div class="mt-1 flex flex-wrap gap-2">
-              <Badge variant="secondary">{{ job.provider }}</Badge>
-              <Badge variant="outline">{{ $t(`settings.llmBatch.source.${job.source}`) }}</Badge>
-              <Badge variant="outline">{{ $t(`settings.llmBatch.status.${job.status}`) }}</Badge>
+              <ShadcnBadge variant="secondary">{{ job.provider }}</ShadcnBadge>
+              <ShadcnBadge variant="outline">{{ $t(`settings.llmBatch.source.${job.source}`) }}</ShadcnBadge>
+              <ShadcnBadge variant="outline">{{ $t(`settings.llmBatch.status.${job.status}`) }}</ShadcnBadge>
             </div>
           </div>
           <div class="text-right text-sm">
@@ -106,18 +106,18 @@ onMounted(loadLlmBatchJobs)
 
       <div v-if="llmBatchJobs?.recentJobs.length" class="space-y-3">
         <div class="text-sm font-medium">{{ $t('settings.llmBatch.historyHeading') }}</div>
-        <Accordion type="multiple" class="rounded-md border">
-          <AccordionItem v-for="group in llmBatchRecentGroups" :key="group.key" :value="group.key" class="px-3">
-            <AccordionTrigger class="py-3 hover:no-underline">
+        <ShadcnAccordion type="multiple" class="rounded-md border">
+          <ShadcnAccordionItem v-for="group in llmBatchRecentGroups" :key="group.key" :value="group.key" class="px-3">
+            <ShadcnAccordionTrigger class="py-3 hover:no-underline">
               <div class="flex flex-1 flex-wrap items-center justify-between gap-3 pr-2 text-left">
                 <div class="flex min-w-0 items-center gap-2">
                   <span v-if="group.jobs.length > 1" class="text-sm font-medium tabular-nums">
                     {{ $t('settings.llmBatch.groupCount', { count: group.jobs.length }) }}
                   </span>
                   <span v-else class="font-mono text-xs break-all">{{ group.newestJob.jobName }}</span>
-                  <Badge variant="secondary">{{ group.provider }}</Badge>
-                  <Badge variant="outline">{{ $t(`settings.llmBatch.source.${group.source}`) }}</Badge>
-                  <Badge variant="outline">{{ $t(`settings.llmBatch.status.${group.status}`) }}</Badge>
+                  <ShadcnBadge variant="secondary">{{ group.provider }}</ShadcnBadge>
+                  <ShadcnBadge variant="outline">{{ $t(`settings.llmBatch.source.${group.source}`) }}</ShadcnBadge>
+                  <ShadcnBadge variant="outline">{{ $t(`settings.llmBatch.status.${group.status}`) }}</ShadcnBadge>
                 </div>
                 <div class="shrink-0 text-right text-sm">
                   <template v-if="group.jobs.length > 1">
@@ -138,9 +138,9 @@ onMounted(loadLlmBatchJobs)
                   </template>
                 </div>
               </div>
-            </AccordionTrigger>
+            </ShadcnAccordionTrigger>
             <SettingsMessageDetails v-if="group.errorMessage" :text="group.errorMessage" variant="error" class="mb-3" />
-            <AccordionContent>
+            <ShadcnAccordionContent>
               <div v-if="group.jobs.length > 1" class="space-y-2">
                 <div v-for="job in group.jobs" :key="`recent:${job.jobName}`" class="rounded border p-2 space-y-2">
                   <div class="flex flex-wrap items-start justify-between gap-3">
@@ -162,10 +162,10 @@ onMounted(loadLlmBatchJobs)
                   {{ key }}
                 </div>
               </div>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
+            </ShadcnAccordionContent>
+          </ShadcnAccordionItem>
+        </ShadcnAccordion>
       </div>
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

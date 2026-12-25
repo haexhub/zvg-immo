@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, RefreshCw } from 'lucide-vue-next'
+import { Loader2, RefreshCw } from '@lucide/vue'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 import { usePollWhileActive } from '~/composables/settings/usePollWhileActive'
@@ -66,11 +66,11 @@ onMounted(load)
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.geoMetrics.title') }}</CardTitle>
-      <CardAction>
-        <Button
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.geoMetrics.title') }}</ShadcnCardTitle>
+      <ShadcnCardAction>
+        <ShadcnButton
           type="button"
           variant="ghost"
           size="icon-sm"
@@ -80,10 +80,10 @@ onMounted(load)
         >
           <Loader2 v-if="pending" class="h-4 w-4 animate-spin" />
           <RefreshCw v-else class="h-4 w-4" />
-        </Button>
-      </CardAction>
-    </CardHeader>
-    <CardContent class="space-y-4">
+        </ShadcnButton>
+      </ShadcnCardAction>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">
         {{ $t('settings.geoMetrics.description') }}
       </p>
@@ -103,11 +103,11 @@ onMounted(load)
         </template>
       </dl>
 
-      <Button type="button" variant="outline" size="sm" :disabled="rebuildPending" @click="rebuild">
+      <ShadcnButton type="button" variant="outline" size="sm" :disabled="rebuildPending" @click="rebuild">
         <Loader2 v-if="rebuildPending" class="h-4 w-4 animate-spin" />
         <RefreshCw v-else class="h-4 w-4" />
         {{ rebuildPending ? $t('settings.geoMetrics.rebuilding') : $t('settings.geoMetrics.rebuild') }}
-      </Button>
-    </CardContent>
-  </Card>
+      </ShadcnButton>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

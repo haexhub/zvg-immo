@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, RefreshCw } from 'lucide-vue-next'
+import { Loader2, RefreshCw } from '@lucide/vue'
 import { useCountrySources } from '~/composables/settings/useCountrySources'
 import { useCountryStatus } from '~/composables/settings/useCountryStatus'
 import type { ProblemSources } from '~/lib/settings-problems'
@@ -29,11 +29,11 @@ onMounted(loadSources)
   <div class="space-y-8">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-bold">{{ $t('settings.nav.overview') }}</h1>
-      <Button type="button" variant="outline" size="sm" :disabled="pending" @click="refresh">
+      <ShadcnButton type="button" variant="outline" size="sm" :disabled="pending" @click="refresh">
         <Loader2 v-if="pending" class="h-4 w-4 animate-spin" />
         <RefreshCw v-else class="h-4 w-4" />
         {{ $t('settings.refresh') }}
-      </Button>
+      </ShadcnButton>
     </div>
 
     <SettingsProblemList ref="problemList" :countries="problemCountries" :countries-error="error || sourcesError" :refresh-countries="load" />
@@ -51,9 +51,9 @@ onMounted(loadSources)
           </span>
         </div>
       </div>
-      <Button as-child variant="outline" size="sm">
+      <ShadcnButton as-child variant="outline" size="sm">
         <NuxtLink to="/settings/countries">{{ $t('settings.overview.toCountries') }}</NuxtLink>
-      </Button>
+      </ShadcnButton>
     </section>
   </div>
 </template>

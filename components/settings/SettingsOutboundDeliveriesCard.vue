@@ -23,15 +23,15 @@ onMounted(load)
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.outbound.title') }}</CardTitle>
-      <CardDescription>{{ $t('settings.outbound.description') }}</CardDescription>
-      <CardAction>
-        <Button type="button" variant="outline" size="sm" :disabled="pending" @click="load">{{ $t('settings.outbound.refresh') }}</Button>
-      </CardAction>
-    </CardHeader>
-    <CardContent class="space-y-3">
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.outbound.title') }}</ShadcnCardTitle>
+      <ShadcnCardDescription>{{ $t('settings.outbound.description') }}</ShadcnCardDescription>
+      <ShadcnCardAction>
+        <ShadcnButton type="button" variant="outline" size="sm" :disabled="pending" @click="load">{{ $t('settings.outbound.refresh') }}</ShadcnButton>
+      </ShadcnCardAction>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-3">
       <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
       <div v-else-if="overview" class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         <span>{{ $t('settings.outbound.pending', { count: overview.pending }) }}</span>
@@ -43,6 +43,6 @@ onMounted(load)
           {{ failure.kind }} · {{ $t('settings.outbound.attempt', { count: failure.attempts }) }} · {{ failure.lastErrorClass ?? $t('settings.outbound.unknownError') }} · {{ failure.createdAt }}
         </li>
       </ul>
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>

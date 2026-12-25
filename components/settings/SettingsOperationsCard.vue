@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle, Loader2, RefreshCw } from 'lucide-vue-next'
+import { AlertTriangle, Loader2, RefreshCw } from '@lucide/vue'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
 import { isHostHealthy, isHostReportStale } from '~/lib/operations-health'
 import type { AppRuntimeStatus, HostOperationsStatus, MigrationStatus } from '~/server/utils/operations-status'
@@ -70,17 +70,17 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Card>
-    <CardHeader>
-      <CardTitle>{{ $t('settings.operations.title') }}</CardTitle>
-      <CardAction>
-        <Button type="button" variant="ghost" size="icon-sm" :disabled="pending" :title="$t('settings.operations.refresh')" @click="load">
+  <ShadcnCard>
+    <ShadcnCardHeader>
+      <ShadcnCardTitle>{{ $t('settings.operations.title') }}</ShadcnCardTitle>
+      <ShadcnCardAction>
+        <ShadcnButton type="button" variant="ghost" size="icon-sm" :disabled="pending" :title="$t('settings.operations.refresh')" @click="load">
           <Loader2 v-if="pending" class="h-4 w-4 animate-spin" />
           <RefreshCw v-else class="h-4 w-4" />
-        </Button>
-      </CardAction>
-    </CardHeader>
-    <CardContent class="space-y-5">
+        </ShadcnButton>
+      </ShadcnCardAction>
+    </ShadcnCardHeader>
+    <ShadcnCardContent class="space-y-5">
       <p class="text-sm text-muted-foreground">{{ $t('settings.operations.description') }}</p>
       <p v-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
 
@@ -152,6 +152,6 @@ onUnmounted(() => {
           </div>
         </section>
       </template>
-    </CardContent>
-  </Card>
+    </ShadcnCardContent>
+  </ShadcnCard>
 </template>
