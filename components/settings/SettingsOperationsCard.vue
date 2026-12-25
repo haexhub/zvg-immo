@@ -130,7 +130,7 @@ onUnmounted(() => {
             </div>
             <p v-if="!status.host.available" class="text-sm text-muted-foreground">{{ $t('settings.operations.unavailable') }}</p>
             <template v-else>
-              <p v-if="isHostReportStale(status.host.reportedAt)" role="alert" class="flex items-center gap-2 text-sm text-destructive">
+              <p v-if="isHostReportStale(status.host.reportedAt)" class="flex items-center gap-2 text-sm text-destructive">
                 <AlertTriangle class="h-4 w-4 shrink-0" /> {{ $t('settings.operations.stale') }}
               </p>
               <dl class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 text-sm">
@@ -154,11 +154,13 @@ onUnmounted(() => {
         <section class="space-y-2">
           <h3 class="text-sm font-semibold">{{ $t('settings.operations.recentFailures') }}</h3>
           <p v-if="status.host.recentFailures.length === 0" class="text-sm text-muted-foreground">{{ $t('settings.operations.noFailures') }}</p>
-          <ul v-else role="alert" class="space-y-2">
-            <li v-for="(failure, index) in status.host.recentFailures" :key="index" class="break-words rounded-md bg-destructive/10 p-2 text-sm text-destructive">
-              {{ failure }}
-            </li>
-          </ul>
+          <div v-else role="alert">
+            <ul class="space-y-2">
+              <li v-for="(failure, index) in status.host.recentFailures" :key="index" class="break-words rounded-md bg-destructive/10 p-2 text-sm text-destructive">
+                {{ failure }}
+              </li>
+            </ul>
+          </div>
         </section>
       </template>
     </CardContent>

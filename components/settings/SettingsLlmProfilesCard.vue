@@ -335,10 +335,10 @@ onMounted(async () => {
             <p v-if="!profileSupportsBatch(profile)" class="text-xs text-muted-foreground">
               {{ $t('settings.llmProvider.batchUnsupported') }}
             </p>
-            <p v-else-if="providerCapability(profile.provider)?.source === 'config'" role="alert" class="text-xs text-destructive">
+            <p v-else-if="providerCapability(profile.provider)?.source === 'config'" class="text-xs text-destructive">
               {{ $t('settings.llmProvider.batchConfigGated') }}
             </p>
-            <p v-else-if="providerBatchBroken(profile.provider)" role="alert" class="text-xs text-destructive">
+            <p v-else-if="providerBatchBroken(profile.provider)" class="text-xs text-destructive">
               {{ $t('settings.llmProvider.batchBroken', { message: providerCapability(profile.provider)?.message ?? '' }) }}
             </p>
             <p
@@ -361,7 +361,7 @@ onMounted(async () => {
               <Checkbox v-model="profile.clearApiKey" />
               {{ $t('settings.llmProvider.apiKeyClearOnSave') }}
             </Label>
-            <p v-if="profile.apiKeyMissing && !profile.apiKey.trim()" role="alert" class="text-xs text-destructive">
+            <p v-if="profile.apiKeyMissing && !profile.apiKey.trim()" class="text-xs text-destructive">
               {{ $t('settings.llmProvider.apiKeyMissing') }}
             </p>
           </div>
