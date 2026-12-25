@@ -1,7 +1,7 @@
 import { load, type CheerioAPI } from 'cheerio'
 import type { Auction } from '~/types/auction'
 import { fetchKipPage } from './fetch'
-import { absoluteUrl, applyAreaFacts, clean } from './text'
+import { absoluteUrl, applyAreaFacts, clean, parseGermanNumber } from './text'
 
 /** Marker substring of the disclaimer kip.net shows instead of a street
  *  address when the Anbieter hasn't released it ("Die genaue Adresse des
@@ -34,6 +34,34 @@ function sectionText($: CheerioAPI, heading: string): string | null {
   const content = box.children('div').eq(1).clone()
   content.find('br').replaceWith(' ')
   return clean(content.text()) || null
+}
+
+const TEXT_SECTIONS = ['Objektbeschreibung', 'Lagebeschreibung', 'Ausstattung', 'Sonstige Angaben'] as const
+const DESCRIBED_FACTS = ['Baujahr', 'Objektzustand', 'Gebäudeart', 'Wohnungstyp', 'Befeuerungsart'] as const
+
+/** All text sections of the page plus the facts that have no structured field. */
+function composeDescription($: CheerioAPI, facts: ReadonlyMap<string, string>): string | null {
+  const sections = TEXT_SECTIONS.map((heading) => {
+    const text = sectionText($, heading)
+    return text && heading !== 'Objektbeschreibung' ? `${heading}: ${text}` : text
+  })
+  const factLines = DESCRIBED_FACTS.filter((key) => facts.has(key)).map((key) => `${key}: ${facts.get(key)}`)
+  return [...sections, factLines.join('\n')].filter(Boolean).join('\n\n') || null
+}
+
+/** Some offers are forced sales entered with their "Versteigerungsdaten";
+ *  unset values are published as "0000-00-00". */
+function applyAuctionFacts(auction: Auction, facts: ReadonlyMap<string, string>): void {
+  const date = facts.get('Versteigerungsdatum')?.match(/^([1-9]\d{3})-(\d{2})-(\d{2})$/)
+  if (date) {
+    auction.auctionDateIso = `${date[0]}T00:00:00.000Z`
+    auction.auctionDateText = `${date[3]}.${date[2]}.${date[1]}`
+  }
+  const value = parseGermanNumber(facts.get('Verkehrswert'))
+  if (value != null) {
+    auction.marketValueEur = value
+    auction.marketValueText = `${value.toLocaleString('de-DE')} €`
+  }
 }
 
 /** The disclosed form is "<Straße Hausnr.><br/><PLZ> <Stadt>" — replace the
@@ -121,9 +149,11 @@ export async function enrichOne(auction: Auction): Promise<void> {
   const address = extractAddressOverride($)
   if (address) auction.address = address
 
-  auction.description = sectionText($, 'Objektbeschreibung')
+  const facts = extractFacts($)
+  auction.description = composeDescription($, facts)
 
-  applyAreaFacts(auction, extractFacts($))
+  applyAreaFacts(auction, facts)
+  applyAuctionFacts(auction, facts)
 
   const photoUrls = extractPhotoUrls($)
   if (photoUrls.length > 0) {
