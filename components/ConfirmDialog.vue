@@ -14,7 +14,9 @@ watch(() => route.path, () => answerConfirm(false))
       <ShadcnAlertDialogTitle class="text-sm">{{ pendingConfirm.labels?.title ?? $t('confirmDialog.title') }}</ShadcnAlertDialogTitle>
       <ShadcnAlertDialogDescription>{{ pendingConfirm.message }}</ShadcnAlertDialogDescription>
       <ShadcnAlertDialogFooter>
-        <ShadcnAlertDialogCancel>{{ $t('confirmDialog.cancel') }}</ShadcnAlertDialogCancel>
+        <ShadcnAlertDialogCancel as-child>
+          <ShadcnButton type="button" variant="outline">{{ $t('confirmDialog.cancel') }}</ShadcnButton>
+        </ShadcnAlertDialogCancel>
         <!-- Not ShadcnAlertDialogAction: that closes the dialog on its own, which
              would answer "no" before this handler answers "yes". -->
         <ShadcnButton type="button" :variant="pendingConfirm.labels ? 'default' : 'destructive'" @click="answerConfirm(true)">{{ pendingConfirm.labels?.confirm ?? $t('confirmDialog.confirm') }}</ShadcnButton>
