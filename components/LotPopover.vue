@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@/components/ui/button'
 import { formatAuctionDate } from '~/lib/auction-time'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { Navigation, Pagination, Keyboard } from 'swiper/modules'
@@ -126,7 +127,7 @@ const swiperModules = [Navigation, Pagination, Keyboard]
         :pagination="photos.length > 1 ? { clickable: true } : false"
         :keyboard="{ enabled: true }"
         :loop="photos.length > 1"
-        class="lot-popover__swiper h-40 w-full overflow-hidden rounded-md bg-gray-100"
+        class="lot-popover__swiper h-40 w-full overflow-hidden rounded-md bg-muted"
       >
         <SwiperSlide v-for="(url, i) in photos" :key="url">
           <a :href="url" target="_blank" rel="noopener">
@@ -141,40 +142,39 @@ const swiperModules = [Navigation, Pagination, Keyboard]
         </SwiperSlide>
       </Swiper>
     </div>
-    <div v-else-if="loading" class="mb-2 flex h-40 items-center justify-center rounded-md bg-gray-100 text-gray-500">{{ t('lotPopover.loadingPhotos') }}</div>
-    <p v-else-if="loadError" class="mb-2 text-red-700">{{ loadError }}</p>
+    <div v-else-if="loading" class="mb-2 flex h-40 items-center justify-center rounded-md bg-muted text-muted-foreground">{{ t('lotPopover.loadingPhotos') }}</div>
+    <p v-else-if="loadError" class="mb-2 text-destructive">{{ loadError }}</p>
     <img
       v-else
       src="/images/no-photo.svg"
       :alt="t('search.noPhoto')"
-      class="mb-2 h-40 w-full rounded-md bg-gray-100 object-contain p-8"
+      class="mb-2 h-40 w-full rounded-md bg-muted object-contain p-8"
     >
 
     <div class="mb-0.5 text-sm font-semibold">{{ displayTitle ?? t('lotPopover.untitled') }}</div>
-    <div class="mb-[0.4rem] text-gray-500">{{ displayAddress ?? '' }}</div>
+    <div class="mb-[0.4rem] text-muted-foreground">{{ displayAddress ?? '' }}</div>
 
     <div class="mb-[0.4rem] grid grid-cols-2 gap-[0.4rem] text-xs">
       <div>
-        <div class="text-[10px] uppercase text-gray-500">{{ t('lotPopover.auctionDate') }}</div>
+        <div class="text-[10px] uppercase text-muted-foreground">{{ t('lotPopover.auctionDate') }}</div>
         {{ formatDate(detail?.auctionDateIso ?? null, detail?.auctionDateText ?? null) }}
       </div>
       <div>
-        <div class="text-[10px] uppercase text-gray-500">{{ t('lotPopover.marketValue') }}</div>
+        <div class="text-[10px] uppercase text-muted-foreground">{{ t('lotPopover.marketValue') }}</div>
         {{ detail ? (eurToDisplay(detail.marketValueEur) != null ? formatPrice(eurToDisplay(detail.marketValueEur)) : (detail.marketValueText ?? '–')) : '–' }}
       </div>
     </div>
 
     <div class="mb-2">
-      <a
-        :href="`/objekt/${encodeURIComponent(auction.platform)}/${encodeURIComponent(auction.externalId)}`"
-        class="block rounded-md bg-amber-500 px-[0.6rem] py-[0.4rem] text-center font-semibold text-white no-underline hover:bg-amber-600"
-      >
-        {{ t('lotPopover.viewDetails') }}
-      </a>
+      <Button as-child class="w-full">
+        <a :href="`/objekt/${encodeURIComponent(auction.platform)}/${encodeURIComponent(auction.externalId)}`">
+          {{ t('lotPopover.viewDetails') }}
+        </a>
+      </Button>
     </div>
 
-    <div class="border-t border-gray-200 pt-[0.4rem] text-xs">
-      <span v-if="detail" class="text-gray-500">{{ detail.authority }} · {{ detail.caseNumber }}</span><br>
+    <div class="border-t border-border pt-[0.4rem] text-xs">
+      <span v-if="detail" class="text-muted-foreground">{{ detail.authority }} · {{ detail.caseNumber }}</span><br>
       <a v-if="pdfHref" :href="pdfHref" target="_blank" rel="noopener">{{ t('lotPopover.announcement') }}</a>
     </div>
   </div>

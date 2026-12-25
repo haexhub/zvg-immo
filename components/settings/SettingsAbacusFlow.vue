@@ -106,7 +106,7 @@ onMounted(refreshStatus)
 
       <div v-else-if="status.state !== 'unconfigured'" class="space-y-3">
         <template v-if="status.loggedIn">
-          <p class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('settings.abacus.connected') }}</p>
+          <p class="text-sm text-success">{{ $t('settings.abacus.connected') }}</p>
           <p v-if="status.account?.email || status.account?.name" class="text-sm text-muted-foreground">
             {{ $t('settings.abacus.accountLabel') }}
             <span class="font-medium">{{ status.account.email || status.account.name }}</span>

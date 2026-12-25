@@ -243,11 +243,12 @@ const bulkDeleteError = ref<string | null>(null)
 
 async function deleteSelected(): Promise<void> {
   if (!canBulkDelete.value) return
-  if (!window.confirm(t('settings.auctionTechnical.versions.deleteConfirm', { count: selectedVersions.value.size }))) return
+  const versions = [...selectedVersions.value]
+  if (!await askConfirmation(t('settings.auctionTechnical.versions.deleteConfirm', { count: versions.length }))) return
   bulkDeletePending.value = true
   bulkDeleteError.value = null
   try {
-    for (const version of selectedVersions.value) {
+    for (const version of versions) {
       await $fetch(`/api/settings/auction/${encodeURIComponent(platform)}/${encodeURIComponent(id)}/versions/${version}`, {
         method: 'DELETE',
       })

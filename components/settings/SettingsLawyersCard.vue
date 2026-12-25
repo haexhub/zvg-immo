@@ -118,7 +118,7 @@ async function toggleActive(l: AdminLawyer): Promise<void> {
 }
 
 async function deleteLawyer(l: AdminLawyer): Promise<void> {
-  if (!window.confirm(t('settings.lawyers.deleteConfirm', { name: l.name }))) return
+  if (!await askConfirmation(t('settings.lawyers.deleteConfirm', { name: l.name }))) return
   // The server sets a specific 409 statusMessage when the lawyer still has
   // inquiries ([id].delete.ts) — normalizeSettingsError already surfaces
   // that verbatim, no bespoke status-code branch needed here.
@@ -163,7 +163,7 @@ onMounted(loadLawyers)
             <TableCell class="uppercase text-xs">{{ l.countries.join(', ') }}</TableCell>
             <TableCell class="tabular-nums">{{ l.commissionCents != null ? (l.commissionCents / 100).toFixed(2) + ' €' : '–' }}</TableCell>
             <TableCell>
-              <span :class="l.active ? 'text-emerald-600 dark:text-emerald-500' : 'text-muted-foreground'">
+              <span :class="l.active ? 'text-success' : 'text-muted-foreground'">
                 {{ l.active ? $t('settings.lawyers.active') : $t('settings.lawyers.inactive') }}
               </span>
             </TableCell>
@@ -175,7 +175,7 @@ onMounted(loadLawyers)
                 <Button type="button" variant="outline" size="sm" :disabled="lawyersPending" @click="toggleActive(l)">
                   {{ l.active ? $t('settings.lawyers.deactivate') : $t('settings.lawyers.activate') }}
                 </Button>
-                <Button type="button" variant="ghost" size="icon" :title="$t('settings.lawyers.delete')" class="hover:text-destructive" :disabled="lawyersPending" @click="deleteLawyer(l)">
+                <Button type="button" variant="destructive" size="icon" :title="$t('settings.lawyers.delete')" :disabled="lawyersPending" @click="deleteLawyer(l)">
                   <Trash2 class="h-4 w-4" />
                 </Button>
               </div>

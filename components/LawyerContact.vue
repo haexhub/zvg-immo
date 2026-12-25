@@ -128,7 +128,7 @@ function loginLink(): string {
       </div>
 
       <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
-      <p v-if="sent" class="text-sm text-emerald-600 dark:text-emerald-500">{{ t('lawyerContact.sent') }}</p>
+      <p v-if="sent" class="text-sm text-success">{{ t('lawyerContact.sent') }}</p>
 
       <Button type="submit" :disabled="pending || !selectedLawyerId || !message.trim()">
         {{ pending ? t('lawyerContact.sending') : t('lawyerContact.send') }}

@@ -67,7 +67,7 @@ function delta(value: number, previous: number | undefined): string {
 function deltaClass(value: number, previous: number | undefined, lowerIsBetter = false): string {
   if (previous === undefined || value === previous) return 'text-muted-foreground'
   const improvement = lowerIsBetter ? value < previous : value > previous
-  return improvement ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
+  return improvement ? 'text-success' : 'text-destructive'
 }
 </script>
 

@@ -48,7 +48,7 @@ onMounted(loadDisplaySettings)
           {{ $t('settings.display.retry') }}
         </Button>
       </div>
-      <p v-if="displaySaved" class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('settings.display.saved') }}</p>
+      <p v-if="displaySaved" class="text-sm text-success">{{ $t('settings.display.saved') }}</p>
 
       <form class="space-y-3" @submit.prevent="saveDisplaySettings">
         <Label class="flex items-center gap-2">

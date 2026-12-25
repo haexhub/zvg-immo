@@ -1,4 +1,9 @@
 {
+  "confirmDialog": {
+    "title": "Wirklich löschen?",
+    "cancel": "Abbrechen",
+    "confirm": "Löschen"
+  },
   "site": {
     "title": "ImmoHammer — Zwangsversteigerungen europaweit",
     "description": "ImmoHammer durchsucht rund um die Uhr Amts- und Gerichtsportale in vielen europäischen Ländern und zeigt jede Zwangsversteigerung auf einer Karte.",

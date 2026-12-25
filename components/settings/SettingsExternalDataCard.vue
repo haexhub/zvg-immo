@@ -292,7 +292,7 @@ onMounted(async () => {
           <Badge
             variant="outline"
             :class="source.isConfigured
-              ? 'shrink-0 text-emerald-600 dark:text-emerald-500 border-emerald-600/40'
+              ? 'shrink-0 text-success border-success/40'
               : 'shrink-0 text-muted-foreground'"
           >
             {{ source.isConfigured ? $t('settings.externalData.configured') : $t('settings.externalData.notConfigured') }}
@@ -352,7 +352,7 @@ onMounted(async () => {
           >
             {{ externalDataSourcePending === source.id ? $t('settings.externalData.saving') : $t('settings.externalData.save') }}
           </Button>
-          <span v-if="externalDataSourceSaved === source.id" class="text-xs text-emerald-600 dark:text-emerald-500">
+          <span v-if="externalDataSourceSaved === source.id" class="text-xs text-success">
             {{ $t('settings.externalData.saved') }}
           </span>
         </div>
@@ -376,7 +376,7 @@ onMounted(async () => {
             <Play v-else class="h-4 w-4" />
             {{ cacheImportPending === source.id ? $t('settings.externalData.cacheImport.importing') : $t('settings.externalData.cacheImport.import') }}
           </Button>
-          <span v-if="cacheImportResult[source.id]" class="text-xs text-emerald-600 dark:text-emerald-500">{{ cacheImportResult[source.id] }}</span>
+          <span v-if="cacheImportResult[source.id]" class="text-xs text-success">{{ cacheImportResult[source.id] }}</span>
           <span v-if="cacheImportError[source.id]" class="text-xs text-destructive">{{ cacheImportError[source.id] }}</span>
         </div>
 

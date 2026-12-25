@@ -126,7 +126,7 @@ onMounted(refreshStatus)
       </div>
 
       <div v-else-if="status.state === 'idle' && status.credentialsExist" class="space-y-3">
-        <p class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('settings.claude.connected') }}</p>
+        <p class="text-sm text-success">{{ $t('settings.claude.connected') }}</p>
         <p v-if="status.accountInfo?.emailAddress" class="text-sm text-muted-foreground">
           {{ $t('settings.claude.accountLabel') }} <span class="font-medium">{{ status.accountInfo.emailAddress }}</span>
         </p>
@@ -171,7 +171,7 @@ onMounted(refreshStatus)
       </div>
 
       <div v-else-if="status.state === 'done'" class="space-y-3">
-        <p class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('settings.claude.success') }}</p>
+        <p class="text-sm text-success">{{ $t('settings.claude.success') }}</p>
         <Button type="button" :disabled="actionPending" @click="resetFlow">{{ $t('settings.claude.ok') }}</Button>
       </div>
 
