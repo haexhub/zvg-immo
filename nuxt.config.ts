@@ -7,8 +7,6 @@ export default defineNuxtConfig({
   ssr: true,
   modules: [
     '@nuxtjs/i18n',
-    // Options inline: Nuxt 4.7's config type no longer knows a top-level `shadcn` key.
-    ['shadcn-nuxt', { prefix: '', componentDir: '~/components/ui' }],
     '@nuxt/eslint',
   ],
   css: ['~/assets/css/tailwind.css'],

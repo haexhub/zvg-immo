@@ -97,40 +97,46 @@ function pickRecent(entry: { label: string; query: Record<string, string> }): vo
 
     <div v-if="recentSearches.length" class="space-y-1">
       <p class="px-1 text-xs font-medium text-muted-foreground">{{ $t('searchBar.location.recent') }}</p>
-      <button
+      <ShadcnButton
+        variant="plain"
+        size="none"
         v-for="(entry, i) in recentSearches"
         :key="i"
         type="button"
-        class="flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted"
+        class="flex w-full gap-3 rounded-md px-2 py-2.5 hover:bg-muted"
         @click="pickRecent(entry)"
       >
         <Clock class="h-4 w-4 shrink-0 text-muted-foreground" />
         {{ entry.label }}
-      </button>
+      </ShadcnButton>
     </div>
 
     <div class="space-y-1">
       <p class="px-1 text-xs font-medium text-muted-foreground">{{ $t('searchBar.location.suggested') }}</p>
-      <button
+      <ShadcnButton
+        variant="plain"
+        size="none"
         type="button"
-        class="flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted disabled:cursor-wait disabled:opacity-60"
+        class="flex w-full gap-3 rounded-md px-2 py-2.5 hover:bg-muted disabled:cursor-wait disabled:opacity-60"
         :disabled="geoPending"
         @click="useNearby"
       >
         <MapPin class="h-4 w-4 shrink-0 text-muted-foreground" />
         {{ geoPending ? $t('searchBar.location.nearbyPending') : $t('searchBar.location.nearby') }}
-      </button>
+      </ShadcnButton>
       <p v-if="geoError" role="alert" class="px-2 text-xs text-destructive">{{ geoError }}</p>
-      <button
+      <ShadcnButton
+        variant="plain"
+        size="none"
         v-for="c in suggestedCountries"
         :key="c.code"
         type="button"
-        class="flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted"
+        class="flex w-full gap-3 rounded-md px-2 py-2.5 hover:bg-muted"
         @click="pickCountry(c.code)"
       >
         <MapPin class="h-4 w-4 shrink-0 text-muted-foreground" />
         {{ countryLabel(c.code, c.name) }}
-      </button>
+      </ShadcnButton>
     </div>
 
     <div class="space-y-2 border-t pt-4">

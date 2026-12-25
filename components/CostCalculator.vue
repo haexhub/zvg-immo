@@ -48,7 +48,7 @@ function itemNote(key: AuctionCostItem['key']): string | null {
     <div class="space-y-4">
       <div class="space-y-2">
         <ShadcnLabel for="cost-calc-bargebot">{{ t('costCalculator.bargebot') }}</ShadcnLabel>
-        <Input
+        <ShadcnInput
           id="cost-calc-bargebot"
           v-model.number="bargebot"
           type="number"
@@ -71,7 +71,7 @@ function itemNote(key: AuctionCostItem['key']): string | null {
 
       <div class="space-y-2">
         <ShadcnLabel for="cost-calc-tage">{{ t('costCalculator.daysUntilPayment') }}</ShadcnLabel>
-        <Input
+        <ShadcnInput
           id="cost-calc-tage"
           v-model.number="tageBisZahlung"
           type="number"

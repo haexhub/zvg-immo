@@ -73,7 +73,7 @@ onMounted(loadLlmConfig)
       <form class="grid grid-cols-1 sm:grid-cols-2 gap-3" @submit.prevent="saveLlmConfig">
         <div v-for="kind in Object.keys(llmConfig)" :key="kind" class="space-y-1">
           <ShadcnLabel>{{ llmKindLabel(kind) }}</ShadcnLabel>
-          <Input v-model="llmConfig[kind]" type="number" min="256" max="32768" step="1" />
+          <ShadcnInput v-model="llmConfig[kind]" type="number" min="256" max="32768" step="1" />
         </div>
         <div class="sm:col-span-2">
           <ShadcnButton type="submit" :disabled="llmConfigSaveDisabled">

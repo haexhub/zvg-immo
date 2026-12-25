@@ -75,7 +75,9 @@ function formatCriterionValue(row: CriterionRow): string {
 <template>
   <div class="space-y-4">
     <div class="flex flex-wrap gap-2" role="tablist">
-      <button
+      <ShadcnButton
+        variant="plain"
+        size="none"
         v-for="key in PROFILE_KEYS"
         :id="`leisure-tourism-tab-${key}`"
         :key="key"
@@ -84,7 +86,7 @@ function formatCriterionValue(row: CriterionRow): string {
         :aria-selected="activeProfile === key"
         :aria-controls="`leisure-tourism-panel-${key}`"
         :tabindex="activeProfile === key ? 0 : -1"
-        class="rounded-full px-3 py-1 text-sm font-medium transition-colors"
+        class="justify-center rounded-full px-3 py-1 font-medium"
         :class="activeProfile === key
           ? 'bg-primary text-primary-foreground'
           : 'bg-muted text-muted-foreground hover:bg-muted/70'"
@@ -92,7 +94,7 @@ function formatCriterionValue(row: CriterionRow): string {
         @keydown="onTabKeydown($event, key)"
       >
         {{ t(`objektDetail.leisureTourismProfile.${key}`) }}
-      </button>
+      </ShadcnButton>
     </div>
 
     <div

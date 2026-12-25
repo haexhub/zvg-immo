@@ -28,7 +28,7 @@ const open = defineModel<boolean>('open', { required: true })
 const isDesktop = useMediaQuery('(min-width: 768px)', { ssrWidth: 1280 })
 
 const triggerClass = computed(() => [
-  'min-w-0 rounded-full text-left transition-colors',
+  'block min-w-0 rounded-full',
   // Three full-width segments leave ~85px of text each on a 390px phone, so the
   // large state keeps the tighter padding until there's room for it.
   props.compact ? 'max-w-32 px-4 py-1.5' : 'flex-1 px-4 py-3 sm:px-6',
@@ -39,7 +39,9 @@ const compactText = computed(() => (props.hasValue ? props.summary : props.label
 <template>
   <ShadcnPopover v-if="isDesktop" v-model:open="open">
     <ShadcnPopoverTrigger as-child>
-      <button
+      <ShadcnButton
+        variant="plain"
+        size="none"
         type="button"
         :class="[triggerClass, open ? 'bg-background shadow' : 'hover:bg-background/60']"
       >
@@ -48,7 +50,7 @@ const compactText = computed(() => (props.hasValue ? props.summary : props.label
           <span class="block truncate text-sm font-semibold">{{ label }}</span>
           <span class="block truncate text-sm text-muted-foreground">{{ summary }}</span>
         </template>
-      </button>
+      </ShadcnButton>
     </ShadcnPopoverTrigger>
     <ShadcnPopoverContent :side-offset="8" :class="contentClass ?? 'w-lg p-5'" :align="align ?? 'start'">
       <slot />
@@ -57,7 +59,9 @@ const compactText = computed(() => (props.hasValue ? props.summary : props.label
 
   <ShadcnSheet v-else v-model:open="open">
     <ShadcnSheetTrigger as-child>
-      <button
+      <ShadcnButton
+        variant="plain"
+        size="none"
         type="button"
         :class="[triggerClass, open ? 'bg-background shadow' : 'hover:bg-background/60']"
       >
@@ -66,7 +70,7 @@ const compactText = computed(() => (props.hasValue ? props.summary : props.label
           <span class="block truncate text-sm font-semibold">{{ label }}</span>
           <span class="block truncate text-sm text-muted-foreground">{{ summary }}</span>
         </template>
-      </button>
+      </ShadcnButton>
     </ShadcnSheetTrigger>
     <ShadcnSheetContent :close-label="$t('common.close')" side="bottom" class="h-dvh max-h-dvh w-full gap-0 rounded-none border-t-0 p-0">
       <ShadcnSheetHeader class="border-b">

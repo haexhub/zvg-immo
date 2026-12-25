@@ -118,7 +118,7 @@ defineExpose({ edit })
   >
     <div class="space-y-1">
       <ShadcnLabel for="llm-profile-name">{{ $t('settings.llmProvider.profileNameLabel') }}</ShadcnLabel>
-      <Input id="llm-profile-name" v-model="form.name" />
+      <ShadcnInput id="llm-profile-name" v-model="form.name" />
     </div>
     <div class="space-y-1">
       <ShadcnLabel for="llm-profile-provider">{{ $t('settings.llmProvider.providerLabel') }}</ShadcnLabel>
@@ -131,12 +131,12 @@ defineExpose({ edit })
     </div>
     <div class="space-y-1">
       <ShadcnLabel for="llm-profile-url">{{ $t('settings.llmProvider.baseUrlLabel') }}</ShadcnLabel>
-      <Input id="llm-profile-url" v-model="form.baseUrl" required />
+      <ShadcnInput id="llm-profile-url" v-model="form.baseUrl" required />
       <p v-if="form.provider === 'openai-compatible'" class="text-xs text-muted-foreground">{{ $t('settings.llmProvider.openaiCompatibleHint') }}</p>
     </div>
     <div class="space-y-1">
       <ShadcnLabel for="llm-profile-key">{{ $t('settings.llmProvider.apiKeyLabel') }}</ShadcnLabel>
-      <Input
+      <ShadcnInput
         id="llm-profile-key"
         v-model="form.apiKey"
         type="password"
@@ -154,7 +154,7 @@ defineExpose({ edit })
       <ShadcnLabel for="llm-profile-model">{{ $t('settings.llmProvider.modelLabel') }}</ShadcnLabel>
       <div class="flex gap-2">
         <template v-if="form.provider === 'openai-compatible'">
-          <Input id="llm-profile-model" v-model="form.model" list="llm-profile-models" />
+          <ShadcnInput id="llm-profile-model" v-model="form.model" list="llm-profile-models" />
           <datalist id="llm-profile-models">
             <option v-for="option in models" :key="option.id" :value="option.id">{{ option.label }}</option>
           </datalist>

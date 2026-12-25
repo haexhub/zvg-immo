@@ -198,16 +198,18 @@ useHead(() => ({
           <h1 class="text-2xl font-bold leading-tight">{{ displayTitle || $t('objektDetail.untitled') }}</h1>
           <TranslationPendingBadge v-if="translationPending" />
           <span v-if="titleTranslated" class="text-xs text-muted-foreground">({{ $t('objektDetail.autoTranslatedHint') }})</span>
-          <button
+          <ShadcnButton
+            variant="plain"
+            size="none"
             type="button"
-            class="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted"
+            class="haex-dense size-8 justify-center self-center rounded-full text-muted-foreground hover:bg-muted"
             :class="{ 'text-red-500': inWatchlist }"
             :aria-label="inWatchlist ? $t('search.removeFromWatchlist') : $t('search.addToWatchlist')"
             :title="inWatchlist ? $t('search.removeFromWatchlist') : $t('search.addToWatchlist')"
             @click="handleToggleWatchlist(a)"
           >
             <Heart class="h-4 w-4" :class="{ 'fill-current': inWatchlist }" />
-          </button>
+          </ShadcnButton>
         </div>
         <p v-if="watchlistError" role="alert" class="text-sm text-destructive">{{ watchlistError }}</p>
         <p v-if="displayAddress" class="text-muted-foreground">{{ displayAddress }}</p>

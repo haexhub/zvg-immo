@@ -85,11 +85,11 @@ async function runReprocessTest(): Promise<void> {
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1">
             <ShadcnLabel>{{ $t('settings.reprocess.limitLabel') }}</ShadcnLabel>
-            <Input v-model="reprocessLimit" type="number" min="1" max="200" step="1" />
+            <ShadcnInput v-model="reprocessLimit" type="number" min="1" max="200" step="1" />
           </div>
           <div class="space-y-1">
             <ShadcnLabel>{{ $t('settings.reprocess.countryLabel') }}</ShadcnLabel>
-            <Input v-model="reprocessCountry" />
+            <ShadcnInput v-model="reprocessCountry" />
           </div>
         </div>
         <label class="flex items-center gap-2 text-sm">

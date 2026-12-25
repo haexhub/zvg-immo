@@ -96,7 +96,7 @@ defineExpose({ edit })
   >
     <div v-for="field in FIELDS" :key="field.key" class="space-y-1">
       <ShadcnLabel :for="`lawyer-${field.key}`">{{ $t(`settings.lawyers.fields.${field.key}`) }}{{ 'required' in field ? ' *' : '' }}</ShadcnLabel>
-      <Input
+      <ShadcnInput
         :id="`lawyer-${field.key}`"
         v-model="form[field.key]"
         :type="'type' in field ? field.type : 'text'"

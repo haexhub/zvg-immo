@@ -60,7 +60,7 @@ onMounted(reload)
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="space-y-2">
             <ShadcnLabel for="llm-max-per-run">{{ $t('settings.automation.maxPerRunLabel') }}</ShadcnLabel>
-            <Input
+            <ShadcnInput
               id="llm-max-per-run" v-model="maxPerRunDraft" type="number" min="1" :max="MAX_PER_RUN_LIMIT" step="1"
               :placeholder="String(settings?.llmMaxPerRunDefault ?? '')" :disabled="!settings || pending"
             />
@@ -69,7 +69,7 @@ onMounted(reload)
           </div>
           <div class="space-y-2">
             <ShadcnLabel for="llm-concurrency">{{ $t('settings.automation.concurrencyLabel') }}</ShadcnLabel>
-            <Input
+            <ShadcnInput
               id="llm-concurrency" v-model="concurrencyDraft" type="number" min="1" :max="CONCURRENCY_LIMIT" step="1"
               :placeholder="String(settings?.llmConcurrencyDefault ?? '')" :disabled="!settings || pending"
             />

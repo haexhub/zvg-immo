@@ -95,7 +95,7 @@ async function onSubmit(): Promise<void> {
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.reset.title') }}</h1>
       <div class="space-y-1">
         <ShadcnLabel for="password">{{ $t('auth.reset.newPassword') }}</ShadcnLabel>
-        <Input
+        <ShadcnInput
           id="password"
           v-model="password"
           type="password"
@@ -106,7 +106,7 @@ async function onSubmit(): Promise<void> {
       </div>
       <div class="space-y-1">
         <ShadcnLabel for="confirm">{{ $t('auth.reset.confirmPassword') }}</ShadcnLabel>
-        <Input
+        <ShadcnInput
           id="confirm"
           v-model="confirm"
           type="password"
