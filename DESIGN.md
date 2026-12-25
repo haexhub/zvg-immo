@@ -65,6 +65,7 @@ Headings have three steps:
 | Table, Progress, Separator | data rows, progress, dividing line | none | none | `components/ui/table`, `components/ui/progress`, `components/ui/separator` |
 | Confirmation dialog | confirming a destructive action, or one that costs money or quota | default, destructive | closes on Escape, names what is lost or spent; the caller may set title and button label | `components/ui/confirm-dialog`, asked through `composables/useConfirm.ts` |
 | SettingsStatusBar | shares of done, in progress, open and failed; Progress shows a single value | none | shares are also given as text | `components/settings/SettingsStatusBar.vue` |
+| SettingsEditPanel | editing one entry of a list in a side panel (Sheet); the list itself shows name, state and key data | none | saves and closes; asks before unsaved entries are lost; cannot be closed while saving; errors above the buttons | `components/settings/SettingsEditPanel.vue` |
 | SettingsNav | navigation of the admin area, defined in `lib/settings-nav.ts` | none | marks the current page | `components/settings/SettingsNav.vue` |
 | DetailSectionCard | a section of the auction detail page | none | none | `components/DetailSectionCard.vue` |
 | TranslationPendingBadge | text whose translation is still running | none | none | `components/TranslationPendingBadge.vue` |
