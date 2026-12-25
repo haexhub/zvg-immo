@@ -15,7 +15,7 @@ const view = computed<View>({
 <template>
   <div class="space-y-6">
     <h1 class="text-2xl font-bold">{{ $t('settings.nav.ai') }}</h1>
-    <!-- Views stay mounted so switching between them keeps unsaved profiles. -->
+    <!-- Views stay mounted so switching between them keeps unsaved entries. -->
     <Tabs v-model="view" :unmount-on-hide="false" class="gap-6">
       <TabsList>
         <TabsTrigger v-for="item in VIEWS" :key="item" :value="item">{{ $t(`settings.ai.${item}`) }}</TabsTrigger>

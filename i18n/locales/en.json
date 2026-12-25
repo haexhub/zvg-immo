@@ -252,7 +252,7 @@
     },
     "lawyers": {
       "title": "Lawyers",
-      "add": "+ Add lawyer",
+      "add": "Add lawyer",
       "description": "Catalog of referred lawyers (pay-per-lead). Inquiries go through the listing page; the e-mail address is never sent to the client.",
       "loadError": "Lawyers could not be loaded.",
       "updateError": "Update failed.",
@@ -260,33 +260,29 @@
       "deleteError": "Delete failed.",
       "deleteConfirm": "Really delete lawyer \"{name}\"?",
       "saveError": "Save failed.",
-      "colName": "Name",
-      "colCountries": "Countries",
-      "colCommission": "Commission",
-      "colStatus": "Status",
-      "colActions": "Actions",
       "active": "Active",
       "inactive": "Deactivated",
-      "edit": "Edit",
-      "activate": "Activate",
-      "deactivate": "Deactivate",
       "delete": "Delete (only possible without inquiries)",
       "empty": "No lawyers added yet.",
       "editHeading": "Edit lawyer",
       "createHeading": "Add new lawyer",
-      "namePlaceholder": "Name *",
-      "firmPlaceholder": "Firm",
-      "emailPlaceholder": "E-mail *",
-      "phonePlaceholder": "Phone",
-      "countriesPlaceholder": "Countries (e.g. de, at) *",
-      "specializationPlaceholder": "Specialization",
-      "languagesPlaceholder": "Languages (e.g. German, English)",
-      "websitePlaceholder": "Website",
-      "commissionPlaceholder": "Commission per lead (EUR)",
       "activeLabel": "Active",
-      "saving": "Saving …",
-      "save": "Save",
-      "cancel": "Cancel"
+      "commission": "{amount} per inquiry",
+      "fields": {
+        "name": "Name",
+        "firm": "Firm",
+        "email": "E-mail",
+        "phone": "Phone",
+        "countries": "Countries",
+        "specialization": "Specialization",
+        "languages": "Languages",
+        "website": "Website",
+        "commissionEur": "Commission per inquiry (EUR)"
+      },
+      "hints": {
+        "countries": "Country codes separated by commas, e.g. de, at",
+        "languages": "Separated by commas, e.g. German, English"
+      }
     },
     "llmKillSwitch": {
       "title": "AI emergency stop",
@@ -329,21 +325,15 @@
       "save": "Save"
     },
     "llmProvider": {
-      "title": "LLM provider",
-      "description": "Set up and manage LLM provider credentials — provider, model, base URL and API key per profile. Which profile is used for which use case is set in the \"Usage\" tab.",
-      "profilesEmpty": "No provider profiles configured yet.",
-      "addProfile": "Add profile",
-      "removeProfile": "Remove profile",
+      "title": "Access",
+      "description": "Provider, model and key that AI calls run through. What an access is used for is set under \"Usage\". For Claude and Abacus.AI you sign in with the subscription while editing or adding the access.",
+      "profilesEmpty": "No access set up yet.",
+      "addProfile": "Add access",
       "deleteError": "Delete failed.",
-      "deleteConfirm": "Really delete profile \"{name}\"? Its stored API key is removed and the profile is dropped from every model assignment.",
-      "profileNameLabel": "Profile name",
-      "newProfileName": "New LLM profile",
+      "deleteConfirm": "Really delete access \"{name}\"? Its stored API key is removed and the access is dropped from every model assignment.",
+      "profileNameLabel": "Name",
+      "newProfileName": "New access",
       "providerLabel": "Provider",
-      "providerClaudeProxy": "Claude proxy (OAuth)",
-      "providerOpenaiCompatible": "OpenAI-compatible",
-      "providerOpenrouter": "OpenRouter",
-      "providerAbacusProxy": "Abacus.AI (subscription via CLI)",
-      "providerGeminiNative": "Gemini (native)",
       "executionModeLabel": "API call",
       "executionModeSync": "Sync",
       "executionModeBatch": "Batch",
@@ -351,8 +341,6 @@
       "batchBroken": "Batch API last failed: {message}",
       "batchConfigGated": "Batch API currently disabled (free-tier configuration)",
       "batchTextOnly": "OpenRouter's Batch API only accepts text — auctions with photos/scanned PDFs run synchronously instead.",
-      "batchKeyRequired": "Batch via Claude proxy requires a saved proxy/API key.",
-      "batchOpenAiRequired": "OpenAI Batch requires https://api.openai.com/v1 as the base URL and a saved API key.",
       "openaiCompatibleHint": "Example Abacus.AI (ChatLLM subscription): https://routellm.abacus.ai/v1 with the RouteLLM API key; model e.g. route-llm. “Refresh” loads the endpoint's model list.",
       "baseUrlLabel": "Base URL",
       "modelLabel": "Model",
@@ -368,9 +356,25 @@
       "apiKeyMissing": "This provider requires an API key. Without one every request fails.",
       "loadError": "Configuration could not be loaded.",
       "saveError": "Save failed.",
-      "saved": "Saved.",
-      "saving": "Saving …",
-      "save": "Save"
+      "providers": {
+        "claude-proxy": "Claude proxy (OAuth)",
+        "gemini-native": "Gemini (native)",
+        "openai-compatible": "OpenAI-compatible",
+        "openrouter": "OpenRouter",
+        "abacus-proxy": "Abacus.AI (subscription via CLI)"
+      },
+      "createHeading": "Add access",
+      "editHeading": "Edit access",
+      "modelRequired": "Please enter a model.",
+      "otherKeyMissing": "Cannot save: access \"{name}\" has no API key. Add it there first or delete that access.",
+      "states": {
+        "keyMissing": "API key missing",
+        "signedIn": "Signed in",
+        "signedOut": "Not signed in",
+        "signInUnknown": "Sign-in unknown",
+        "keySet": "API key saved",
+        "noKey": "No API key"
+      }
     },
     "llmAssignment": {
       "title": "Model assignment",
@@ -414,20 +418,7 @@
       "description": "Active countries appear in the search and are crawled regularly. The switch applies immediately.",
       "enabledCount": "{enabled} of {total} countries active",
       "loadError": "Could not load the countries.",
-      "saveError": "Could not save the change.",
-      "externalStatusRunning": "Location scoring running since {at} …",
-      "externalStatusProgress": "{done} of {total} checked",
-      "externalStatusLastRun": "Last location scoring: {at} — {processed} checked, {written} stored, {duration}s.",
-      "externalStatusLastError": "Location scoring last failed: {message}",
-      "copernicusEffisStatusRunning": "Import running since {at} — can take several minutes …",
-      "copernicusEffisStatusLastRun": "Last import: {at} — {normalized} of {fetched} burnt areas kept ({pages} pages).",
-      "copernicusEffisStatusLastError": "Import last failed: {message}",
-      "euFloodRiskStatusRunning": "Import running since {at} — can take several minutes …",
-      "euFloodRiskStatusLastRun": "Last import: {at} — {normalized} of {fetched} flood risk zones kept ({pages} pages).",
-      "euFloodRiskStatusLastError": "Import last failed: {message}",
-      "eurostatTourismNutsStatusRunning": "Import running since {at} …",
-      "eurostatTourismNutsStatusLastRun": "Last import: {at} — {regionsWithData} of {regionCount} regions have data.",
-      "eurostatTourismNutsStatusLastError": "Import last failed: {message}"
+      "saveError": "Could not save the change."
     },
     "osmImport": {
       "rawRowCount": "{count} raw OSM features available",
@@ -448,17 +439,11 @@
     },
     "externalData": {
       "title": "External data sources",
-      "description": "POI/transit, noise, flood risk and market comparison on the detail page come from these services. An empty field falls back to the deployment-configured (env var) value, if set — otherwise the source stays inactive. \"Re-enrich all auctions\" above rewrites this data for every auction; a source's own \"Import cache now\" only refreshes its raw data and leaves existing auction data untouched.",
+      "description": "Surroundings, noise, flood risk and market comparison on the detail page come from these services. \"Runs\" redetermines them for all auctions with the location assessment.",
       "configured": "Active",
       "notConfigured": "Not configured",
       "loadError": "Could not load data sources.",
       "saveError": "Save failed.",
-      "saved": "Saved.",
-      "saving": "Saving …",
-      "save": "Save",
-      "refreshNow": "Re-enrich all auctions",
-      "refreshing": "Starting enrichment …",
-      "triggerError": "Failed to start.",
       "usageHints": {
         "fr-dvf-geolocated": "Market comparison on the detail page (France only).",
         "eu-flood-risk-areas": "Flood risk note on the detail page.",
@@ -473,18 +458,24 @@
         "summary": "{covered} of {total} geocoded auctions ({percent}%)",
         "lastSuccessAt": "Last successfully updated: {at}",
         "empty": "No geocoded auctions for this source yet.",
-        "loadError": "Could not load data coverage."
+        "loadError": "Could not load data coverage.",
+        "short": "{percent}% of auctions"
       },
       "cacheImport": {
-        "import": "Import cache now",
+        "import": "Import raw data",
         "importing": "Importing …",
-        "csvPathPlaceholder": "Path to the DVF CSV file",
-        "csvPathRequired": "csvPath is required.",
+        "csvPathRequired": "Please enter the path to the CSV file.",
         "done": "Import complete: {normalized} records ingested ({at}).",
-        "started": "Import started — runs in the background and can take several minutes. See status above.",
-        "skipped": "Import skipped — this source has no cache path configured.",
-        "error": "Import failed."
-      }
+        "started": "Import started. It runs in the background; see \"Runs\" for its state.",
+        "skipped": "Import skipped: this source has no cache path configured.",
+        "error": "Import failed.",
+        "title": "Raw data",
+        "description": "The import only refreshes the raw data of this source. The next location assessment writes it to the auctions.",
+        "csvPathLabel": "Path to the DVF CSV file on the server",
+        "saveFirst": "Please save your changes first."
+      },
+      "fieldHint": "An empty field uses the value from the server configuration. Without a value the source stays inactive.",
+      "toRuns": "Go to runs"
     },
     "reprocess": {
       "title": "Extraction test run",
@@ -868,7 +859,21 @@
         "outbound": "Messages"
       },
       "extractionBusy": "An AI extraction is running. Another retry would abort it and is possible afterwards.",
-      "llmFailing": "Every AI call of the last AI extraction failed"
+      "llmFailing": "Every AI call of the last AI extraction failed",
+      "reason": "Most frequent reason: {message} ({count} times)"
+    },
+    "editPanel": {
+      "edit": "Edit",
+      "editNamed": "Edit {name}",
+      "save": "Save",
+      "saving": "Saving …",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "saved": "Saved.",
+      "deleted": "Deleted.",
+      "discardTitle": "Discard your entries?",
+      "discardText": "The changes have not been saved yet.",
+      "discard": "Discard"
     }
   },
   "localeSwitcher": {

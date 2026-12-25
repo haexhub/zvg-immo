@@ -96,6 +96,18 @@ export async function readCrawlStatusByCountry(): Promise<Record<string, CrawlSt
   return out
 }
 
+/** Last error message of every auction in the 'error' bucket, counted per
+ *  country — status-error-reasons.ts groups them into the most frequent one. */
+export async function readCrawlErrorMessages(): Promise<{ country: string; message: string; count: number }[]> {
+  const db = getPool()
+  if (!db) return []
+  const { rows } = await db.query<{ country: string; message: string; count: string }>(
+    `${STATUS_CTE} SELECT country, last_error_message AS message, count(*) AS count
+     FROM crawl_status WHERE bucket = 'error' GROUP BY country, last_error_message`,
+  )
+  return rows.map((row) => ({ ...row, count: Number(row.count) }))
+}
+
 /** Every identity in one country/bucket, unpaginated — feeds the crawl-status
  *  card's "nur offene"/"nur fehlerhafte" bulk retry buttons (see
  *  server/utils/tasks/enrich-worker.ts's `identities` scoping), unlike

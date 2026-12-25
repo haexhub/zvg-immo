@@ -1,129 +1,46 @@
 <script setup lang="ts">
-import { Pencil, Trash2 } from 'lucide-vue-next'
+import { Pencil, Plus } from 'lucide-vue-next'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import type { AdminLawyer } from '~/server/api/settings/lawyers/index.get'
 
-interface LawyerFormState {
-  name: string
-  firm: string
-  email: string
-  phone: string
-  countries: string
-  specialization: string
-  languages: string
-  website: string
-  commissionEur: string
-  active: boolean
-}
+const { t, locale } = useI18n()
+const { pending: listPending, error: listError, run: runList } = useSettingsAction()
+const { pending: togglePending, error: toggleError, run: runToggle } = useSettingsAction()
 
-const { t } = useI18n()
-const { pending: lawyersPending, error: lawyersError, run } = useSettingsAction()
-
-const lawyers = ref<AdminLawyer[]>([])
-const editingId = ref<string | null>(null)
-const showForm = ref(false)
-const form = ref<LawyerFormState>(emptyForm())
-
-function emptyForm(): LawyerFormState {
-  return {
-    name: '',
-    firm: '',
-    email: '',
-    phone: '',
-    countries: '',
-    specialization: '',
-    languages: '',
-    website: '',
-    commissionEur: '',
-    active: true,
-  }
-}
+const lawyers = ref<AdminLawyer[] | null>(null)
+const message = ref<string | null>(null)
+const panel = ref<{ edit: (lawyer: AdminLawyer | null) => void } | null>(null)
 
 async function loadLawyers(): Promise<void> {
-  const res = await run(() => $fetch<AdminLawyer[]>('/api/settings/lawyers'), 'settings.lawyers.loadError')
-  if (res) lawyers.value = res
+  const result = await runList(() => $fetch<AdminLawyer[]>('/api/settings/lawyers'), 'settings.lawyers.loadError')
+  if (result) lawyers.value = result
 }
 
-function startCreate(): void {
-  editingId.value = null
-  form.value = emptyForm()
-  showForm.value = true
+function edit(lawyer: AdminLawyer | null): void {
+  message.value = null
+  panel.value?.edit(lawyer)
 }
 
-function startEdit(l: AdminLawyer): void {
-  editingId.value = l.id
-  form.value = {
-    name: l.name,
-    firm: l.firm ?? '',
-    email: l.email,
-    phone: l.phone ?? '',
-    countries: l.countries.join(', '),
-    specialization: l.specialization ?? '',
-    languages: (l.languages ?? []).join(', '),
-    website: l.website ?? '',
-    commissionEur: l.commissionCents != null ? (l.commissionCents / 100).toFixed(2) : '',
-    active: l.active,
-  }
-  showForm.value = true
+function onChanged(key: 'saved' | 'deleted'): void {
+  message.value = t(`settings.editPanel.${key}`)
+  void loadLawyers()
 }
 
-function cancelForm(): void {
-  showForm.value = false
-  editingId.value = null
-}
-
-function splitList(v: string): string[] {
-  return v.split(',').map((s) => s.trim()).filter(Boolean)
-}
-
-async function submitLawyerForm(): Promise<void> {
-  const commissionEur = form.value.commissionEur.trim()
-  const body = {
-    name: form.value.name.trim(),
-    firm: form.value.firm.trim() || null,
-    email: form.value.email.trim(),
-    phone: form.value.phone.trim() || null,
-    countries: splitList(form.value.countries),
-    specialization: form.value.specialization.trim() || null,
-    languages: splitList(form.value.languages),
-    website: form.value.website.trim() || null,
-    commissionCents: commissionEur ? Math.round(parseFloat(commissionEur) * 100) : null,
-    active: form.value.active,
-  }
-  const result = editingId.value
-    ? await run(() => $fetch<AdminLawyer>(`/api/settings/lawyers/${editingId.value}`, { method: 'PUT', body }), 'settings.lawyers.saveError')
-    : await run(() => $fetch<AdminLawyer>('/api/settings/lawyers', { method: 'POST', body }), 'settings.lawyers.saveError')
-  if (result === undefined) return
-  await loadLawyers()
-  cancelForm()
-}
-
-async function toggleActive(l: AdminLawyer): Promise<void> {
-  const result = await run(() => $fetch<AdminLawyer>(`/api/settings/lawyers/${l.id}`, {
+async function setActive(lawyer: AdminLawyer, active: boolean): Promise<void> {
+  message.value = null
+  const { name, firm, email, phone, countries, specialization, languages, website, commissionCents } = lawyer
+  const result = await runToggle(() => $fetch<AdminLawyer>(`/api/settings/lawyers/${lawyer.id}`, {
     method: 'PUT',
-    body: {
-      name: l.name,
-      firm: l.firm,
-      email: l.email,
-      phone: l.phone,
-      countries: l.countries,
-      specialization: l.specialization,
-      languages: l.languages,
-      website: l.website,
-      commissionCents: l.commissionCents,
-      active: !l.active,
-    },
+    body: { name, firm, email, phone, countries, specialization, languages, website, commissionCents, active },
   }), 'settings.lawyers.updateError')
   if (result !== undefined) await loadLawyers()
 }
 
-async function deleteLawyer(l: AdminLawyer): Promise<void> {
-  if (!await askConfirmation(t('settings.lawyers.deleteConfirm', { name: l.name }))) return
-  // The server sets a specific 409 statusMessage when the lawyer still has
-  // inquiries ([id].delete.ts) — normalizeSettingsError already surfaces
-  // that verbatim, no bespoke status-code branch needed here.
-  const result = await run(() => $fetch<{ ok: true }>(`/api/settings/lawyers/${l.id}`, { method: 'DELETE' }), 'settings.lawyers.deleteError')
-  if (result !== undefined) await loadLawyers()
+function coreData(lawyer: AdminLawyer): string {
+  const commission = lawyer.commissionCents != null
+    ? t('settings.lawyers.commission', { amount: (lawyer.commissionCents / 100).toLocaleString(locale.value, { style: 'currency', currency: 'EUR' }) })
+    : null
+  return [lawyer.countries.join(', ').toUpperCase(), commission].filter(Boolean).join(' · ')
 }
 
 onMounted(loadLawyers)
@@ -134,78 +51,34 @@ onMounted(loadLawyers)
     <CardHeader>
       <CardTitle>{{ $t('settings.lawyers.title') }}</CardTitle>
       <CardAction>
-        <Button type="button" size="sm" @click="startCreate">{{ $t('settings.lawyers.add') }}</Button>
+        <Button type="button" size="sm" @click="edit(null)"><Plus class="h-4 w-4" /> {{ $t('settings.lawyers.add') }}</Button>
       </CardAction>
     </CardHeader>
     <CardContent class="space-y-4">
-      <p class="text-sm text-muted-foreground">
-        {{ $t('settings.lawyers.description') }}
-      </p>
+      <p class="text-sm text-muted-foreground">{{ $t('settings.lawyers.description') }}</p>
+      <p v-if="listError" role="alert" class="text-sm text-destructive">{{ listError }}</p>
+      <p v-if="toggleError" role="alert" class="text-sm text-destructive">{{ toggleError }}</p>
+      <p v-if="message" role="status" class="text-sm text-success">{{ message }}</p>
 
-      <p v-if="lawyersError" role="alert" class="text-sm text-destructive">{{ lawyersError }}</p>
-
-      <Table v-if="lawyers.length" class="min-w-[640px]">
-        <TableHeader>
-          <TableRow>
-            <TableHead>{{ $t('settings.lawyers.colName') }}</TableHead>
-            <TableHead>{{ $t('settings.lawyers.colCountries') }}</TableHead>
-            <TableHead>{{ $t('settings.lawyers.colCommission') }}</TableHead>
-            <TableHead>{{ $t('settings.lawyers.colStatus') }}</TableHead>
-            <TableHead class="text-right">{{ $t('settings.lawyers.colActions') }}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-for="l in lawyers" :key="l.id">
-            <TableCell>
-              <div class="font-medium">{{ l.name }}</div>
-              <div v-if="l.firm" class="text-xs text-muted-foreground">{{ l.firm }}</div>
-            </TableCell>
-            <TableCell class="uppercase text-xs">{{ l.countries.join(', ') }}</TableCell>
-            <TableCell class="tabular-nums">{{ l.commissionCents != null ? (l.commissionCents / 100).toFixed(2) + ' €' : '–' }}</TableCell>
-            <TableCell>
-              <span :class="l.active ? 'text-success' : 'text-muted-foreground'">
-                {{ l.active ? $t('settings.lawyers.active') : $t('settings.lawyers.inactive') }}
-              </span>
-            </TableCell>
-            <TableCell>
-              <div class="flex items-center justify-end gap-2">
-                <Button type="button" variant="ghost" size="icon" :title="$t('settings.lawyers.edit')" @click="startEdit(l)">
-                  <Pencil class="h-4 w-4" />
-                </Button>
-                <Button type="button" variant="outline" size="sm" :disabled="lawyersPending" @click="toggleActive(l)">
-                  {{ l.active ? $t('settings.lawyers.deactivate') : $t('settings.lawyers.activate') }}
-                </Button>
-                <Button type="button" variant="destructive" size="icon" :title="$t('settings.lawyers.delete')" :disabled="lawyersPending" @click="deleteLawyer(l)">
-                  <Trash2 class="h-4 w-4" />
-                </Button>
-              </div>
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-      <p v-else class="text-sm text-muted-foreground">{{ $t('settings.lawyers.empty') }}</p>
-
-      <form v-if="showForm" class="border-t pt-4 space-y-3" @submit.prevent="submitLawyerForm">
-        <h3 class="text-sm font-semibold">{{ editingId ? $t('settings.lawyers.editHeading') : $t('settings.lawyers.createHeading') }}</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input v-model="form.name" :placeholder="$t('settings.lawyers.namePlaceholder')" required />
-          <Input v-model="form.firm" :placeholder="$t('settings.lawyers.firmPlaceholder')" />
-          <Input v-model="form.email" type="email" :placeholder="$t('settings.lawyers.emailPlaceholder')" required />
-          <Input v-model="form.phone" :placeholder="$t('settings.lawyers.phonePlaceholder')" />
-          <Input v-model="form.countries" :placeholder="$t('settings.lawyers.countriesPlaceholder')" required />
-          <Input v-model="form.specialization" :placeholder="$t('settings.lawyers.specializationPlaceholder')" />
-          <Input v-model="form.languages" :placeholder="$t('settings.lawyers.languagesPlaceholder')" />
-          <Input v-model="form.website" :placeholder="$t('settings.lawyers.websitePlaceholder')" />
-          <Input v-model="form.commissionEur" type="number" step="0.01" min="0" :placeholder="$t('settings.lawyers.commissionPlaceholder')" />
-          <Label class="flex items-center gap-2">
-            <Checkbox v-model="form.active" /> {{ $t('settings.lawyers.activeLabel') }}
+      <ul v-if="lawyers?.length" class="divide-y rounded-lg border">
+        <li v-for="lawyer in lawyers" :key="lawyer.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+          <div class="min-w-0 flex-1 basis-48">
+            <p class="break-words text-sm font-medium">{{ lawyer.name }}</p>
+            <p v-if="lawyer.firm" class="break-words text-xs text-muted-foreground">{{ lawyer.firm }}</p>
+          </div>
+          <p class="min-w-0 flex-1 basis-40 text-sm text-muted-foreground tabular-nums">{{ coreData(lawyer) }}</p>
+          <Label class="flex w-32 items-center gap-2 font-normal" :class="{ 'text-muted-foreground': !lawyer.active }">
+            <Switch :model-value="lawyer.active" :disabled="togglePending || listPending" @update:model-value="(active: boolean) => setActive(lawyer, active)" />
+            {{ lawyer.active ? $t('settings.lawyers.active') : $t('settings.lawyers.inactive') }}
           </Label>
-        </div>
-        <div class="flex gap-2">
-          <Button type="submit" :disabled="lawyersPending">{{ lawyersPending ? $t('settings.lawyers.saving') : $t('settings.lawyers.save') }}</Button>
-          <Button type="button" variant="outline" @click="cancelForm">{{ $t('settings.lawyers.cancel') }}</Button>
-        </div>
-      </form>
+          <Button type="button" variant="outline" size="sm" :aria-label="$t('settings.editPanel.editNamed', { name: lawyer.name })" @click="edit(lawyer)">
+            <Pencil class="h-4 w-4" /> {{ $t('settings.editPanel.edit') }}
+          </Button>
+        </li>
+      </ul>
+      <p v-else-if="lawyers" class="text-sm text-muted-foreground">{{ $t('settings.lawyers.empty') }}</p>
+
+      <SettingsLawyerPanel ref="panel" @saved="onChanged('saved')" @deleted="onChanged('deleted')" />
     </CardContent>
   </Card>
 </template>
