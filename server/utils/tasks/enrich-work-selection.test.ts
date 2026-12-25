@@ -128,7 +128,7 @@ describe('prepareEnrichWork needsPhotoBackfill — dga-ag stale-version backfill
     const { needsPhotoBackfill, todo } = await prepareEnrichWork({
       opts: {},
       auctions: [a],
-      fetchStates: new Map([[key, fetchState({ photoPipelineVersion: 6 })]]),
+      fetchStates: new Map([[key, fetchState({ photoPipelineVersion: 7 })]]),
       artifactVersions: new Map([[key, artifactVersion('dga-ag', 'S26-03-009')]]),
       stored: new Map([[key, summarizeRecord(recordWithPhotos(a, ['0.jpg']))]]),
     })

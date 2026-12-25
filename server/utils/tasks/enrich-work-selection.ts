@@ -17,8 +17,9 @@ const PHOTO_PIPELINE_VERSION = 4
 const KRONOFOGDEN_GALLERY_PHOTO_PIPELINE_VERSION = 5
 /** Forces a one-time rebuild of dga-ag photo sets after fixing the shared
  *  multi-lot catalog PDF bleeding every other lot's images into each
- *  auction's gallery (see excludeFromDocumentMining). */
-const DGA_AG_PHOTO_PIPELINE_VERSION = 6
+ *  auction's gallery (see excludeFromDocumentMining), and again since the
+ *  crawler links the full-size photos instead of 370px previews. */
+const DGA_AG_PHOTO_PIPELINE_VERSION = 7
 
 /** What the run-start eligibility check (and the EUR-conversion fallback) needs
  *  from a stored auction. The full record — extraction, photos, description —
