@@ -22,16 +22,13 @@ const props = defineProps<{
 const { locale, t } = useI18n()
 ChartJS.register(CategoryScale, LineController, LineElement, LinearScale, PointElement, Tooltip, Legend)
 
-const series = [
-  { key: 'done', color: '#0ca30c' },
-  { key: 'pending', color: '#3b82f6' },
-  { key: 'open', color: '#fab219' },
-  { key: 'error', color: '#d03b3b' },
-] as const
+const colors = useChartColors()
+// The same colour per state as SettingsStatusBar.
+const series = ['done', 'pending', 'open', 'error'] as const
 
 const visibleSeries = computed(() => props.status === 'all'
   ? series
-  : series.filter((item) => item.key === props.status))
+  : series.filter((key) => key === props.status))
 
 function formatDay(day: string): string {
   return new Intl.DateTimeFormat(locale.value, { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
@@ -39,11 +36,12 @@ function formatDay(day: string): string {
 
 const chartData = computed(() => ({
   labels: props.rows.map((row) => formatDay(row.snapshotDate)),
-  datasets: visibleSeries.value.map((item) => ({
-    label: t(`settings.buckets.${item.key}`),
-    data: props.rows.map((row) => row[item.key]),
-    borderColor: item.color,
-    backgroundColor: item.color,
+  datasets: visibleSeries.value.map((key) => ({
+    label: t(`settings.buckets.${key}`),
+    data: props.rows.map((row) => row[key]),
+    borderColor: colors.value[key],
+    backgroundColor: colors.value[key],
+    pointHoverBackgroundColor: colors.value[key],
     borderWidth: 2,
     pointRadius: 3,
     pointHoverRadius: 5,
@@ -56,16 +54,16 @@ const chartOptions = computed(() => ({
   maintainAspectRatio: false,
   locale: locale.value,
   plugins: {
-    legend: { display: props.status === 'all', position: 'bottom' as const, labels: { usePointStyle: true, boxWidth: 8 } },
+    legend: { display: props.status === 'all', position: 'bottom' as const, labels: { color: colors.value.text, usePointStyle: true, boxWidth: 8 } },
     tooltip: {
-      backgroundColor: '#fcfcfb', titleColor: '#0b0b0b', bodyColor: '#0b0b0b',
-      borderColor: '#c3c2b7', borderWidth: 1, padding: 10,
+      backgroundColor: colors.value.surface, titleColor: colors.value.ink, bodyColor: colors.value.ink,
+      borderColor: colors.value.grid, borderWidth: 1, padding: 10,
       callbacks: { label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) => `${ctx.dataset.label}: ${(ctx.parsed.y ?? 0).toLocaleString(locale.value)}` },
     },
   },
   scales: {
-    x: { grid: { display: false }, ticks: { color: '#52514e', maxRotation: 0 } },
-    y: { beginAtZero: true, grid: { color: '#e1e0d9' }, ticks: { color: '#52514e', precision: 0 } },
+    x: { grid: { display: false }, ticks: { color: colors.value.text, maxRotation: 0 } },
+    y: { beginAtZero: true, grid: { color: colors.value.grid }, ticks: { color: colors.value.text, precision: 0 } },
   },
 }))
 </script>
