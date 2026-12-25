@@ -75,10 +75,10 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
         </div>
         <div class="flex flex-wrap gap-1 pt-1">
           <ShadcnButton
-            variant="plain"
-            size="none"
             v-for="(p, i) in priceBuckets"
             :key="i"
+            variant="plain"
+            size="none"
             type="button"
             class="justify-center rounded-full border px-3 py-1 text-xs text-muted-foreground hover:border-primary hover:text-primary"
             @click="setPriceBucket(p.min, p.max)"

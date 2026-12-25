@@ -188,9 +188,9 @@ const swiperModules = [Navigation, Pagination, Keyboard]
         otherwise wins over this `position: absolute` button (z-index auto)
         and swallows the click on mobile viewports. -->
         <ShadcnButton
+          ref="closeButtonRef"
           variant="plain"
           size="none"
-          ref="closeButtonRef"
           type="button"
           class="haex-dense absolute top-4 right-4 z-20 rounded-full bg-black/40 p-2 text-white backdrop-blur-sm hover:bg-black/60"
           :aria-label="t('objektDetail.gallery.close')"

@@ -51,8 +51,8 @@ async function onRemoveClick(id: number): Promise<void> {
          keyboard can't do: this list is the same action as real buttons.
          Hidden until something inside it has focus, so it costs no map space. -->
     <ul
-      ref="measurementList"
       v-if="measurements.length"
+      ref="measurementList"
       :aria-label="t('map.measureListLabel')"
       class="sr-only focus-within:not-sr-only flex max-h-[min(50vh,20rem)] max-w-56 flex-col gap-1 overflow-y-auto rounded-md bg-white/95 p-1 text-xs text-gray-900 shadow-sm"
     >
