@@ -79,7 +79,7 @@ async function runReprocessTest(): Promise<void> {
         {{ $t('settings.reprocess.description') }}
       </p>
 
-      <p v-if="reprocessError" class="text-sm text-destructive">{{ reprocessError }}</p>
+      <p v-if="reprocessError" role="alert" class="text-sm text-destructive">{{ reprocessError }}</p>
 
       <form class="space-y-3" @submit.prevent="runReprocessTest">
         <div class="grid grid-cols-2 gap-3">

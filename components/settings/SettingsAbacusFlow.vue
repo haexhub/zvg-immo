@@ -92,13 +92,13 @@ onMounted(refreshStatus)
           <Loader2 class="h-4 w-4 animate-spin" />
           {{ $t('settings.abacus.waiting') }}
         </div>
-        <Button type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-white" :disabled="actionPending" @click="runAction('reset', 'settings.abacus.resetFailed')">
+        <Button type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground" :disabled="actionPending" @click="runAction('reset', 'settings.abacus.resetFailed')">
           {{ $t('settings.abacus.cancel') }}
         </Button>
       </div>
 
       <div v-else-if="status.state === 'error'" class="space-y-3">
-        <p class="text-sm text-destructive">{{ status.errorMessage || $t('settings.abacus.genericError') }}</p>
+        <p role="alert" class="text-sm text-destructive">{{ status.errorMessage || $t('settings.abacus.genericError') }}</p>
         <Button type="button" variant="outline" :disabled="actionPending" @click="runAction('reset', 'settings.abacus.resetFailed')">
           {{ $t('settings.abacus.retry') }}
         </Button>
@@ -126,6 +126,6 @@ onMounted(refreshStatus)
       </div>
     </template>
 
-    <p v-if="abacusError" class="text-sm text-destructive border-t pt-3">{{ abacusError }}</p>
+    <p v-if="abacusError" role="alert" class="text-sm text-destructive border-t pt-3">{{ abacusError }}</p>
   </div>
 </template>

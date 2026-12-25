@@ -254,7 +254,7 @@ onMounted(async () => {
         {{ $t('settings.llmProvider.description') }}
       </p>
 
-      <p v-if="llmProfilesError" class="text-sm text-destructive">{{ llmProfilesError }}</p>
+      <p v-if="llmProfilesError" role="alert" class="text-sm text-destructive">{{ llmProfilesError }}</p>
       <p v-if="llmProfilesSaved" class="text-sm text-success">{{ $t('settings.llmProvider.saved') }}</p>
 
       <div class="space-y-4">
@@ -315,7 +315,7 @@ onMounted(async () => {
                 </Button>
               </div>
               <p v-if="profile.modelKeyRequired" class="text-xs text-muted-foreground">{{ $t('settings.llmProvider.modelKeyRequired') }}</p>
-              <p v-if="profile.modelOptionsError" class="text-xs text-destructive">{{ profile.modelOptionsError }}</p>
+              <p v-if="profile.modelOptionsError" role="alert" class="text-xs text-destructive">{{ profile.modelOptionsError }}</p>
             </div>
           </div>
 
@@ -335,10 +335,10 @@ onMounted(async () => {
             <p v-if="!profileSupportsBatch(profile)" class="text-xs text-muted-foreground">
               {{ $t('settings.llmProvider.batchUnsupported') }}
             </p>
-            <p v-else-if="providerCapability(profile.provider)?.source === 'config'" class="text-xs text-destructive">
+            <p v-else-if="providerCapability(profile.provider)?.source === 'config'" role="alert" class="text-xs text-destructive">
               {{ $t('settings.llmProvider.batchConfigGated') }}
             </p>
-            <p v-else-if="providerBatchBroken(profile.provider)" class="text-xs text-destructive">
+            <p v-else-if="providerBatchBroken(profile.provider)" role="alert" class="text-xs text-destructive">
               {{ $t('settings.llmProvider.batchBroken', { message: providerCapability(profile.provider)?.message ?? '' }) }}
             </p>
             <p
@@ -361,7 +361,7 @@ onMounted(async () => {
               <Checkbox v-model="profile.clearApiKey" />
               {{ $t('settings.llmProvider.apiKeyClearOnSave') }}
             </Label>
-            <p v-if="profile.apiKeyMissing && !profile.apiKey.trim()" class="text-xs text-destructive">
+            <p v-if="profile.apiKeyMissing && !profile.apiKey.trim()" role="alert" class="text-xs text-destructive">
               {{ $t('settings.llmProvider.apiKeyMissing') }}
             </p>
           </div>

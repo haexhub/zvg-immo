@@ -84,7 +84,7 @@ async function onSubmit(): Promise<void> {
     <p v-if="state === 'checking'" class="text-sm text-muted-foreground">{{ $t('auth.reset.checking') }}</p>
     <div v-else-if="state === 'invalid'" class="w-full max-w-sm space-y-4 text-center">
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.reset.title') }}</h1>
-      <p class="text-sm text-destructive">{{ $t('auth.reset.invalidLink') }}</p>
+      <p role="alert" class="text-sm text-destructive">{{ $t('auth.reset.invalidLink') }}</p>
       <NuxtLink to="/forgot-password" class="text-sm text-primary hover:underline">{{ $t('auth.reset.requestNew') }}</NuxtLink>
     </div>
     <div v-else-if="done" class="w-full max-w-sm space-y-4 text-center">
@@ -115,7 +115,7 @@ async function onSubmit(): Promise<void> {
           autocomplete="new-password"
         />
       </div>
-      <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+      <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
       <Button type="submit" :disabled="pending" class="w-full">
         {{ pending ? $t('auth.reset.submitting') : $t('auth.reset.submit') }}
       </Button>

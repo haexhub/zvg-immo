@@ -43,7 +43,7 @@ onMounted(loadDisplaySettings)
       </p>
 
       <div v-if="displayError" class="flex items-center gap-2">
-        <p class="text-sm text-destructive">{{ displayError }}</p>
+        <p role="alert" class="text-sm text-destructive">{{ displayError }}</p>
         <Button v-if="!displayLoaded" type="button" size="sm" variant="outline" @click="loadDisplaySettings">
           {{ $t('settings.display.retry') }}
         </Button>

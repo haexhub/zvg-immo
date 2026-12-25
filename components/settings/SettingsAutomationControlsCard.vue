@@ -84,7 +84,7 @@ onMounted(load)
     <CardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">{{ $t('settings.automation.description') }}</p>
       <div v-if="error" class="flex items-center gap-2">
-        <p class="text-sm text-destructive">{{ error }}</p>
+        <p role="alert" class="text-sm text-destructive">{{ error }}</p>
         <Button type="button" variant="outline" size="sm" :disabled="pending" @click="load">{{ $t('settings.automation.retry') }}</Button>
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
@@ -112,7 +112,7 @@ onMounted(load)
               :disabled="!loaded || pending"
               @keydown.enter="saveBudget"
             />
-            <p v-if="maxPerRunValue === undefined" class="text-xs text-destructive">{{ $t('settings.automation.rangeInvalid', { max: MAX_PER_RUN_LIMIT }) }}</p>
+            <p v-if="maxPerRunValue === undefined" role="alert" class="text-xs text-destructive">{{ $t('settings.automation.rangeInvalid', { max: MAX_PER_RUN_LIMIT }) }}</p>
             <p class="text-xs text-muted-foreground">{{ $t('settings.automation.maxPerRunHelp', { default: settings.llmMaxPerRunDefault }) }}</p>
           </div>
           <div class="space-y-2">
@@ -128,7 +128,7 @@ onMounted(load)
               :disabled="!loaded || pending"
               @keydown.enter="saveBudget"
             />
-            <p v-if="concurrencyValue === undefined" class="text-xs text-destructive">{{ $t('settings.automation.rangeInvalid', { max: CONCURRENCY_LIMIT }) }}</p>
+            <p v-if="concurrencyValue === undefined" role="alert" class="text-xs text-destructive">{{ $t('settings.automation.rangeInvalid', { max: CONCURRENCY_LIMIT }) }}</p>
             <p class="text-xs text-muted-foreground">{{ $t('settings.automation.concurrencyHelp', { default: settings.llmConcurrencyDefault }) }}</p>
           </div>
         </div>

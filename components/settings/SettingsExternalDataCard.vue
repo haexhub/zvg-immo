@@ -249,9 +249,9 @@ onMounted(async () => {
     </CardHeader>
     <CardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">{{ $t('settings.externalData.description') }}</p>
-      <p v-if="externalDataSourcesError" class="text-sm text-destructive">{{ externalDataSourcesError }}</p>
-      <p v-if="enrichmentTriggerError" class="text-sm text-destructive">{{ enrichmentTriggerError }}</p>
-      <p v-if="coverageError" class="text-sm text-destructive">{{ coverageError }}</p>
+      <p v-if="externalDataSourcesError" role="alert" class="text-sm text-destructive">{{ externalDataSourcesError }}</p>
+      <p v-if="enrichmentTriggerError" role="alert" class="text-sm text-destructive">{{ enrichmentTriggerError }}</p>
+      <p v-if="coverageError" role="alert" class="text-sm text-destructive">{{ coverageError }}</p>
 
       <div v-if="llmBatchJobs?.externalEnrichmentStatus" class="text-sm space-y-1">
         <template v-if="llmBatchJobs.externalEnrichmentStatus.status === 'running'">
@@ -274,7 +274,7 @@ onMounted(async () => {
             duration: Math.round((llmBatchJobs.externalEnrichmentStatus.lastResult?.durationMs ?? 0) / 1000),
           }) }}
         </p>
-        <p v-if="llmBatchJobs.externalEnrichmentStatus.lastError" class="text-sm text-destructive">
+        <p v-if="llmBatchJobs.externalEnrichmentStatus.lastError" role="alert" class="text-sm text-destructive">
           {{ $t('settings.sources.externalStatusLastError', { message: llmBatchJobs.externalEnrichmentStatus.lastError }) }}
         </p>
       </div>
@@ -377,7 +377,7 @@ onMounted(async () => {
             {{ cacheImportPending === source.id ? $t('settings.externalData.cacheImport.importing') : $t('settings.externalData.cacheImport.import') }}
           </Button>
           <span v-if="cacheImportResult[source.id]" class="text-xs text-success">{{ cacheImportResult[source.id] }}</span>
-          <span v-if="cacheImportError[source.id]" class="text-xs text-destructive">{{ cacheImportError[source.id] }}</span>
+          <span v-if="cacheImportError[source.id]" role="alert" class="text-xs text-destructive">{{ cacheImportError[source.id] }}</span>
         </div>
 
         <div v-if="source.id === 'copernicus-effis' && copernicusEffisImportStatus" class="text-xs space-y-1">
@@ -392,7 +392,7 @@ onMounted(async () => {
               pages: copernicusEffisImportStatus.lastResult?.pages ?? 0,
             }) }}
           </p>
-          <p v-if="copernicusEffisImportStatus.lastError" class="text-destructive">
+          <p v-if="copernicusEffisImportStatus.lastError" role="alert" class="text-destructive">
             {{ $t('settings.sources.copernicusEffisStatusLastError', { message: copernicusEffisImportStatus.lastError }) }}
           </p>
         </div>
@@ -409,7 +409,7 @@ onMounted(async () => {
               pages: euFloodRiskImportStatus.lastResult?.pages ?? 0,
             }) }}
           </p>
-          <p v-if="euFloodRiskImportStatus.lastError" class="text-destructive">
+          <p v-if="euFloodRiskImportStatus.lastError" role="alert" class="text-destructive">
             {{ $t('settings.sources.euFloodRiskStatusLastError', { message: euFloodRiskImportStatus.lastError }) }}
           </p>
         </div>
@@ -425,7 +425,7 @@ onMounted(async () => {
               regionsWithData: eurostatTourismNutsImportStatus.lastResult?.regionsWithData ?? 0,
             }) }}
           </p>
-          <p v-if="eurostatTourismNutsImportStatus.lastError" class="text-destructive">
+          <p v-if="eurostatTourismNutsImportStatus.lastError" role="alert" class="text-destructive">
             {{ $t('settings.sources.eurostatTourismNutsStatusLastError', { message: eurostatTourismNutsImportStatus.lastError }) }}
           </p>
         </div>

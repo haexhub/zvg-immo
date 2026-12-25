@@ -151,7 +151,7 @@ onMounted(loadCountries)
       <span v-if="selectedCase && level === 'document'">/ {{ selectedCase.caseLabel }}</span>
     </div>
 
-    <div v-if="error" class="flex items-center gap-2 text-sm text-destructive">
+    <div v-if="error" role="alert" class="flex items-center gap-2 text-sm text-destructive">
       <span>{{ error }}</span>
       <Button type="button" variant="ghost" size="sm" @click="retry()">
         {{ $t('settings.archive.retry') }}

@@ -195,7 +195,7 @@ function attachmentHref(att: Attachment): string | undefined {
 function marketVerdictClass(verdict: string): string {
   if (verdict === 'cheaper') return 'border-success/30 bg-success/10 text-success'
   if (verdict === 'more_expensive') return 'border-warning/30 bg-warning/10 text-warning'
-  return 'border-slate-200 bg-slate-50 text-slate-700'
+  return 'border-border bg-muted text-foreground'
 }
 
 function marketVerdictLabel(verdict: string): string {

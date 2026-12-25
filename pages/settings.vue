@@ -81,13 +81,13 @@ onMounted(probeSession)
           <ArrowLeft class="h-4 w-4" /> {{ $t('settings.back') }}
         </NuxtLink>
         <div v-if="authed" class="flex items-center gap-2">
-          <p v-if="adminLogoutError" class="text-sm text-destructive">{{ adminLogoutError }}</p>
+          <p v-if="adminLogoutError" role="alert" class="text-sm text-destructive">{{ adminLogoutError }}</p>
           <Button type="button" variant="ghost" size="sm" @click="logout">{{ $t('settings.logoutAdmin') }}</Button>
         </div>
       </div>
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('settings.heading') }}</h1>
 
-      <Card v-if="!authed" class="mx-auto max-w-2xl">
+      <Card v-if="!authed" class="mx-auto max-w-sm">
         <CardHeader>
           <CardTitle>{{ $t('settings.login.title') }}</CardTitle>
         </CardHeader>
@@ -103,7 +103,7 @@ onMounted(probeSession)
               :placeholder="$t('settings.login.passwordPlaceholder')"
               :disabled="authPending"
             />
-            <p v-if="authError" class="text-sm text-destructive">{{ authError }}</p>
+            <p v-if="authError" role="alert" class="text-sm text-destructive">{{ authError }}</p>
             <Button type="submit" class="w-full" :disabled="authPending || !passwordInput">
               {{ authPending ? $t('settings.login.submitting') : $t('settings.login.submit') }}
             </Button>

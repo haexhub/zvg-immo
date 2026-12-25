@@ -88,8 +88,8 @@ onMounted(load)
         {{ $t('settings.geoMetrics.description') }}
       </p>
 
-      <p v-if="loadError" class="text-sm text-destructive">{{ loadError }}</p>
-      <p v-if="rebuildError" class="text-sm text-destructive">{{ rebuildError }}</p>
+      <p v-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
+      <p v-if="rebuildError" role="alert" class="text-sm text-destructive">{{ rebuildError }}</p>
       <p v-if="rebuildStarted" class="text-sm text-muted-foreground">{{ $t('settings.geoMetrics.rebuildStarted') }}</p>
 
       <dl v-if="status" class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">

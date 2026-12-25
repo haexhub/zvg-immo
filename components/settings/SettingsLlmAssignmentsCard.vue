@@ -198,7 +198,7 @@ onMounted(loadLlmAssignments)
         {{ $t('settings.llmAssignment.description') }}
       </p>
 
-      <p v-if="llmAssignmentsError" class="text-sm text-destructive">{{ llmAssignmentsError }}</p>
+      <p v-if="llmAssignmentsError" role="alert" class="text-sm text-destructive">{{ llmAssignmentsError }}</p>
       <p v-if="llmAssignmentsSaved" class="text-sm text-success">{{ $t('settings.llmAssignment.saved') }}</p>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

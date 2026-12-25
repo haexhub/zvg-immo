@@ -292,7 +292,7 @@ onMounted(probeSession)
 
       <template v-else>
         <p v-if="overviewPending" class="text-sm text-muted-foreground">{{ $t('settings.auctionTechnical.loading') }}</p>
-        <p v-if="overviewError" class="text-sm text-destructive">{{ overviewError }}</p>
+        <p v-if="overviewError" role="alert" class="text-sm text-destructive">{{ overviewError }}</p>
 
         <template v-if="overview">
           <AdminAuctionTechnicalOverviewCards
@@ -317,7 +317,7 @@ onMounted(probeSession)
                 <Button type="button" size="sm" :disabled="!trialProfileId || trialRunning" @click="startTrial">
                   {{ trialRunning ? $t('settings.auctionTechnical.trial.running') : $t('settings.auctionTechnical.trial.start') }}
                 </Button>
-                <p v-if="trialTriggerError" class="w-full text-sm text-destructive">{{ trialTriggerError }}</p>
+                <p v-if="trialTriggerError" role="alert" class="w-full text-sm text-destructive">{{ trialTriggerError }}</p>
               </div>
 
               <div class="mb-4 flex flex-wrap items-center gap-2 border-b pb-4">
@@ -328,9 +328,9 @@ onMounted(probeSession)
                   {{ $t('settings.auctionTechnical.versions.deleteSelected', { count: selectedVersions.size }) }}
                 </Button>
                 <span class="text-xs text-muted-foreground">{{ $t('settings.auctionTechnical.versions.selectHint') }}</span>
-                <p v-if="promoteError" class="w-full text-sm text-destructive">{{ promoteError }}</p>
-                <p v-if="bulkDeleteError" class="w-full text-sm text-destructive">{{ bulkDeleteError }}</p>
-                <p v-if="diffError" class="w-full text-sm text-destructive">{{ diffError }}</p>
+                <p v-if="promoteError" role="alert" class="w-full text-sm text-destructive">{{ promoteError }}</p>
+                <p v-if="bulkDeleteError" role="alert" class="w-full text-sm text-destructive">{{ bulkDeleteError }}</p>
+                <p v-if="diffError" role="alert" class="w-full text-sm text-destructive">{{ diffError }}</p>
               </div>
 
               <div v-if="showDiff" class="mb-4 space-y-2 rounded-md border p-3">

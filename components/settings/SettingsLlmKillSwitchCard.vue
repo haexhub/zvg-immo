@@ -45,7 +45,7 @@ onMounted(load)
       </p>
 
       <div v-if="error" class="flex items-center gap-2">
-        <p class="text-sm text-destructive">{{ error }}</p>
+        <p role="alert" class="text-sm text-destructive">{{ error }}</p>
         <Button v-if="!loaded" type="button" size="sm" variant="outline" @click="load">
           {{ $t('settings.llmKillSwitch.retry') }}
         </Button>

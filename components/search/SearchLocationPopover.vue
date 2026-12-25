@@ -120,7 +120,7 @@ function pickRecent(entry: { label: string; query: Record<string, string> }): vo
         <MapPin class="h-4 w-4 shrink-0 text-muted-foreground" />
         {{ geoPending ? $t('searchBar.location.nearbyPending') : $t('searchBar.location.nearby') }}
       </button>
-      <p v-if="geoError" class="px-2 text-xs text-destructive">{{ geoError }}</p>
+      <p v-if="geoError" role="alert" class="px-2 text-xs text-destructive">{{ geoError }}</p>
       <button
         v-for="c in suggestedCountries"
         :key="c.code"
