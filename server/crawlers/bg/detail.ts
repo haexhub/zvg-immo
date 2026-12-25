@@ -1,7 +1,10 @@
 import type { Attachment, Auction } from '~/types/auction'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import type { DocumentIdentity } from '~/server/utils/raw-archive'
+import { parseRoomCount } from '../bcpea/text'
+import { areasForCategory } from './category-areas'
 import { BG_API_BASE, UA } from './constants'
+import { stripBgHtml } from './text'
 
 interface BgAttachmentBlob {
   fileType: string | null
@@ -16,11 +19,31 @@ interface BgAttachment {
 
 interface BgItem {
   identifier: string | null
+  /** "<category> / <area in m²>[ / <material>][ / <identifier>]" */
+  title: string | null
+  description: string | null
 }
 
 interface BgDetail {
   items: BgItem[] | null
   attachments: BgAttachment[] | null
+}
+
+/** Category and area of the announced object. Skipped for several objects:
+ *  one auction then has no single size. */
+function applyItemFacts(auction: Auction, items: BgItem[]): void {
+  if (items.length !== 1) return
+  const [category, areaText] = (items[0]!.title ?? '').split(' / ')
+  const area = Number(areaText)
+  if (!category || !Number.isFinite(area) || area <= 0) return
+  const areas = areasForCategory({
+    category,
+    area,
+    description: stripBgHtml(items[0]!.description).replace(/^[\s\S]*?Описание:\s*/, ''),
+  })
+  auction.sourceLivingAreaSqm = areas.living
+  auction.sourceLandAreaSqm = areas.land
+  auction.sourceRooms = parseRoomCount(category)
 }
 
 const IMAGE_EXT_RE = /^(jpe?g|png|webp)$/i
@@ -76,6 +99,8 @@ export async function enrichOne(auction: Auction): Promise<void> {
     auction.thumbnailUrl = photoUrls[0] ?? null
   }
   if (attachments.length > 0) auction.attachments = attachments
+
+  applyItemFacts(auction, d.items ?? [])
 
   // Cadastral identifiers are only ever in the detail response's `items`,
   // never in the list/description text — appended once, not on every rerun.
