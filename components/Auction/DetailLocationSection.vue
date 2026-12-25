@@ -101,7 +101,7 @@ const {
 
 <template>
   <section class="mt-8 space-y-5">
-    <h2 class="text-lg font-semibold">{{ $t('objektDetail.location') }}</h2>
+    <h2 class="text-2xl font-semibold tracking-tight">{{ $t('objektDetail.location') }}</h2>
     <template v-if="auction.lat != null && auction.lng != null">
       <AuctionDetailMap
         :lat="auction.lat"
