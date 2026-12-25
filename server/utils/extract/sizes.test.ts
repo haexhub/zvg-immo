@@ -427,3 +427,12 @@ describe('"fläche gesamt" is not a plot label inside a compound', () => {
     expect(findLandAreaSqm('Grundstücksgröße gesamt 1.220 m², Wohnfläche gesamt ca. 130 m²')).toBe(1220)
   })
 })
+
+describe('Swedish plot "storlek"', () => {
+  it('reads "Fastighetens storlek" as the plot, not as living area', () => {
+    const text = 'Fastighetens storlek är ca. 1488 m².'
+    expect(findLandAreaSqm(text)).toBe(1488)
+    expect(findLivingAreaSqm(text)).toBeNull()
+    expect(findLivingAreaSqm('Storlek: 105 kvm')).toBe(105)
+  })
+})

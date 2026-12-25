@@ -6,7 +6,7 @@ function makeResponse(overrides: Partial<ApiEntry> = {}): ApiResponse {
     entry: {
       id: 123456,
       slug: 'kerrostaloasunto-helsinki',
-      title: 'Kerrostaloasunto',
+      title: '',
       categoryName: 'Kerrostaloasunto',
       description: null,
       location: 'Helsinki',
@@ -51,6 +51,19 @@ describe('mapDetail', () => {
     expect(a.startingBid).toBeNull()
   })
 
+  it('reports no market value for a start price or running bid', () => {
+    const a = mapDetail('123456', makeResponse(), 'fi-huutokaupat')
+    expect(a.marketValueEur).toBeNull()
+    expect(a.marketValueText).toBeNull()
+  })
+
+  it('reads sizes from the headline and keeps it in the description', () => {
+    const response = makeResponse({ title: 'Asunto-osake 3h+k (72 m²)', categoryName: 'Asunnot' })
+    const a = mapDetail('123456', response, 'fi-huutokaupat')
+    expect(a.description).toBe('Asunto-osake 3h+k (72 m²)')
+    expect([a.sourceLivingAreaSqm, a.sourceRooms]).toEqual([72, 3])
+  })
+
   it('stores the end as the Finnish clock time, not as the UTC instant', () => {
     expect(mapDetail('123456', makeResponse(), 'fi-huutokaupat').auctionDateIso).toBe('2026-08-15T18:00:00')
   })
@@ -80,6 +93,21 @@ describe('fetchAllListings', () => {
     const result = await fetchAllListings('fi-huutokaupat')
     expect(result.auctions.map((a) => [a.externalId, a.authority])).toEqual([['1', 'Ulosottolaitos'], ['2', 'Ulosottolaitos']])
     expect(result.complete).toBe(true)
+  })
+
+  it('repeats a rate-limited detail call', async () => {
+    vi.useFakeTimers()
+    const responses = [new Response('', { status: 429 }), Response.json(makeResponse({ id: 1 }))]
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('sivu=1')) return new Response('<a href="/kohde/1/a/"></a>')
+      return url.includes('sivu=') ? new Response('') : responses.shift()!
+    }))
+    const run = fetchAllListings('fi-huutokaupat')
+    await vi.runAllTimersAsync()
+    const result = await run
+    expect(result.auctions).toHaveLength(1)
+    expect(result.complete).toBe(true)
+    vi.useRealTimers()
   })
 
   it('reports an incomplete run when a detail call fails or returns no entry', async () => {
