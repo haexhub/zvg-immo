@@ -210,7 +210,10 @@ function buildDescription(a: OfferAttributes): string | null {
 function dropCategoryDuplicates(auctions: Auction[]): Auction[] {
   const byProperty = new Map<string, Auction>()
   for (const auction of [...auctions].sort((a, b) => Number(a.externalId) - Number(b.externalId))) {
-    const key = JSON.stringify([auction.title, auction.address, auction.marketValueEur, auction.sourceLandAreaSqm])
+    const key = JSON.stringify([
+      auction.title, auction.address, auction.marketValueEur,
+      auction.sourceLandAreaSqm, auction.sourceLivingAreaSqm, auction.sourceRooms,
+    ])
     if (!byProperty.has(key)) byProperty.set(key, auction)
   }
   const kept = new Set(byProperty.values())

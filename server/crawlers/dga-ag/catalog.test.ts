@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { findCatalogEntry, parseCatalogEntry } from './catalog'
+import { describe, expect, it, vi } from 'vitest'
+import { findCatalogEntry, parseCatalogEntry, readCatalogPages } from './catalog'
 
 // Trimmed `pdftotext -layout` output of a catalog page holding two objects.
 const PAGE = `
@@ -55,5 +55,14 @@ describe('findCatalogEntry', () => {
   it('does not report the whole parcel as the land of a flat', () => {
     const entry = findCatalogEntry(PAGE, { title: null, address: '09337 Hohenstein-Ernstthal', startingBid: 98000 })
     expect(parseCatalogEntry(entry!, 'Vermietete Eigentumswohnung')).toMatchObject({ landAreaSqm: null, livingAreaSqm: 95 })
+  })
+})
+
+describe('readCatalogPages', () => {
+  it('does not follow a catalog link to another host', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    await expect(readCatalogPages('http://169.254.169.254/user_upload/api/kataloge/x.pdf#page=1')).rejects.toThrow('foreign host')
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
   })
 })

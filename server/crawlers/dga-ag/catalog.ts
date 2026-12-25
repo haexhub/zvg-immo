@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { parseAreaValue } from '~/server/utils/extract/sizes'
-import { UA } from './constants'
+import { readCappedBody } from '~/server/utils/extract/public-fetch'
+import { BASE_URL, UA } from './constants'
 
 // The public auction catalogs are the only anonymous source for plot size,
 // living area, year built and the object description; detail pages only carry
@@ -13,6 +14,7 @@ import { UA } from './constants'
 const exec = promisify(execFile)
 const FETCH_TIMEOUT_MS = 60_000
 const CACHE_TTL_MS = 30 * 60_000
+const MAX_CATALOG_BYTES = 150 * 1024 * 1024
 /** Entries of single-object pages run over up to three pages. */
 const PAGES_PER_ENTRY = 3
 
@@ -97,9 +99,17 @@ export function parseCatalogEntry(entry: string, title: string | null): CatalogF
 const downloads = new Map<string, { at: number; bytes: Promise<Buffer> }>()
 
 async function download(url: string): Promise<Buffer> {
-  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+  // The link comes from the crawled page: never follow it to another host.
+  if (new URL(url).origin !== BASE_URL) throw new Error(`dga-ag.de catalog on a foreign host: ${url}`)
+  const res = await fetch(url, {
+    headers: { 'User-Agent': UA },
+    redirect: 'error',
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  })
   if (!res.ok) throw new Error(`dga-ag.de catalog HTTP ${res.status} for ${url}`)
-  return Buffer.from(await res.arrayBuffer())
+  const bytes = await readCappedBody(res, MAX_CATALOG_BYTES)
+  if (!bytes) throw new Error(`dga-ag.de catalog is empty or too large: ${url}`)
+  return bytes
 }
 
 /** One download serves all objects of a catalog within a run. */
