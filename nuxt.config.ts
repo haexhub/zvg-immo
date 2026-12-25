@@ -373,7 +373,7 @@ export default defineNuxtConfig({
       // rate-limit concern; unlike the two importers above, this is a plain
       // unpaginated fetch, not a multi-minute crawl.
       '30 5 1 * *': ['import-eurostat-tourism-nuts-cache'],
-      // Daily at a quiet hour: move ended auctions' cached photos into the
+      // Daily at a quiet hour: move cached photos of ended or vanished auctions into the
       // images bucket and drop the local copies (server/tasks/offload-images.ts).
       // The local image cache is by far the largest thing on the server volume,
       // and it only ever grows — every past auction keeps its photos forever.

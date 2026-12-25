@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getPool } from '../utils/db'
-import { imagesBucketConfigured, uploadImage } from '../utils/image-storage'
+import { imagePublicUrl, imagesBucketConfigured, uploadImage } from '../utils/image-storage'
 
 vi.mock('../utils/db', () => ({ getPool: vi.fn() }))
 vi.mock('../utils/image-storage', () => ({
+  imagePublicUrl: vi.fn(() => 'https://bucket.test/probe'),
   imagesBucketConfigured: vi.fn(() => true),
   uploadImage: vi.fn(async () => true),
 }))
@@ -152,6 +153,9 @@ describe('runOffloadImages', () => {
     expect(offloadInactiveReason()).toContain('NUXT_IMAGES_BUCKET')
 
     vi.mocked(imagesBucketConfigured).mockReturnValue(true)
+    vi.mocked(imagePublicUrl).mockReturnValueOnce(null)
+    expect(offloadInactiveReason()).toContain('NUXT_PUBLIC_SUPABASE_URL')
+
     vi.mocked(getPool).mockReturnValue(null)
     expect(offloadInactiveReason()).toContain('keine Datenbank')
 
