@@ -38,11 +38,11 @@ const colorClass = computed(() => {
         {{ expanded ? $t('settings.messageDetails.hide') : $t('settings.messageDetails.show', { count: entries.length }) }}
       </ShadcnButton>
     </div>
-    <textarea
+    <ShadcnTextarea
       v-if="isLong && expanded"
       readonly
-      :value="detailText"
-      class="h-48 w-full resize-none overflow-y-auto rounded-md border bg-muted/30 p-2 font-mono text-xs"
+      :model-value="detailText"
+      class="h-48 resize-none overflow-y-auto bg-muted/30 p-2 font-mono text-xs md:text-xs"
     />
   </div>
 </template>

@@ -68,7 +68,7 @@ const compactText = computed(() => (props.hasValue ? props.summary : props.label
         </template>
       </button>
     </ShadcnSheetTrigger>
-    <ShadcnSheetContent side="bottom" class="h-dvh max-h-dvh w-full gap-0 rounded-none border-t-0 p-0">
+    <ShadcnSheetContent :close-label="$t('common.close')" side="bottom" class="h-dvh max-h-dvh w-full gap-0 rounded-none border-t-0 p-0">
       <ShadcnSheetHeader class="border-b">
         <ShadcnSheetTitle>{{ label }}</ShadcnSheetTitle>
       </ShadcnSheetHeader>
