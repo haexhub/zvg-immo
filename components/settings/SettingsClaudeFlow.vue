@@ -159,7 +159,7 @@ onMounted(refreshStatus)
           <Button type="button" :disabled="actionPending || !codeInput.trim()" @click="submitCode">
             {{ actionPending ? $t('settings.claude.submittingCode') : $t('settings.claude.confirm') }}
           </Button>
-          <Button type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-white" :disabled="actionPending" @click="resetFlow">
+          <Button type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground" :disabled="actionPending" @click="resetFlow">
             {{ $t('settings.claude.cancel') }}
           </Button>
         </div>
@@ -176,16 +176,16 @@ onMounted(refreshStatus)
       </div>
 
       <div v-else-if="status.state === 'error'" class="space-y-3">
-        <p class="text-sm text-destructive">
+        <p role="alert" class="text-sm text-destructive">
           {{ status.errorMessage || $t('settings.claude.genericError') }}
         </p>
-        <Button type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-white" :disabled="actionPending" @click="resetFlow">
+        <Button type="button" variant="outline" class="border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground" :disabled="actionPending" @click="resetFlow">
           {{ $t('settings.claude.retry') }}
         </Button>
       </div>
     </template>
 
-    <p v-if="claudeError" class="text-sm text-destructive border-t pt-3">
+    <p v-if="claudeError" role="alert" class="text-sm text-destructive border-t pt-3">
       {{ claudeError }}
     </p>
   </div>

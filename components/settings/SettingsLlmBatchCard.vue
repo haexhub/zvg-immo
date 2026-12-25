@@ -30,7 +30,7 @@ onMounted(loadLlmBatchJobs)
       <p class="text-sm text-muted-foreground">
         {{ $t('settings.llmBatch.description') }}
       </p>
-      <p v-if="llmBatchJobsError" class="text-sm text-destructive">{{ llmBatchJobsError }}</p>
+      <p v-if="llmBatchJobsError" role="alert" class="text-sm text-destructive">{{ llmBatchJobsError }}</p>
 
       <div v-if="llmBatchJobs?.reprocessStatus" class="text-sm space-y-1">
         <p v-if="llmBatchJobs.reprocessStatus.status === 'running'">
@@ -54,7 +54,7 @@ onMounted(loadLlmBatchJobs)
           :text="$t('settings.llmBatch.reprocessLastWarning', { message: llmBatchJobs.reprocessStatus.lastWarning })"
           variant="warning"
         />
-        <p v-if="llmBatchJobs.reprocessStatus.lastResult?.llmErrors" class="text-destructive">
+        <p v-if="llmBatchJobs.reprocessStatus.lastResult?.llmErrors" role="alert" class="text-destructive">
           {{ $t('settings.llmBatch.reprocessLlmErrors', { count: llmBatchJobs.reprocessStatus.lastResult.llmErrors }) }}
         </p>
         <p v-if="llmBatchJobs.reprocessStatus.lastResult?.rulesFalsified" class="text-muted-foreground">

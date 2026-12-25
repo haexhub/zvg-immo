@@ -142,7 +142,7 @@ onMounted(loadLawyers)
         {{ $t('settings.lawyers.description') }}
       </p>
 
-      <p v-if="lawyersError" class="text-sm text-destructive">{{ lawyersError }}</p>
+      <p v-if="lawyersError" role="alert" class="text-sm text-destructive">{{ lawyersError }}</p>
 
       <Table v-if="lawyers.length" class="min-w-[640px]">
         <TableHeader>

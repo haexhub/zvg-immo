@@ -9,7 +9,7 @@ const emit = defineEmits<{ submit: [] }>()
 </script>
 
 <template>
-  <Card class="mx-auto max-w-2xl">
+  <Card class="mx-auto max-w-sm">
     <CardHeader>
       <CardTitle>{{ $t('settings.login.title') }}</CardTitle>
     </CardHeader>
@@ -23,7 +23,7 @@ const emit = defineEmits<{ submit: [] }>()
           :placeholder="$t('settings.login.passwordPlaceholder')"
           :disabled="pending"
         />
-        <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+        <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
         <Button type="submit" class="w-full" :disabled="pending || !password">
           {{ pending ? $t('settings.login.submitting') : $t('settings.login.submit') }}
         </Button>

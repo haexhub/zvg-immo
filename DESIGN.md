@@ -113,6 +113,7 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 | Map drawing, layers, legends and controls (`components/Auction/Map.client.vue`, `DetailMap.client.vue`, `DetailMapLegend.vue`, `DetailMapMeasureControl.vue`, `MapBaseLayerToggle.vue`, `TourismLegend.vue`, `TourismVisitorLegend.vue`) | literal colours and raw form elements | colours must match the map drawing; controls sit on the map |
 | Favourite heart (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`) | a red palette class | a recognised symbol, not a state |
 | Logo (`components/site/SiteHeader.vue`, `pages/index.vue`) | an amber palette class | the brand colour |
+| Full-screen photo view (`components/Auction/PhotoGallery.vue`) | a dark backdrop and white controls, in both themes | photos are judged against a dark surface |
 | Title of the auction detail page | a larger `CardTitle` | it is the subject of the page |
 | Auction detail page | a content width of `max-w-7xl` | map and sections sit side by side |
 

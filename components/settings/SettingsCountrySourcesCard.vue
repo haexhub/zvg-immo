@@ -72,7 +72,7 @@ onMounted(loadCountrySources)
       <h3 class="text-sm font-semibold">{{ $t('settings.sources.title') }}</h3>
       <p class="mt-1 text-sm text-muted-foreground">{{ $t('settings.sources.description') }}</p>
     </div>
-    <p v-if="countrySourcesError" class="text-sm text-destructive">{{ countrySourcesError }}</p>
+    <p v-if="countrySourcesError" role="alert" class="text-sm text-destructive">{{ countrySourcesError }}</p>
     <p v-if="countrySourcesSaved" class="text-sm text-success">{{ $t('settings.sources.saved') }}</p>
     <form class="space-y-3" @submit.prevent="saveCountrySources">
       <div class="max-h-80 overflow-y-auto rounded-md border divide-y">

@@ -45,7 +45,7 @@ onMounted(load)
     </CardHeader>
     <CardContent class="space-y-4">
       <p class="text-sm text-muted-foreground">{{ $t('settings.llmCost.description') }}</p>
-      <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+      <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
 
       <div class="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
         <div class="border rounded-md p-3">

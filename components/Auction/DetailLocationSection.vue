@@ -101,7 +101,7 @@ const {
 
 <template>
   <section class="mt-8 space-y-5">
-    <h2 class="text-2xl font-semibold tracking-tight">{{ $t('objektDetail.location') }}</h2>
+    <h2 class="text-lg font-semibold">{{ $t('objektDetail.location') }}</h2>
     <template v-if="auction.lat != null && auction.lng != null">
       <AuctionDetailMap
         :lat="auction.lat"
@@ -124,13 +124,13 @@ const {
               </div>
               <div v-if="locationQuality.strengths.length || locationQuality.weaknesses.length" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div v-if="locationQuality.strengths.length" class="rounded-md border bg-success/10 p-3">
-                  <h3 class="text-xs font-semibold uppercase tracking-wide text-success">{{ $t('objektDetail.locationStrengths') }}</h3>
+                  <h3 class="text-sm font-semibold uppercase tracking-wide text-success">{{ $t('objektDetail.locationStrengths') }}</h3>
                   <ul class="mt-2 list-disc list-inside space-y-1 text-xs text-success">
                     <li v-for="(item, i) in locationQuality.strengths" :key="i">{{ locationSignalLabel(item) }}</li>
                   </ul>
                 </div>
                 <div v-if="locationQuality.weaknesses.length" class="rounded-md border bg-warning/10 p-3">
-                  <h3 class="text-xs font-semibold uppercase tracking-wide text-warning">{{ $t('objektDetail.locationWeaknesses') }}</h3>
+                  <h3 class="text-sm font-semibold uppercase tracking-wide text-warning">{{ $t('objektDetail.locationWeaknesses') }}</h3>
                   <ul class="mt-2 list-disc list-inside space-y-1 text-xs text-warning">
                     <li v-for="(item, i) in locationQuality.weaknesses" :key="i">{{ locationSignalLabel(item) }}</li>
                   </ul>
@@ -142,7 +142,7 @@ const {
           <DetailSectionCard :title="$t('objektDetail.nearbyPlaces')">
             <div class="space-y-5">
               <div>
-                <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.nearbyPlacesTitle') }}</h3>
+                <h3 class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.nearbyPlacesTitle') }}</h3>
                 <ul v-if="nearbyPlaces.length" class="divide-y rounded-md border text-sm">
                   <li
                     v-for="place in nearbyPlaces"
@@ -165,7 +165,7 @@ const {
               </div>
 
               <div v-if="locationMobility" class="space-y-3">
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.mobilityTitle') }}</h3>
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.mobilityTitle') }}</h3>
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div>
                     <dt class="text-xs uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.publicTransport') }}</dt>
@@ -259,7 +259,7 @@ const {
                 </div>
               </dl>
               <div v-if="heavyIndustrySites.length" class="space-y-2">
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                   {{ $t('objektDetail.nearbyIndustrialSitesTitle') }}
                 </h3>
                 <ul class="divide-y rounded-md border text-sm">
@@ -277,7 +277,7 @@ const {
                 </ul>
               </div>
               <div v-if="reportedNoise.length" class="space-y-2">
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                   {{ $t('objektDetail.reportedNoiseTitle') }}
                 </h3>
                 <ul class="divide-y rounded-md border text-sm">
@@ -295,7 +295,7 @@ const {
                 </p>
               </div>
               <div v-if="airQuality" class="space-y-2">
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                   {{ $t('objektDetail.airQualityTitle') }}
                 </h3>
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -372,7 +372,7 @@ const {
           <DetailSectionCard v-if="locationAmenities.length || neighborhoodContext" :title="$t('objektDetail.dailyNeedsNeighborhoodTitle')">
             <div class="space-y-5">
               <div v-if="locationAmenities.length" class="space-y-3">
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.dailyNeedsTitle') }}</h3>
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.dailyNeedsTitle') }}</h3>
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div v-for="item in locationAmenities" :key="item.kind">
                     <dt class="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground">
@@ -386,7 +386,7 @@ const {
               </div>
 
               <div v-if="neighborhoodContext" class="space-y-3">
-                <h3 class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.neighborhoodSignalsTitle') }}</h3>
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.neighborhoodSignalsTitle') }}</h3>
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                   <div>
                     <dt class="text-xs uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.settlementPattern') }}</dt>

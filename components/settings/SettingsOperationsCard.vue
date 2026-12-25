@@ -93,13 +93,13 @@ onUnmounted(() => {
     </CardHeader>
     <CardContent class="space-y-5">
       <p class="text-sm text-muted-foreground">{{ $t('settings.operations.description') }}</p>
-      <p v-if="loadError" class="text-sm text-destructive">{{ loadError }}</p>
+      <p v-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
 
       <template v-if="status">
-        <div class="grid gap-5 lg:grid-cols-2">
+        <div class="grid gap-5 md:grid-cols-2">
           <section class="space-y-3 rounded-lg border p-4">
             <div class="flex items-center justify-between gap-3">
-              <h3 class="font-medium">{{ $t('settings.operations.app') }}</h3>
+              <h3 class="text-sm font-semibold">{{ $t('settings.operations.app') }}</h3>
               <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="migrationBadgeClass(status.app.migration.status)">
                 {{ $t(`settings.operations.status.${status.app.migration.status}`) }}
               </span>
@@ -116,21 +116,21 @@ onUnmounted(() => {
               <dt class="text-muted-foreground">{{ $t('settings.operations.migrationUpdated') }}</dt>
               <dd>{{ formatDate(status.app.migration.updatedAt) }}</dd>
             </dl>
-            <p v-if="status.app.migration.error" class="break-words rounded-md bg-destructive/10 p-2 text-sm text-destructive">
+            <p v-if="status.app.migration.error" role="alert" class="break-words rounded-md bg-destructive/10 p-2 text-sm text-destructive">
               {{ status.app.migration.error }}
             </p>
           </section>
 
           <section class="space-y-3 rounded-lg border p-4">
             <div class="flex items-center justify-between gap-3">
-              <h3 class="font-medium">{{ $t('settings.operations.host') }}</h3>
+              <h3 class="text-sm font-semibold">{{ $t('settings.operations.host') }}</h3>
               <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="hostBadgeClass()">
                 {{ $t(`settings.operations.status.${isHostHealthy() ? 'healthy' : 'attention'}`) }}
               </span>
             </div>
             <p v-if="!status.host.available" class="text-sm text-muted-foreground">{{ $t('settings.operations.unavailable') }}</p>
             <template v-else>
-              <p v-if="isHostReportStale(status.host.reportedAt)" class="flex items-center gap-2 text-sm text-destructive">
+              <p v-if="isHostReportStale(status.host.reportedAt)" role="alert" class="flex items-center gap-2 text-sm text-destructive">
                 <AlertTriangle class="h-4 w-4 shrink-0" /> {{ $t('settings.operations.stale') }}
               </p>
               <dl class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 text-sm">
@@ -152,9 +152,9 @@ onUnmounted(() => {
         </div>
 
         <section class="space-y-2">
-          <h3 class="font-medium">{{ $t('settings.operations.recentFailures') }}</h3>
+          <h3 class="text-sm font-semibold">{{ $t('settings.operations.recentFailures') }}</h3>
           <p v-if="status.host.recentFailures.length === 0" class="text-sm text-muted-foreground">{{ $t('settings.operations.noFailures') }}</p>
-          <ul v-else class="space-y-2">
+          <ul v-else role="alert" class="space-y-2">
             <li v-for="(failure, index) in status.host.recentFailures" :key="index" class="break-words rounded-md bg-destructive/10 p-2 text-sm text-destructive">
               {{ failure }}
             </li>

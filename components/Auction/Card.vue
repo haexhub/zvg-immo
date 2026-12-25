@@ -128,7 +128,7 @@ const isGallery = useMediaQuery('(min-width: 640px)')
     >
       <div
         class="relative rounded-2xl overflow-hidden"
-        :class="{ 'ring-2 ring-amber-500': props.active }"
+        :class="{ 'ring-2 ring-primary': props.active }"
       >
         <Swiper
           v-if="isMounted && isGallery && props.auction.galleryUrls.length > 0"

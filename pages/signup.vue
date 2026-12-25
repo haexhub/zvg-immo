@@ -61,7 +61,7 @@ async function onSubmit(): Promise<void> {
           autocomplete="new-password"
         />
       </div>
-      <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+      <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
       <Button type="submit" :disabled="pending" class="w-full">
         {{ pending ? $t('auth.signup.submitting') : $t('auth.signup.submit') }}
       </Button>

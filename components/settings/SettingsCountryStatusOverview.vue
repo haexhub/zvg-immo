@@ -346,8 +346,8 @@ onBeforeUnmount(() => clearTimeout(filterTimer))
       </Button>
     </div>
 
-    <p v-if="loadError" class="text-sm text-destructive">{{ loadError }}</p>
-    <p v-if="actionError" class="text-sm text-destructive">{{ actionError }}</p>
+    <p v-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
+    <p v-if="actionError" role="alert" class="text-sm text-destructive">{{ actionError }}</p>
     <p v-if="!pending && countryCodes.length === 0" class="text-sm text-muted-foreground">{{ $t('settings.crawlStatus.empty') }}</p>
 
     <Card>
@@ -368,7 +368,7 @@ onBeforeUnmount(() => clearTimeout(filterTimer))
         <SettingsDailyStatusSnapshot :country="country" :snapshots="dailySnapshots" class="mb-4" />
         <Card class="overflow-visible">
           <CardContent class="space-y-5">
-            <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-5">
               <section v-for="kind in (['crawl', 'llm'] as const)" :key="kind" class="flex min-w-0 flex-col rounded-lg border bg-muted/15 p-4">
                 <h3 class="mb-3 text-sm font-semibold">
                   {{ kind === 'crawl' ? $t('settings.crawlStatus.title') : $t('settings.llmStatus.title') }}
@@ -452,7 +452,7 @@ onBeforeUnmount(() => clearTimeout(filterTimer))
                     </div>
                     <span class="text-xs text-muted-foreground">{{ $t('settings.countryOverview.filterHint') }}</span>
                   </div>
-                  <p v-if="listError" class="mb-3 text-sm text-destructive">{{ listError }}</p>
+                  <p v-if="listError" role="alert" class="mb-3 text-sm text-destructive">{{ listError }}</p>
                   <Loader2 v-if="listPending" class="m-4 h-5 w-5 animate-spin text-muted-foreground" />
                   <template v-else>
                     <p v-if="list.items.length === 0" class="text-sm text-muted-foreground">{{ $t('settings.statusOverview.listEmpty') }}</p>

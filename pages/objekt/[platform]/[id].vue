@@ -174,7 +174,7 @@ useHead(() => ({
     </div>
 
     <p v-if="pending" class="py-12 text-center text-muted-foreground">{{ $t('objektDetail.loading') }}</p>
-    <p v-else-if="error || !a" class="py-12 text-center text-destructive">
+    <p v-else-if="error || !a" role="alert" class="py-12 text-center text-destructive">
       {{ error?.statusMessage || error?.message || $t('objektDetail.notFound') }}
     </p>
 
@@ -259,7 +259,7 @@ useHead(() => ({
       <footer class="mt-10 border-t pt-6 text-sm leading-relaxed text-foreground/80">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 class="text-base font-semibold text-foreground">{{ $t('objektDetail.sourcesDisclaimerTitle') }}</h2>
+            <h2 class="text-lg font-semibold text-foreground">{{ $t('objektDetail.sourcesDisclaimerTitle') }}</h2>
             <p class="mt-1 max-w-3xl">{{ $t('objektDetail.sourcesDisclaimerText') }}</p>
           </div>
           <Button v-if="a.pdfUrlUpstream" as-child variant="outline" size="sm" class="shrink-0">

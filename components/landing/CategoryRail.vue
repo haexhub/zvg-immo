@@ -12,9 +12,9 @@ defineProps<{
     <div class="mb-3 flex items-baseline justify-between gap-3 px-1">
       <div>
         <NuxtLink v-if="to" :to="to" class="hover:underline">
-          <h2 class="text-xl font-semibold tracking-tight sm:text-2xl">{{ title }}</h2>
+          <h2 class="text-lg font-semibold">{{ title }}</h2>
         </NuxtLink>
-        <h2 v-else class="text-xl font-semibold tracking-tight sm:text-2xl">{{ title }}</h2>
+        <h2 v-else class="text-lg font-semibold">{{ title }}</h2>
         <p v-if="subtitle" class="text-sm text-muted-foreground">{{ subtitle }}</p>
       </div>
       <NuxtLink v-if="to" :to="to" class="shrink-0 text-sm font-medium text-muted-foreground hover:text-foreground">

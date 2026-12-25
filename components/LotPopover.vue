@@ -143,7 +143,7 @@ const swiperModules = [Navigation, Pagination, Keyboard]
       </Swiper>
     </div>
     <div v-else-if="loading" class="mb-2 flex h-40 items-center justify-center rounded-md bg-muted text-muted-foreground">{{ t('lotPopover.loadingPhotos') }}</div>
-    <p v-else-if="loadError" class="mb-2 text-destructive">{{ loadError }}</p>
+    <p v-else-if="loadError" role="alert" class="mb-2 text-destructive">{{ loadError }}</p>
     <img
       v-else
       src="/images/no-photo.svg"

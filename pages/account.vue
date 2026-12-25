@@ -66,7 +66,7 @@ function formatDate(iso: string): string {
 
       <template v-if="checked">
         <section class="space-y-3">
-          <h2 class="text-base font-semibold">{{ $t('account.watchlist.title') }}</h2>
+          <h2 class="text-lg font-semibold">{{ $t('account.watchlist.title') }}</h2>
           <p v-if="watchlistError" class="text-sm text-destructive" role="alert">{{ watchlistError }}</p>
           <p v-if="watchlist.length === 0 && !watchlistError" class="text-sm text-muted-foreground">
             {{ $t('account.watchlist.empty') }}
