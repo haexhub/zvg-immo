@@ -29,16 +29,17 @@ A search for foreclosure auctions across Europe: list, map and detail pages for 
 | `muted`, `muted-foreground` | skeletons, hints and secondary text |
 | `destructive` | errors, cancelled auctions, deleting |
 | `border`, `input`, `ring` | outlines, field borders, focus ring |
-| `chart-1` … `chart-5` | data series only |
+| `chart-1` … `chart-5` | data series only; unused so far |
 | `sidebar-*` | shadcn defaults, unused so far |
 
 - **Success and warning have no token.** Success uses emerald or green palette classes (`pages/login.vue`, most cards in `components/settings/`), warnings use amber (`components/settings/SettingsOperationsCard.vue`, `components/Auction/DetailLocationSection.vue`). [OPEN: Add `success` and `warning` tokens and replace the palette classes?]
 - The favourite heart is a red palette class (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`). [OPEN: Own token, `destructive`, or an exception?]
 - Map layers and legends use literal colours that must match the map drawing. [OPEN: Confirm as an exception?]
+- Palette classes also appear outside maps, without a token (`components/LotPopover.vue`, `components/Auction/DetailOverviewSections.vue`, `components/Auction/LeisureTourismProfiles.vue`). [OPEN: Replace them with tokens, or name exceptions?]
 
 ## 3. Typography
 
-System UI font, set in `assets/css/tailwind.css`. Body and form text use `text-sm`, hints and metadata `text-xs`, both with `text-muted-foreground` when secondary.
+System UI font, set in `assets/css/tailwind.css`. Body and form text use `text-sm`, hints and metadata `text-xs`, both with `text-muted-foreground` when secondary. The sections of the auction detail page are an exception: `.detail-section-card` in `assets/css/tailwind.css` sets their text sizes and a stronger secondary colour.
 [OPEN: Which heading sizes are the rule for page, section and card titles?]
 
 ## 4. Components
@@ -88,7 +89,7 @@ A page uses one of these layouts and defines no outer structure of its own.
 - **Wrong input**: text below the form or field. [OPEN: Validate while typing or on submit?]
 - **Loading and empty**: `Loader2` spinning for an action, `animate-pulse` placeholders for the result list (`components/Auction/ListPane.vue`), a centred muted text for an empty list.
 - **Destructive action**: confirmed with `window.confirm` (`components/settings/ArchiveBrowser.vue`, `SettingsLawyersCard.vue`, `SettingsLlmProfilesCard.vue`, `pages/admin/auktion/[platform]/[id].vue`). [OPEN: Keep the browser dialog or add a shared dialog?]
-- **Delete buttons** look different: variant `destructive` (`ArchiveBrowser.vue`, `pages/admin/auktion/[platform]/[id].vue`), or neutral turning red on hover (`SettingsLlmProfilesCard.vue`, `SettingsLlmAssignmentsCard.vue`, `pages/account.vue`). [OPEN: Which one is the rule?]
+- **Delete buttons** look different: variant `destructive` (`ArchiveBrowser.vue`, `pages/admin/auktion/[platform]/[id].vue`), or neutral turning red on hover (`SettingsLlmProfilesCard.vue`, `SettingsLlmAssignmentsCard.vue`, `SettingsLawyersCard.vue`, `pages/account.vue`). [OPEN: Which one is the rule?]
 - **Keyboard and focus**: shared components show the `ring` token on keyboard focus.
 
 ## 7. Do and don't
