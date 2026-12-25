@@ -1,8 +1,14 @@
 import { load } from 'cheerio'
 import type { Attachment, Auction } from '~/types/auction'
 import { findTotalLandAreaSqm } from '~/server/utils/extract/sizes'
-import { SE_BASE, COUNTRY, regionNameForKommun, regionNameForRegionCode } from './constants'
-import { extractFact, parseSekAmount, extractBody, parseStorlek, cleanCategory, cleanKronofogdenAddress, extractShowingAddress } from './text'
+import {
+  SE_BASE,
+  COUNTRY,
+  regionNameForKommun,
+  regionNameForPropertyDesignation,
+  regionNameForRegionCode,
+} from './constants'
+import { extractFact, parseSekAmount, extractBody, parseStorlek, parsePlotArea, cleanCategory, cleanKronofogdenAddress, extractShowingAddress } from './text'
 
 const DETAIL_CONCURRENCY = 4
 const ALL_LISTINGS_CACHE_MS = 5 * 60_000
@@ -198,7 +204,8 @@ function mapDetail(id: string, html: string, platformId: string): Auction | null
   const address = extractFact(html, 'Adress')
   const showingAddress = extractShowingAddress(html)
   const kommun = extractFact(html, 'Kommun')
-  const mappedRegion = regionNameForKommun(kommun)
+  const mappedRegion =
+    regionNameForKommun(kommun) ?? regionNameForPropertyDesignation(extractFact(html, 'Fastighetsbeteckning'))
   // Unmapped listings land in a pseudo-region that no per-län crawl picks up,
   // so they never appear; make that visible instead of dropping them silently.
   if (!mappedRegion) console.warn(`[se-kronofogden] ${id}: kommun ${JSON.stringify(kommun)} not mapped to a län`)
@@ -250,7 +257,9 @@ function mapDetail(id: string, html: string, platformId: string): Auction | null
   const tomtbeskrivning = extractFact(html, 'Tomtbeskrivning')
   const beskrivningFact = extractFact(html, 'Beskrivning')
   const body = extractBody(html)
-  const sourceLandAreaSqm = findTotalLandAreaSqm([tomtbeskrivning, beskrivningFact, body].filter(Boolean).join('\n'))
+  const sourceLandAreaSqm =
+    findTotalLandAreaSqm([tomtbeskrivning, beskrivningFact, body].filter(Boolean).join('\n')) ??
+    parsePlotArea(tomtbeskrivning ?? body)
   const description = [
     storlek ? `Storlek: ${storlek}` : null,
     byggar && byggar !== '0' ? `Byggår: ${byggar}` : null,

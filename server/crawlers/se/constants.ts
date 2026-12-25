@@ -377,6 +377,13 @@ export function regionNameForRegionCode(regionCode: string): string | null {
   return REGION_NAME_BY_CODE.get(regionCode.toLowerCase()) ?? null
 }
 
+/** A property designation starts with its Kommun ("Norrköping Kullerstads-Åby
+ *  1:197"), which covers listings whose Kommun fact is left empty. */
+export function regionNameForPropertyDesignation(designation: string | null | undefined): string | null {
+  const words = designation?.trim().split(/\s+/) ?? []
+  return regionNameForKommun(words.slice(0, 2).join(' ')) ?? regionNameForKommun(words[0])
+}
+
 export function regionNameForKommun(kommun: string | null | undefined): string | null {
   if (!kommun) return null
   const normalized = normalizeMunicipalityKey(stripMunicipalitySuffix(kommun))
