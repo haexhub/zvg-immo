@@ -1,3 +1,4 @@
+import { OSM_ATTACH_RUN_LIMIT } from '~/lib/run-limits'
 import type { Auction, HazardAssessment, LandValueBaseline, LocationContext, MarketComparison } from '~/types/auction'
 import { iterateAuctionRecords, readAuctionRecord, readAuctionRecordsByKeys } from '~/server/utils/auction-record'
 import { geocodeAddress } from '~/server/utils/geocode'
@@ -128,7 +129,7 @@ export async function runExternalEnrichmentTask(
 // Caps every invocation (cron or manual trigger) to a batch instead of a
 // full sweep, which measured ~16h — long enough that the next colliding
 // runExclusiveTask abort costs a whole day's progress, not a batch's.
-const DEFAULT_BATCH_LIMIT = 40
+const DEFAULT_BATCH_LIMIT = OSM_ATTACH_RUN_LIMIT
 // Auctions without a usable point never get a checkedAt, so they stay at the
 // front of orderByStaleness forever. Slicing the batch to exactly the limit
 // let ~40 of them fill every run (processed 0, skippedMissingCoordinates 40);

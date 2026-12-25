@@ -8,7 +8,7 @@ definePageMeta({ layout: 'settings' })
 
 const { t, locale } = useI18n()
 const countryLabel = useCountryLabel()
-const { status, pending, error, load, ensureLoaded, stageCounts } = useCountryStatus()
+const { status, pending, error, load, stageCounts } = useCountryStatus()
 const { sources, sortedSources, enabledCodes, pending: sourcesPending, error: sourcesError, load: loadSources, setEnabled } = useCountrySources()
 
 const onlyErrors = ref(false)
@@ -30,7 +30,7 @@ function stageLink(country: string, stage: StatusStage) {
   return { path: `/settings/countries/${country}`, query: countrySelectionQuery({ ...target, bucket: mostUrgentBucket(stageCounts(country, target)) }) }
 }
 
-onMounted(() => Promise.all([ensureLoaded(), loadSources()]))
+onMounted(loadSources)
 </script>
 
 <template>
@@ -54,7 +54,7 @@ onMounted(() => Promise.all([ensureLoaded(), loadSources()]))
     <template v-else-if="sources">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <Label class="flex items-center gap-2 font-normal">
-          <Checkbox v-model="onlyErrors" />
+          <Checkbox v-model="onlyErrors" :disabled="!status" />
           {{ $t('settings.countries.onlyErrors') }}
         </Label>
         <p class="text-xs text-muted-foreground">{{ $t('settings.sources.enabledCount', { enabled: enabledCodes.length, total: sources.length }) }}</p>
@@ -81,7 +81,7 @@ onMounted(() => Promise.all([ensureLoaded(), loadSources()]))
               <TableCell class="whitespace-normal">
                 <NuxtLink :to="stageLink(row.code, 'crawl').path" class="font-medium hover:underline">{{ row.label }}</NuxtLink>
                 <p class="text-xs text-muted-foreground" :title="row.platforms.map((platform) => platform.name).join(', ')">
-                  {{ $t('settings.countries.summary', { auctions: row.stages[0]!.counts.total.toLocaleString(locale), platforms: row.platforms.length }) }}
+                  {{ $t('settings.countries.summary', { auctions: status ? row.stages[0]!.counts.total.toLocaleString(locale) : '…', platforms: row.platforms.length }) }}
                 </p>
               </TableCell>
               <template v-if="row.enabled">

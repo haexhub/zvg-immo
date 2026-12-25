@@ -7,12 +7,12 @@ import { STATUS_STAGES } from '~/lib/settings-status'
 definePageMeta({ layout: 'settings' })
 
 const { locale } = useI18n()
-const { status, pending, error, load, ensureLoaded, totalCounts } = useCountryStatus()
+const { status, pending, error, load, totalCounts } = useCountryStatus()
 const { enabledCodes, error: sourcesError, load: loadSources } = useCountrySources()
 
 const totals = computed(() => STATUS_STAGES.map((stage) => ({ stage, counts: totalCounts(stage, enabledCodes.value) })))
 
-onMounted(() => Promise.all([ensureLoaded(), loadSources()]))
+onMounted(loadSources)
 </script>
 
 <template>
