@@ -78,11 +78,11 @@ async function login(): Promise<void> {
 
 async function loadOverview(): Promise<void> {
   overviewPending.value = true
-  overviewError.value = null
   try {
     overview.value = await $fetch<AuctionTechnicalOverview>(
       `/api/settings/auction/${encodeURIComponent(platform)}/${encodeURIComponent(id)}/technical`,
     )
+    overviewError.value = null
   } catch (err) {
     // Keep the last good overview: a single failed trial-poll tick must not
     // hide every card until the next successful refresh.

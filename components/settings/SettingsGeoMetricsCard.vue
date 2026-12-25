@@ -19,9 +19,9 @@ const rebuildStarted = ref(false)
 
 async function load(): Promise<void> {
   pending.value = true
-  loadError.value = null
   try {
     status.value = await $fetch<GeoMetricsStatus>('/api/settings/geo-metrics')
+    loadError.value = null
   } catch (err) {
     loadError.value = normalizeSettingsError(err, t('settings.geoMetrics.loadError'))
   } finally {

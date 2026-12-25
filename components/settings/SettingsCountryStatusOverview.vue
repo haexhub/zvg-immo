@@ -141,9 +141,9 @@ function osmSegments(country: string): StatusPieSegment[] {
 
 async function load(): Promise<void> {
   pending.value = true
-  loadError.value = null
   try {
     const data = await fetchCountryStatusOverview()
+    loadError.value = null
     counts.value = { crawl: data.crawl, llm: data.llm, translation: {} }
     translationByCountry.value = data.translation
     osmByCountry.value = Object.fromEntries(data.osm.map((country) => [country.code, country]))
@@ -176,7 +176,6 @@ async function loadList(): Promise<void> {
   if (!target) return
   const requestId = ++listRequestId
   listPending.value = true
-  listError.value = null
   try {
     const result = await $fetch<StatusList>(`/api/settings/${target.kind}-status/${target.country}`, {
       query: {
@@ -191,6 +190,7 @@ async function loadList(): Promise<void> {
     })
     if (requestId !== listRequestId) return
     list.value = result
+    listError.value = null
   } catch (err) {
     if (requestId !== listRequestId) return
     listError.value = normalizeSettingsError(err, t('settings.statusOverview.listLoadError'))

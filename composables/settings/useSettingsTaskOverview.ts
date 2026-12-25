@@ -174,9 +174,9 @@ export function useSettingsTaskOverview() {
     if (loadLlmBatchJobsInFlight) return loadLlmBatchJobsInFlight
     loadLlmBatchJobsInFlight = (async () => {
       llmBatchJobsPending.value = true
-      llmBatchJobsError.value = null
       try {
         llmBatchJobs.value = await $fetch<LlmBatchJobsOverview>('/api/settings/llm-batch-jobs', { cache: 'no-store' })
+        llmBatchJobsError.value = null
         if (!progressPollTimer && anyTrackedTaskRunning()) {
           startProgressPolling()
           // Running was already observed here, so no grace window is needed.
