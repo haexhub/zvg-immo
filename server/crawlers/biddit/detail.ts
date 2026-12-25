@@ -60,6 +60,7 @@ interface PropertyDestination {
 
 export interface DetailProperty {
   propertyId: string
+  propertyType?: string | null
   title?: LocalizedString | null
   description?: LocalizedString | null
   address?: AddressLike | null
@@ -315,7 +316,8 @@ export async function fetchDetail(referenceCode: string): Promise<DetailInfo | n
     lat: positive(prop?.geoLocation?.lat),
     lng: positive(prop?.geoLocation?.lng),
     sourceLivingAreaSqm: positive(prop?.rooms?.livingSurfaceArea),
-    sourceLandAreaSqm: positive(prop?.features?.terrainSurface),
+    // On an apartment this is the shared parcel (or repeats the living area).
+    sourceLandAreaSqm: prop?.propertyType === 'APARTMENT' ? null : positive(prop?.features?.terrainSurface),
   }
 }
 

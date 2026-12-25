@@ -1,3 +1,4 @@
+import { dropInlinePhotos } from '~/lib/inline-photos'
 import type { AuctionExtraction } from '~/types/auction'
 import { crawlAll, ensureEnabledCountriesLoaded, listRegions, platforms } from '~/server/crawlers/registry'
 import { ensureAuctionIdentity, upsertCurrentAuctions } from '~/server/utils/current-auctions'
@@ -15,6 +16,7 @@ import { archiveAuction, archiveDocumentSet } from '~/server/utils/raw-archive'
 import { cacheKey, readVerkehrswertCache } from '~/server/utils/verkehrswert-cache'
 import { recordObservations } from '~/server/utils/history'
 import { recordCrawlScope } from '~/server/utils/crawl-state'
+import { refreshExtractionSizes } from '~/server/utils/extract/reprocess-fields'
 import { applyDescriptionMarketValue } from '~/server/utils/description-market-value'
 import { normalizeAuctionDescription, normalizeAuctionDescriptions } from '~/server/utils/description-normalization'
 import { recordTaskRunEnd, recordTaskRunProgress, recordTaskRunStart, type TaskRunSummary } from '~/server/utils/task-runs'
@@ -364,6 +366,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
             nativePhotoUrls,
             targetPhotoPipelineVersion,
           })
+          dropInlinePhotos(a)
           if (photoOutcome.minedDocuments) photoExtractions++
           photosTotal += photoOutcome.photoCount
           if (photoOutcome.error) {
@@ -408,8 +411,10 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
             // The detail address can differ from the list row geocoded at run
             // start; without this the upsert below clears a stored position.
             await fillAuctionGeocodes([a], { fetchMissing: false })
-            applyAuctionExtraction(a, entry)
-            await writeAuctionDetails(a, entry, { artifactVersionId: priorRecord?.artifactVersionId ?? null, ownsPhotoSet: true })
+            // After mergeStoredAuction: a failed fetch leaves only the stored text.
+            const refreshed = priorEntry ? refreshExtractionSizes(a, entry, priorRecord?.auction) : entry
+            applyAuctionExtraction(a, refreshed)
+            await writeAuctionDetails(a, refreshed, { artifactVersionId: priorRecord?.artifactVersionId ?? null, ownsPhotoSet: true })
             // Only mark the photo set checked once it is actually stored:
             // finalize re-reads the record and would otherwise drop these
             // photos for good, with no backfill left to recover them.

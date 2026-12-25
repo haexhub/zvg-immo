@@ -3,7 +3,8 @@ import { load } from 'cheerio'
 import type { Attachment, Auction } from '~/types/auction'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import { aggregateMarketValue } from '~/server/utils/market-value-aggregation'
-import { FR_BASE, FR_LIST_REGIONS, UA, COUNTRY, DISALLOWED_DATA_PATHS } from './constants'
+import { isDwellingTitle, parseFrLandArea, parseFrLivingArea, parseFrRooms } from './areas'
+import { FR_BASE, FR_LIST_REGIONS, UA, COUNTRY, DATA_PATH, ALLOWED_DATA_PATHS } from './constants'
 
 const DETAIL_CONCURRENCY = 4
 const DEFAULT_LIMIT = 5
@@ -36,7 +37,6 @@ interface ListItem {
   title: string | null
   descSnippet: string | null
   priceEur: number | null
-  priceText: string | null
 }
 
 interface ListPage {
@@ -86,7 +86,6 @@ function parseListPage(html: string): ListPage {
       title: clean($a.find('.Description .Name').first().text()) || null,
       descSnippet: clean($a.find('.Description .Text').first().text()) || null,
       priceEur: parseEurAmount(priceText),
-      priceText,
     })
   })
 
@@ -140,10 +139,54 @@ interface DetailInfo {
   auctionDateText: string | null
   title: string | null
   description: string | null
-  marketValueEur: number | null
-  marketValueText: string | null
+  startingBid: number | null
   address: string | null
   photos: string[]
+  attachments: Attachment[]
+  livingAreaSqm: number | null
+  landAreaSqm: number | null
+  rooms: number | null
+  lat: number | null
+  lng: number | null
+}
+
+/** Only same-site files in the folders robots.txt leaves open. */
+function isAllowedAsset(url: string): boolean {
+  const { origin, pathname } = new URL(url)
+  if (origin !== new URL(FR_BASE).origin) return false
+  return !pathname.startsWith(DATA_PATH) || ALLOWED_DATA_PATHS.some((p) => pathname.startsWith(p))
+}
+
+/** "Cahier des conditions de vente", "PV descriptif", "Diagnostics" buttons. */
+function parseAttachments($: ReturnType<typeof load>): Attachment[] {
+  return $('a[href*="/data/pub/media/annonce/"]')
+    .toArray()
+    .flatMap((el) => {
+      const url = absoluteUrl($(el).attr('href')!)
+      if (!isAllowedAsset(url)) return []
+      const label = clean($(el).text()) || 'Document'
+      const filename = url.split('/').pop()!
+      const kind = /descriptif/i.test(label)
+        ? 'appraisal'
+        : /conditions de vente|cahier/i.test(label)
+          ? 'announcement'
+          : 'other'
+      return [{ kind, label, filename, sizeBytes: null, fileId: filename, proxyUrl: url }]
+    })
+}
+
+/** Sizes of the sale's only dwelling resp. only plot; several lots stay empty. */
+function parseSizes(lots: Array<{ title: string; text: string }>, lotCount: number) {
+  const dwellings = lots.filter((l) => isDwellingTitle(l.title))
+  const [dwelling] = dwellings.length === 1 ? dwellings : []
+  const titles = lots.map((l) => l.title).join(' ')
+  const ownsPlot = lotCount === 1 && !/appartement|studio/i.test(titles) &&
+    /maison|pavillon|villa|terrain|parcelle|propriété/i.test(titles)
+  return {
+    livingAreaSqm: dwelling ? parseFrLivingArea(dwelling.text) : null,
+    rooms: dwelling ? parseFrRooms(dwelling.text) : null,
+    landAreaSqm: ownsPlot ? parseFrLandArea(lots.map((l) => l.text).join('\n')) : null,
+  }
 }
 
 function parseDetailPage(html: string, href: string): DetailInfo {
@@ -158,6 +201,7 @@ function parseDetailPage(html: string, href: string): DetailInfo {
   const lots = $('.AddressBlock .Lot > div[class*="SousLot"]')
   const titles: string[] = []
   const lotTexts: string[] = []
+  const sizeInput: Array<{ title: string; text: string }> = []
   lots.each((_i, el) => {
     const $lot = $(el)
     const title = clean($lot.find('h2').first().text())
@@ -165,18 +209,17 @@ function parseDetailPage(html: string, href: string): DetailInfo {
     $lot.find('br').replaceWith(' ')
     const desc = clean($lot.find('p').text())
     lotTexts.push([title, desc].filter(Boolean).join(' — '))
+    sizeInput.push({ title, text: desc })
   })
 
-  const priceTexts: string[] = []
   const lotValues: number[] = []
   $('.AddressBlock .Lot h3').each((_i, el) => {
     const text = clean($(el).text())
     if (!text) return
-    priceTexts.push(text)
     const amount = parseEurAmount(text)
     if (amount != null) lotValues.push(amount)
   })
-  const marketValueEur = aggregateMarketValue(lotValues)
+  const startingBid = aggregateMarketValue(lotValues)
 
   const visits = clean($('.AddressBlock .Visits').first().text()) || null
   const description = [...lotTexts, visits].filter(Boolean).join('\n') || null
@@ -192,9 +235,12 @@ function parseDetailPage(html: string, href: string): DetailInfo {
     .get()
     .filter((href): href is string => Boolean(href))
     .map(absoluteUrl)
-    // Enforce the robots.txt boundary: never surface an asset from a
-    // disallowed path, even if a future selector change matches one.
-    .filter((url) => !DISALLOWED_DATA_PATHS.some((p) => url.includes(p)))
+    // Enforce the robots.txt boundary, even if a future selector change
+    // matches an asset elsewhere.
+    .filter(isAllowedAsset)
+
+  // The map button carries the point the notice is pinned at.
+  const point = $('.Location .Map a').first().attr('href')?.match(/q=(-?\d+\.\d+),(-?\d+\.\d+)/)
 
   return {
     externalId,
@@ -203,10 +249,13 @@ function parseDetailPage(html: string, href: string): DetailInfo {
     auctionDateText,
     title: titles.join('; ') || null,
     description,
-    marketValueEur,
-    marketValueText: priceTexts.join('; ') || null,
+    startingBid,
     address,
     photos,
+    attachments: parseAttachments($),
+    ...parseSizes(sizeInput, $('.AddressBlock .Lot').length),
+    lat: point ? Number(point[1]) : null,
+    lng: point ? Number(point[2]) : null,
   }
 }
 
@@ -240,8 +289,7 @@ function mapItem(item: ListItem, detail: DetailInfo | null, platformId: string):
   const externalId = detail?.externalId ?? idFromHref(item.href)
   const detailUrl = absoluteUrl(item.href)
   const photos = detail?.photos ?? []
-  const attachments: Attachment[] = []
-
+  const attachments = detail?.attachments ?? []
   return {
     platform: platformId,
     country: COUNTRY,
@@ -258,8 +306,10 @@ function mapItem(item: ListItem, detail: DetailInfo | null, platformId: string):
     authority: detail?.authority ?? 'Licitor',
     title: detail?.title ?? item.title,
     address: detail?.address ?? item.city,
-    marketValueEur: detail?.marketValueEur ?? item.priceEur,
-    marketValueText: detail?.marketValueText ?? item.priceText,
+    // "Mise à prix" is the starting price, not a valuation.
+    marketValueEur: null,
+    marketValueText: null,
+    startingBid: detail?.startingBid ?? item.priceEur,
     auctionDateIso: detail?.auctionDateIso ?? null,
     auctionDateText: detail?.auctionDateText ?? null,
     cancelled: false,
@@ -273,6 +323,10 @@ function mapItem(item: ListItem, detail: DetailInfo | null, platformId: string):
     photoCount: photos.length,
     thumbnailUrl: photos[0] ?? null,
     ...(photos.length > 0 ? { photoUrls: photos } : {}),
+    ...(detail?.livingAreaSqm != null ? { sourceLivingAreaSqm: detail.livingAreaSqm } : {}),
+    ...(detail?.landAreaSqm != null ? { sourceLandAreaSqm: detail.landAreaSqm } : {}),
+    ...(detail?.rooms != null ? { sourceRooms: detail.rooms } : {}),
+    ...(detail?.lat != null ? { lat: detail.lat, lng: detail.lng } : {}),
   }
 }
 

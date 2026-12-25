@@ -190,7 +190,8 @@ describe('mapItem', () => {
     expect(a.authority).toBe('SGA AG')
     expect(a.caseNumber).toBe('')
     expect(a.address).toBe('Musterstraße 1, 01067 Dresden')
-    expect(a.marketValueEur).toBe(125000)
+    // The Auktionslimit is a starting price, not a valuation.
+    expect(a.marketValueEur).toBeNull()
     expect(a.startingBid).toBe(125000)
     expect(a.auctionDateIso).toBeNull()
     expect(a.cancelled).toBe(false)

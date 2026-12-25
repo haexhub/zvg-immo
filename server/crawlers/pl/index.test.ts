@@ -5,6 +5,7 @@ import type { ParseResult } from './list'
 const fetchListPage = vi.fn()
 vi.mock('./list', () => ({ fetchListPage }))
 vi.mock('./detail', () => ({ enrichOne: vi.fn() }))
+vi.mock('./search', () => ({ fetchSearchItems: vi.fn(async () => []), applySearchItems: vi.fn() }))
 
 function auction(externalId: string): Auction {
   return {

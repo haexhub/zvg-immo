@@ -39,8 +39,7 @@ export async function fetchListPage(offset: number, platformId: string): Promise
  *
  * Each listing is an <a class="notice" href="/wyszukiwarka/obwieszczenia-o-licytacji/<id>/<slug>">
  * card with .notice__title / .notice__province / .notice__address / .notice__date children.
- * Prices and photos are NOT part of the SSR list markup (they are lazy-loaded
- * client-side) — verkehrswert is filled in by enrichOne from the detail page.
+ * Prices and photos are not part of this markup: search.ts and enrichOne add them.
  */
 export function parseListHtml(html: string, platformId: string): ParseResult {
   const $ = load(html)

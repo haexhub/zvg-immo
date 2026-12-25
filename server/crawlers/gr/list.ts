@@ -2,9 +2,12 @@ import { load } from 'cheerio'
 import type { Auction } from '~/types/auction'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import { SITEMAP_URL, COUNTRY, UA, DETAIL_CONCURRENCY } from './constants'
-import { clean, formatGrPrice, parseGrDateTime, parseGrPrice } from './text'
+import { clean, parseGrDateTime, parseGrPrice } from './text'
+import { grAreas } from './facts'
 
 const FETCH_RETRIES = 2
+/** Above this many failures the site is down, and retrying would take hours. */
+const MAX_SECOND_PASS = 100
 
 /** Retries transient failures (timeout, network error, 5xx, 429 rate limit)
  *  so a blip on one of the ~7.5k detail fetches doesn't drop that lot for a
@@ -60,6 +63,7 @@ interface RealEstateListingLd {
   identifier?: number | string
   image?: unknown
   mainEntity?: {
+    floorSize?: { value?: number }
     address?: {
       streetAddress?: string
       addressLocality?: string
@@ -135,7 +139,8 @@ function parseDetail(url: string, id: string, html: string, platformId: string):
   // active auction" this source exposes.
   const cancelled = /έχει παρέλθει/.test($.text())
 
-  const marketValueEur = parseGrPrice(
+  // "Τιμή εκκίνησης" / "Πρώτη Προσφορά": the first bid, not a valuation.
+  const startingBid = parseGrPrice(
     typeof ld.offers?.price === 'number' ? ld.offers.price : null,
   )
 
@@ -147,6 +152,13 @@ function parseDetail(url: string, id: string, html: string, platformId: string):
     ),
   ]
 
+  const name = clean(ld.name)
+  const text = clean(ld.description)
+  const areas = grAreas(name, text, ld.mainEntity?.floorSize?.value)
+  const year = clean($('.auction-atttributes img[alt="calendar"]').parent().text())?.match(/^(?:1[89]|20)\d\d$/)?.[0]
+  const description =
+    [text, year && !text?.includes(year) ? `Έτος κατασκευής: ${year}` : null].filter(Boolean).join('\n') || null
+
   return {
     platform: platformId,
     country: COUNTRY,
@@ -156,10 +168,14 @@ function parseDetail(url: string, id: string, html: string, platformId: string):
     // court/notary name.
     caseNumber: '',
     authority: '',
-    title: clean(ld.name),
+    title: name,
     address,
-    marketValueEur,
-    marketValueText: formatGrPrice(marketValueEur),
+    marketValueEur: null,
+    marketValueText: null,
+    startingBid,
+    currency: 'EUR',
+    sourceLivingAreaSqm: areas.livingAreaSqm,
+    sourceLandAreaSqm: areas.landAreaSqm,
     auctionDateIso,
     auctionDateText,
     cancelled,
@@ -169,7 +185,7 @@ function parseDetail(url: string, id: string, html: string, platformId: string):
     pdfUrlUpstream: null,
     detailUrlUpstream: url,
     attachments: [],
-    description: clean(ld.description),
+    description,
     photoCount: photoUrls.length,
     thumbnailUrl: photoUrls[0] ?? null,
     photoUrls,
@@ -183,32 +199,36 @@ export async function fetchAllListings(
   if (urls.length === 0) return { auctions: [], total: 0, complete: true }
 
   const auctions: (Auction | null)[] = new Array(urls.length).fill(null)
-  let failedDetails = 0
+  const failed: number[] = []
   let firstFailure: unknown = null
   let cursor = 0
-  async function worker() {
-    while (cursor < urls.length) {
-      const i = cursor++
-      const url = urls[i]
-      if (!url) continue
-      let html: string | null
-      try {
-        html = await htmlFetch(url)
-      } catch (err) {
-        failedDetails++
-        firstFailure ??= err
-        continue
-      }
-      // A sitemap entry whose page is gone (404/410) is a withdrawn lot, not
-      // one missing from this run — a stale entry must not keep every run
-      // incomplete and so disable staleness detection for the platform.
-      if (html === null) continue
-      // Outside the try: mapDetail's archive persistence failures must fail
-      // the crawl (see fetch-archive.ts) instead of silently dropping the lot.
-      auctions[i] = await mapDetail(url, html, platformId)
+  async function fetchDetail(i: number) {
+    const url = urls[i]!
+    let html: string | null
+    try {
+      html = await htmlFetch(url)
+    } catch (err) {
+      failed.push(i)
+      firstFailure ??= err
+      return
     }
+    // A sitemap entry whose page is gone (404/410) is a withdrawn lot, not
+    // one missing from this run — a stale entry must not keep every run
+    // incomplete and so disable staleness detection for the platform.
+    if (html === null) return
+    // Outside the try: mapDetail's archive persistence failures must fail
+    // the crawl (see fetch-archive.ts) instead of silently dropping the lot.
+    auctions[i] = await mapDetail(url, html, platformId)
+  }
+  async function worker() {
+    while (cursor < urls.length) await fetchDetail(cursor++)
   }
   await Promise.all(Array.from({ length: DETAIL_CONCURRENCY }, worker))
+
+  // Thousands of requests rarely all succeed at once: one calm second pass
+  // keeps a short outage from leaving the whole run incomplete.
+  if (failed.length <= MAX_SECOND_PASS) for (const i of failed.splice(0)) await fetchDetail(i)
+  const failedDetails = failed.length
 
   // One summary line instead of one per lot: a throttled run can fail
   // thousands of details at once.

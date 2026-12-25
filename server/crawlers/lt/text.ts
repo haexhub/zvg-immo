@@ -1,6 +1,8 @@
-/** "2026-07-09 12:59" → "2026-07-09" */
+/** "2026-07-09 12:59" → "2026-07-09T12:59:00" (local wall clock) */
 export function parseLtDate(raw: string): string | null {
-  return raw.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? null
+  const m = raw.match(/(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?/)
+  if (!m) return null
+  return m[2] ? `${m[1]}T${m[2]}:00` : m[1]!
 }
 
 /** " 39 168 Eur" → 39168 | "39 168,50 Eur" → 39169 */

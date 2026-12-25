@@ -1,10 +1,22 @@
-// Platforms whose listing only publishes the starting price ("Начална цена").
+// Platforms whose listing only publishes the starting price ("Начална цена",
+// "alghind", "lähtöhinta", "Auktionslimit", "prezzo base", "mise à prix").
 // Their market value can only come from the appraisal, i.e. from the LLM
 // extraction — never from the listing (issue #572).
 
 import type { Auction, AuctionExtraction } from '~/types/auction'
 
-const LIST_PRICE_ONLY_PLATFORMS = new Set(['bg-bcpea', 'bg-zapori'])
+const LIST_PRICE_ONLY_PLATFORMS = new Set([
+  'agi',
+  'bg-bcpea',
+  'bg-zapori',
+  'dga-ag',
+  'ee-oksjonikeskus',
+  'fi-huutokaupat',
+  'fr-avoventes',
+  'fr-licitor',
+  'gr-eauction24',
+  'lt-eaukcionai',
+])
 const BGN_PER_EUR = 1.95583
 
 /** True for a stored number that is just the starting price. A real appraisal

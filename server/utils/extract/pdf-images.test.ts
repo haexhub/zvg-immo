@@ -99,6 +99,21 @@ describe('findFragmentedImageClusters', () => {
     })
   })
 
+  it('joins a picture stored as strips although no strip is wanted on its own', () => {
+    const strips = (width: number, count: number, height: number) =>
+      `<pdf2xml><page number="1" height="1262" width="892">${Array.from(
+        { length: count },
+        (_, i) => `<image top="${100 + i * height}" left="100" width="${width}" height="${height}"/>`,
+      ).join('')}</page></pdf2xml>`
+    const list = parseImageList(
+      Array.from({ length: 20 }, (_, i) => `1 ${i} image 2835 30 rgb 3 8 jpeg no 7 0 300 300 1K 1%`).join('\n'),
+    )
+
+    expect(findFragmentedImageClusters(parseImageLayoutXml(strips(600, 20, 20), list), new Set())).toHaveLength(1)
+    // Strips covering the whole sheet are a scanned page.
+    expect(findFragmentedImageClusters(parseImageLayoutXml(strips(880, 20, 58), list), new Set())).toEqual([])
+  })
+
   it('does not mark separated normal images as a fragmented crop', () => {
     const pages = parseImageLayoutXml(
       `<pdf2xml><page number="2" height="900" width="700">
@@ -137,16 +152,24 @@ describe('filterImages', () => {
     expect(kept.find((i) => i.page === 6 && i.width === 600 && i.height === 600)).toBeUndefined()
   })
 
-  it('drops page-1 images (Gutachten cover pages)', () => {
+  it('keeps a photo on page 1 (Exposé cover) for the content check', () => {
     const all = parseImageList(LIST_FIXTURE)
-    const kept = filterImages(all)
-    expect(kept.find((i) => i.page === 1)).toBeUndefined()
+    expect(filterImages(all).filter((i) => i.page === 1).map((i) => i.num)).toEqual([0])
+  })
+
+  it('drops the colour layer of a scanned page', () => {
+    const scan = parseImageList(`page   num  type   width height color comp bpc  enc interp  object ID x-ppi y-ppi size ratio
+--------------------------------------------------------------------------------------------
+   2     0 image     620   877  rgb     3   8  jpx    no       7  0    75    75   8K 0.5%
+   2     1 smask    2480  3508  gray    1   1  ccitt  no       7  0   300   300  40K 4.0%
+`)
+    expect(filterImages(scan)).toEqual([])
   })
 
   it('keeps photos on later pages that are large enough and clearly non-square', () => {
     const all = parseImageList(LIST_FIXTURE)
     const kept = filterImages(all)
-    expect(kept.map((i) => `${i.page}:${i.num}`)).toEqual(['2:0', '3:0'])
+    expect(kept.map((i) => `${i.page}:${i.num}`)).toEqual(['1:0', '2:0', '3:0'])
   })
 
   it('respects custom thresholds', () => {

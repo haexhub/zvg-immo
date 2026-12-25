@@ -20,4 +20,10 @@ export const REAL_ESTATE_SALE_SUBJECT = '2ee072ab-7833-48e6-9e83-d9cf8d7b92f0'
 export const LAND_PROPERTY_KINDS: readonly string[] = ['01']
 export const LIVING_PROPERTY_KINDS: readonly string[] = ['02', '03']
 
+export const DETAIL_PATH = '/public/publication/single'
+
+/** subjectType values whose building parts count as living / usable floor area;
+ *  garages, storage rooms and "Drugo" (other) do not. */
+export const DWELLING_SUBJECT_TYPES: readonly string[] = ['Stanovanja', 'Hiše', 'Vikendi', 'Poslovni prostori']
+
 export const PAGE_SIZE = 100

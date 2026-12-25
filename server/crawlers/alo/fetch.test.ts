@@ -334,4 +334,21 @@ describe('fetchAloPage', () => {
     expect(await listAgain).toBeInstanceOf(SourceRateLimitedError)
     expect(fetchMock).toHaveBeenCalledTimes(9)
   })
+
+  it('stops asking when the host no longer answers at all', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('fetch failed'))
+    vi.stubGlobal('fetch', fetchMock)
+    const fetchAloPage = await loadFetch()
+
+    const errors: Error[] = []
+    for (const path of ['a', 'b', 'c']) {
+      const pending = fetchAloPage(`https://www.alo.bg/${path}`).catch((err: Error) => errors.push(err))
+      await vi.advanceTimersByTimeAsync(10_000)
+      await pending
+    }
+
+    // Two requests with three attempts each, then nothing goes out any more.
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+    expect(errors.map((e) => e.name)).toEqual(['TypeError', 'SourceRateLimitedError', 'SourceRateLimitedError'])
+  })
 })

@@ -10,8 +10,15 @@ export interface PtEventoDetail {
   observacoes: string | null
   /** Usable/living area in m² (0 for pure land lots). */
   areaUtilPrivativa: number | null
-  /** Total area in m² — for Rústico/land lots this is the plot size. */
+  /** Total area in m² — the plot for land lots and houses, the unit for flats. */
   areaTotal: number | null
+  areaUtilDependente?: number | null
+  /** e.g. 'Apartamento', 'Moradia', 'Rústico', 'Terreno Construção'. */
+  subtipo?: string | null
+  /** 'T3' = three bedrooms; 'não aplicável' for everything else. */
+  tipologia?: string | null
+  /** Encumbrances, e.g. a running lease that survives the sale. */
+  onus?: { tipoDesc: string | null }[] | null
   fotos: { image: string | null }[] | null
   /** Decimal-degree coordinates, serialised as strings by the API. */
   coordenadasLAT: string | null
@@ -44,8 +51,42 @@ function positive(n: number | null | undefined): number | null {
   return n != null && Number.isFinite(n) && n > 0 ? n : null
 }
 
+// A tenth of a building doesn't come with its plot.
+const SHARE_RE = /(^|[\s*(])\d{1,3}\/\d{1,4}(?![\d/])|\bquota\b|\bindivis|\bmetade\b/i
+
+function applyAreas(auction: Auction, item: PtEventoDetail): void {
+  const subtype = item.subtipo ?? ''
+  const useful = positive(item.areaUtilPrivativa)
+  const total = positive(item.areaTotal)
+  const share = SHARE_RE.test(`${auction.title ?? ''} ${(item.descricao ?? '').slice(0, 200)}`)
+
+  if (/r[uú]stico|terreno/i.test(subtype) || (!subtype && useful == null)) {
+    const land = total ?? positive(item.areaUtilDependente) ?? useful
+    if (land != null && !share) auction.sourceLandAreaSqm = land
+    return
+  }
+  // Executors sometimes drop the decimal separator ("1380000" for a house).
+  const typo = /moradia|apartamento/i.test(subtype) && (useful ?? 0) > 5000
+  if (useful != null && !typo && !/garagem|arrumos/i.test(subtype)) {
+    auction.sourceLivingAreaSqm = useful
+  }
+  // A total that merely adds up the unit's own areas says nothing about a plot.
+  const unit = (useful ?? 0) + (positive(item.areaUtilDependente) ?? 0)
+  const hasPlot = /moradia|pr[eé]dio|quinta|armaz[eé]m/i.test(subtype)
+  if (hasPlot && !share && total != null && total > (useful ?? 0) && total !== unit) {
+    auction.sourceLandAreaSqm = total
+  }
+}
+
 export function applyDetail(auction: Auction, item: PtEventoDetail): void {
-  const description = [text(item.descricao), text(item.observacoes)].filter(Boolean).join('\n\n')
+  const onus = (item.onus ?? []).map((o) => o.tipoDesc).filter(Boolean)
+  const description = [
+    text(item.descricao),
+    text(item.observacoes),
+    onus.length > 0 ? `Ónus: ${onus.join(', ')}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
   if (description) auction.description = description
 
   // The list crawl leaves caseNumber/authority empty; fill in the real court
@@ -55,12 +96,9 @@ export function applyDetail(auction: Auction, item: PtEventoDetail): void {
   const processoTribunal = text(item.processoTribunal)
   if (processoTribunal) auction.authority = processoTribunal
 
-  // areaUtilPrivativa is the usable/living area of the built unit; pure land
-  // lots (Rústico/Terreno) carry 0 there and the plot size in areaTotal.
-  const livingArea = positive(item.areaUtilPrivativa)
-  const totalArea = positive(item.areaTotal)
-  if (livingArea != null) auction.sourceLivingAreaSqm = livingArea
-  else if (totalArea != null) auction.sourceLandAreaSqm = totalArea
+  applyAreas(auction, item)
+  const bedrooms = positive(Number(item.tipologia?.match(/^T(\d+)/)?.[1]))
+  if (bedrooms != null) auction.sourceRooms = bedrooms
 
   const photoUrls = (item.fotos ?? [])
     .map((f) => f.image)

@@ -30,16 +30,6 @@ export const BCPEA_REGIONS: readonly RegionInfo[] = [{ code: 'all', name: 'Bulga
 export const MAX_PAGES = 60
 export const PAGE_SIZE = 100
 
-/** Title-text keywords marking a lot's `category` (кв.м) figure as land
- *  rather than living area — the site exposes no separate structured
- *  property-type id on the list/detail cards, only this free-text title, so
- *  land is recognised by substring instead of an enum (same "text says X"
- *  fallback bg/text.ts already uses for addresses). Covers Земеделска земя /
- *  Земеделски имот (agricultural land/property) and Парцел[ с къща] / Къща с
- *  парцел (plot, incl. combined plot+house lots, where the published area is
- *  the land size, not the house's floor area). */
-export const LAND_TITLE_KEYWORDS = ['земя', 'парцел', 'земеделск'] as const
-
 /** A small number of listings on this otherwise real-estate-only portal are
  *  vehicles ("МПС") or generic bulk-asset lots — verified live (1 of 1173
  *  sampled) — excluded the same way every other crawler in this project

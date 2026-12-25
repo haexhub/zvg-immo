@@ -21,11 +21,34 @@ export function parseStorlek(raw: string | null): { rooms: number | null; living
   // Delegate to the central extractors: findRooms knows "rum" (incl. "4,5 rum"),
   // parseAreaValue knows "kvm" and the Swedish space-grouped thousands.
   const rooms = findRooms(raw)
-  const area = parseAreaValue(raw)
+  // Mixed-use lots list several areas ("Boarea: 120 kvm / Kontorsarea: 170 kvm");
+  // once areas are labelled only the living area (boarea) counts.
+  const area = /area\s*:/i.test(raw)
+    ? parseAreaValue(raw.match(/boarea\s*:[^\n:]*/i)?.[0] ?? '')
+    : parseAreaValue(raw)
   return {
     rooms: rooms != null && rooms > 0 ? rooms : null,
     livingAreaSqm: area != null && area > 0 ? area : null,
   }
+}
+
+const PLOT_UNIT = '(?:kvm|m²|kvadratmeter)'
+const PLOT_NUM = '(\\d{1,3}(?:[ \\u00a0]\\d{3})+|\\d+)'
+const PLOT_PATTERNS = [
+  // "Fastigheten omfattar ca 2 944 tomtmark" (unit sometimes omitted)
+  new RegExp(`omfattar\\s+(?:ca\\.?\\s*|cirka\\s+)?${PLOT_NUM}\\s*${PLOT_UNIT}?\\s*tomtmark`, 'i'),
+  // "Tomt om 2236 kvadratmeter"
+  new RegExp(`\\btomt(?:en)?\\s+(?:om|på)\\s+(?:ca\\.?\\s*|cirka\\s+)?${PLOT_NUM}\\s*${PLOT_UNIT}`, 'i'),
+]
+
+/** Plot size in Tomtbeskrivning wordings the shared area rules do not read. */
+export function parsePlotArea(tomtbeskrivning: string | null): number | null {
+  for (const re of PLOT_PATTERNS) {
+    const raw = tomtbeskrivning?.match(re)?.[1]
+    const area = raw ? Number.parseInt(raw.replace(/\D/g, ''), 10) : 0
+    if (area > 0) return area
+  }
+  return null
 }
 
 /** "Småhusenhet, bebyggd (220)." → "Småhusenhet, bebyggd" */

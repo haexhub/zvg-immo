@@ -181,12 +181,19 @@ function kategoriePropertyType(kategorie: string | null): PropertyType | null {
   return null
 }
 
-export async function fetchDetail(detailUrl: string): Promise<DetailInfo> {
-  return parseDetail(await fetchDetailHtml(detailUrl))
+/** Flats and other units in a shared building: the plot is not theirs alone. */
+const UNIT_KATEGORIE_RE = /wohnung(?!shaus)/i
+/** A "Wohnungseigentumsobjekt" can also be an office, shop or parking space. */
+const NON_DWELLING_RE = /büro|geschäft|lokal|garage|kfz|stellpl|abstellpl|lager|ordination|werkstatt|magazin|gewerbe/i
+/** A fraction of a whole property ("1/6-Anteil", "Hälfteanteil"). */
+const SHARE_RE = /\d\/\d+[\s-]*Anteil|Hälfteanteil|Hausanteil|Liegenschaftsanteil/i
+
+export async function fetchDetail(detailUrl: string, title?: string | null): Promise<DetailInfo> {
+  return parseDetail(await fetchDetailHtml(detailUrl), title)
 }
 
 /** Pure HTML → DetailInfo mapping — exported for tests. */
-export function parseDetail(html: string): DetailInfo {
+export function parseDetail(html: string, title?: string | null): DetailInfo {
   const $ = load(html)
   const pairs = extractLabelPairs($)
 
@@ -220,9 +227,18 @@ export function parseDetail(html: string): DetailInfo {
   // categories keep the value as labeled text in the description only.
   const bucket = areaBucketForPropertyType(kategoriePropertyType(kategorie))
   const objektgroesseSqm = parseSqmAt(objektgroesseText)
-  const sourceLivingAreaSqm = bucket === 'living' ? objektgroesseSqm : null
+  const isUnit = UNIT_KATEGORIE_RE.test(kategorie ?? '')
+  const isShare = !isUnit && SHARE_RE.test(`${kategorie ?? ''} ${title ?? ''}`)
+  // "Objektgröße" of a mixed-use house includes its commercial floors.
+  const isNonDwelling =
+    /gemischt genutzt/i.test(kategorie ?? '') ||
+    (/^Wohnungseigentumsobjekt$/i.test(kategorie ?? '') && NON_DWELLING_RE.test(title ?? ''))
+  const sourceLivingAreaSqm =
+    bucket === 'living' && !isShare && !isNonDwelling ? objektgroesseSqm : null
   const sourceLandAreaSqm =
-    parseSqmAt(grundstuecksgroesseText) ?? (bucket === 'land' ? objektgroesseSqm : null)
+    isUnit || isShare
+      ? null
+      : (parseSqmAt(grundstuecksgroesseText) ?? (bucket === 'land' ? objektgroesseSqm : null))
 
   const grundbuch = pairs.get('grundbuch') ?? null
   const ez = pairs.get('ez') ?? null
@@ -238,7 +254,9 @@ export function parseDetail(html: string): DetailInfo {
   const infoLines = [
     kategorie && `Kategorie: ${kategorie}`,
     objektgroesseText && `Objektgröße: ${objektgroesseText}`,
-    grundstuecksgroesseText && `Grundstücksgröße: ${grundstuecksgroesseText}`,
+    // Labelled as the whole property so that it is not read as the lot's plot.
+    grundstuecksgroesseText &&
+      `${isUnit || isShare ? 'Gesamtliegenschaft' : 'Grundstücksgröße'}: ${grundstuecksgroesseText}`,
     versteigerungsOrt && `Versteigerungsort: ${versteigerungsOrt}`,
     vadiumText && `Vadium: ${vadiumText}`,
     geringstesGebotText && `Geringstes Gebot: ${geringstesGebotText}`,
@@ -302,7 +320,7 @@ export async function enrichInBatches(
       if (!item) continue
       if (!item.detailUrlUpstream) continue
       try {
-        const info = await fetchDetail(item.detailUrlUpstream)
+        const info = await fetchDetail(item.detailUrlUpstream, item.title)
         apply(item, info)
         enriched++
       } catch (err) {

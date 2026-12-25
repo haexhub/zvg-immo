@@ -3,13 +3,16 @@ import type { Attachment, Auction } from '~/types/auction'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import type { DocumentIdentity } from '~/server/utils/raw-archive'
 import { UA } from './constants'
-import { clean } from './text'
+import { clean, parseLvPrice } from './text'
+import { classifyAttachment } from '~/server/utils/classify-attachment'
 
 export interface LvDetail {
   /** Full-size gallery photos (img.photo, /attachments/<auction>/<file>/…). */
   photoUrls: string[]
-  /** "Īpašuma novērtējums" valuation PDF, when published. */
-  gutachten: { url: string; fileId: string; filename: string } | null
+  /** The valuation report plus the sale rules, plans and other files. */
+  documents: Attachment[]
+  /** "Nodrošinājuma maksa" (security deposit) in EUR. */
+  deposit: number | null
   kadastraNumurs: string | null
   /** "Domājamās daļas no īpašuma", e.g. "1/1". */
   domajamasDalas: string | null
@@ -35,18 +38,27 @@ export function parseDetailPage(html: string): LvDetail {
     ),
   ]
 
-  // Filenames may contain spaces/commas — encode so the stored URL is
-  // directly fetchable (fetch() rejects raw spaces).
-  const gutachtenHref = $('.valuation-file a').first().attr('href') ?? null
-  const gutachten = gutachtenHref
-    ? {
-        url: encodeURI(gutachtenHref),
-        fileId:
-          gutachtenHref.match(/attachments\/[a-f0-9-]{36}\/([a-f0-9-]{36})\//)?.[1] ??
-          gutachtenHref,
-        filename: gutachtenHref.split('/').pop() ?? 'novertejums.pdf',
-      }
-    : null
+  const documents = new Map<string, Attachment>()
+  $('.valuation-file a, .document-file a').each((_, el) => {
+    const href = $(el).attr('href')
+    if (!href) return
+    // Some hrefs carry raw spaces, which fetch() rejects.
+    const url = href.includes('%') ? href : encodeURI(href)
+    const fileId = href.match(/attachments\/[a-f0-9-]{36}\/([a-f0-9-]{36})\//)?.[1] ?? href
+    const isValuation = $(el).parent().hasClass('valuation-file')
+    const filename = clean($(el).attr('title')) ?? decodeURIComponent(url.split('/').pop()!)
+    const kind = isValuation || /v[eē]rt[eē]j/i.test(filename) ? 'appraisal' : classifyAttachment(filename)
+    documents.set(fileId, {
+      kind,
+      label: isValuation ? 'Īpašuma novērtējums' : filename,
+      filename,
+      sizeBytes: null,
+      fileId,
+      proxyUrl: url,
+    })
+  })
+
+  const depositRow = $('.info-row').filter((_, el) => /Nodrošinājuma maksa/.test($(el).text())).first()
 
   // Several sidebar fields carry .object-data too — the cadastre block is the
   // one whose text contains the label.
@@ -70,7 +82,8 @@ export function parseDetailPage(html: string): LvDetail {
 
   return {
     photoUrls,
-    gutachten,
+    documents: [...documents.values()],
+    deposit: parseLvPrice(depositRow.find('.info-value').text()),
     kadastraNumurs,
     domajamasDalas,
     lat: Number.isFinite(lat) ? lat : null,
@@ -114,15 +127,16 @@ export async function enrichOne(auction: Auction): Promise<void> {
     auction.photoCount = d.photoUrls.length
   }
 
-  if (d.gutachten && !auction.attachments.some((a) => a.fileId === d.gutachten!.fileId)) {
-    auction.attachments.push({
-      kind: 'appraisal',
-      label: 'Īpašuma novērtējums',
-      filename: d.gutachten.filename,
-      sizeBytes: null,
-      fileId: d.gutachten.fileId,
-      proxyUrl: d.gutachten.url,
-    } satisfies Attachment)
+  const known = new Set(auction.attachments.map((a) => a.fileId))
+  auction.attachments.push(...d.documents.filter((doc) => !known.has(doc.fileId)))
+  if (d.deposit != null) auction.sourceSecurityDeposit = d.deposit
+
+  // The notice does not always say that only a share is sold.
+  const share = d.domajamasDalas?.match(/^(\d+)\/(\d+)$/)
+  if (share && share[1] !== share[2] && Number(share[2]) <= 100) {
+    auction.sourceLivingAreaSqm = null
+    auction.sourceLandAreaSqm = null
+    auction.sourceRooms = null
   }
 
   const lines: string[] = []

@@ -20,6 +20,13 @@ const DETAIL_FIXTURE = `
   <p class="announcement-coordinates">
     <i class="auction-map" data-lat="57.028469" data-long="24.113494"></i>
   </p>
+  <div class="document-file text-center">
+    <a title="Izsoles noteikumi.docx" href="https://izsoles.ta.gov.lv/attachments/13304c32-5eb6-4cc5-9906-8ebbfa616ec2/00180362-56cd-4f42-9739-fa5e95b3ab66/Izsoles%20noteikumi.docx">Izsoles noteikumi.docx</a>
+  </div>
+  <div class="info-row">
+    <div class="info-parameter">Nodrošinājuma maksa:</div>
+    <div class="info-value object-data">€ 1 500.00</div>
+  </div>
   <div class="valuation-file text-center">
     <a href="https://izsoles.ta.gov.lv/attachments/13304c32-5eb6-4cc5-9906-8ebbfa616ec2/69aff3d6-1933-45b5-ab39-5b454bc56f2a/riga, augusta dombrovska iela 9b-1a bez pielikumiem.pdf">Īpašuma novērtējums</a>
   </div>
@@ -68,13 +75,14 @@ describe('parseDetailPage', () => {
     ])
   })
 
-  it('extracts the valuation PDF with an url-encoded, fetchable href', () => {
+  it('collects the valuation and the other documents as fetchable urls', () => {
     const d = parseDetailPage(DETAIL_FIXTURE)
-    expect(d.gutachten).toEqual({
-      url: 'https://izsoles.ta.gov.lv/attachments/13304c32-5eb6-4cc5-9906-8ebbfa616ec2/69aff3d6-1933-45b5-ab39-5b454bc56f2a/riga,%20augusta%20dombrovska%20iela%209b-1a%20bez%20pielikumiem.pdf',
-      fileId: '69aff3d6-1933-45b5-ab39-5b454bc56f2a',
-      filename: 'riga, augusta dombrovska iela 9b-1a bez pielikumiem.pdf',
-    })
+    expect(d.documents.map((doc) => [doc.kind, doc.filename])).toEqual([
+      ['other', 'Izsoles noteikumi.docx'],
+      ['appraisal', 'riga, augusta dombrovska iela 9b-1a bez pielikumiem.pdf'],
+    ])
+    expect(d.documents[1]!.proxyUrl).toContain('/riga,%20augusta%20dombrovska%20iela')
+    expect(d.deposit).toBe(1500)
   })
 
   it('extracts cadastre number, ownership share and coordinates', () => {
@@ -102,8 +110,9 @@ describe('enrichOne', () => {
     expect(a.description).toContain('Domājamās daļas no īpašuma: 1/1')
     expect(a.photoUrls).toHaveLength(2)
     expect(a.photoCount).toBe(2)
-    expect(a.attachments).toHaveLength(1)
-    expect(a.attachments[0]).toMatchObject({ kind: 'appraisal', label: 'Īpašuma novērtējums' })
+    expect(a.attachments).toHaveLength(2)
+    expect(a.attachments[1]).toMatchObject({ kind: 'appraisal', label: 'Īpašuma novērtējums' })
+    expect(a.sourceSecurityDeposit).toBe(1500)
     expect(a.lat).toBe(57.028469)
     expect(a.lng).toBe(24.113494)
   })

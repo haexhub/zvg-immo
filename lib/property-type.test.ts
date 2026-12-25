@@ -150,3 +150,21 @@ describe('classifyPropertyType — Greek', () => {
     expect(classifyPropertyType('ΚΤΙΡΙΟ ΜΙΚΤΗΣ ΧΡΗΣΗΣ').id).toBe('wohn-geschaefts')
   })
 })
+
+describe('titles of the Baltic, Balkan, Hungarian and Polish portals', () => {
+  it.each([
+    ['Žemės sklypas', 'unbebaut'],
+    ['Gyvenamas namas', 'einfamilienhaus'],
+    ['Lakóház, udvar', 'einfamilienhaus'],
+    ['Többlakásos lakóház', 'sonstiges'],
+    ['Dzīvojamā māja', 'einfamilienhaus'],
+    ['Zemes gabals', 'unbebaut'],
+    ['Zemes gabals ar ēkām', 'sonstiges'],
+    ['Kuća', 'einfamilienhaus'],
+    ['Zemljište', 'unbebaut'],
+    ['lokal mieszkalny nr 35', 'eigentumswohnung'],
+    ['lokal niemieszkalny', 'sonstiges'],
+  ])('%s is %s', (title, id) => {
+    expect(classifyPropertyType(title).id).toBe(id)
+  })
+})

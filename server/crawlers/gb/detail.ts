@@ -3,6 +3,7 @@ import type { Auction } from '~/types/auction'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import type { DocumentIdentity } from '~/server/utils/raw-archive'
 import { GB_BASE, GB_ONLINE_BASE, UA, ONLINE_CRAWL_DELAY_MS, isRobotsDisallowed } from './constants'
+import { parseGbAreas } from './areas'
 
 function clean(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
@@ -38,6 +39,9 @@ async function onlineFetch(url: string): Promise<Response> {
 }
 
 interface DetailInfo {
+  /** "Semi-Detached House" from the lot summary box. */
+  propertyType: string | null
+  bedrooms: number | null
   auctionDateIso: string | null
   auctionDateText: string | null
   description: string | null
@@ -78,16 +82,28 @@ export function parseOwnDetail(html: string): DetailInfo {
 
   const photoUrls = [
     ...new Set(
-      $('.carousel-inner img')
-        .map((_i, el) => $(el).attr('src'))
-        .get()
+      // The floor plan sits above the gallery in the page; keep it last.
+      [...$('.carousel-inner img').toArray(), ...$('img[alt="Floorplan"]').toArray()]
+        .map((el) => $(el).attr('src'))
         .filter((src): src is string => Boolean(src))
-        .map(absoluteUrl)
+        .map((src) => absoluteUrl(src).replace(/(\/lot-image\/\d+)(?:\?w=\d+)?$/, '$1?w=1200'))
         .filter((src) => !isRobotsDisallowed(src)),
     ),
   ]
 
-  return { auctionDateIso, auctionDateText, description, photoUrls, lat: null, lng: null }
+  const summary = parseSummary($, '.guideprice + ul')
+  return { ...summary, auctionDateIso, auctionDateText, description, photoUrls, lat: null, lng: null }
+}
+
+/** Summary bullets beside the guide price: type first, then "3 Bedrooms". */
+function parseSummary($: ReturnType<typeof load>, list: string): Pick<DetailInfo, 'propertyType' | 'bedrooms'> {
+  const items = $(list).first().children('li').map((_i, li) => clean($(li).text())).get()
+  const bedrooms = items.map((t) => t.match(/^(\d+) Bedrooms?$/i)?.[1]).find(Boolean)
+  const first = items[0]
+  return {
+    propertyType: first && !/bedroom|tenure|auction|exchange|completion/i.test(first) ? first : null,
+    bedrooms: bedrooms ? Number(bedrooms) : null,
+  }
 }
 
 const STOP_HEADINGS = /^(important notice|administration charge|note\b|additional fees|disbursements)/i
@@ -120,13 +136,14 @@ export function parseOnlineDetail(html: string): DetailInfo {
     const label = clean($h4.text())
     if (!label) continue
     if (STOP_HEADINGS.test(label)) break
-    const text = clean(
-      $h4
-        .nextUntil('h4', 'p')
-        .filter((_i, p) => clean($(p).text()).length > 0)
-        .first()
-        .text(),
-    )
+    const paragraphs: string[] = []
+    for (const p of $h4.nextUntil('h4', 'p').toArray()) {
+      const paragraph = clean($(p).text())
+      // Every lot repeats the auctioneer's terms after this marker.
+      if (/^important information/i.test(paragraph)) break
+      if (paragraph) paragraphs.push(paragraph)
+    }
+    const text = paragraphs.join('\n')
     sections.push(text ? `${label}\n${text}` : label)
   }
   const description = sections.join('\n\n') || null
@@ -134,9 +151,13 @@ export function parseOnlineDetail(html: string): DetailInfo {
   const photoUrls = [
     ...new Set(
       $('#carousel-lot-images .carousel-inner img')
-        .map((_i, el) => $(el).attr('src'))
+        // Later slides are lazy-loaded: `src` is a placeholder until scrolled to.
+        .map((_i, el) => $(el).attr('data-src') ?? $(el).attr('src'))
         .get()
-        .filter((src): src is string => Boolean(src) && !isRobotsDisallowed(src, GB_ONLINE_BASE)),
+        .filter((src): src is string =>
+          Boolean(src) && !src!.startsWith('data:') && !isRobotsDisallowed(src!, GB_ONLINE_BASE))
+        // Without the size suffix the CDN serves the original upload.
+        .map((src) => src.replace(/_web_(?:small|medium)(?=\?|$)/, '')),
     ),
   ]
 
@@ -145,6 +166,7 @@ export function parseOnlineDetail(html: string): DetailInfo {
   const lng = latLng ? Number(latLng[2]) : NaN
 
   return {
+    ...parseSummary($, '.auction-open ~ ul'),
     auctionDateIso,
     auctionDateText,
     description,
@@ -206,10 +228,18 @@ export async function enrichOne(auction: Auction): Promise<void> {
     auction.auctionDateText = detail.auctionDateText
   }
   if (detail.description) auction.description = detail.description
+  if (detail.propertyType && (!auction.title || auction.title === 'Property For Sale')) {
+    auction.title = [detail.bedrooms ? `${detail.bedrooms} Bed` : null, detail.propertyType]
+      .filter(Boolean)
+      .join(' ')
+  }
+  const areas = parseGbAreas(detail.description ?? '', detail.propertyType ?? auction.title)
+  if (areas.living != null) auction.sourceLivingAreaSqm = areas.living
+  if (areas.land != null) auction.sourceLandAreaSqm = areas.land
   if (detail.photoUrls.length > 0) {
     auction.photoUrls = detail.photoUrls
     auction.photoCount = detail.photoUrls.length
-    auction.thumbnailUrl = detail.photoUrls[0] ?? auction.thumbnailUrl
+    auction.thumbnailUrl ??= detail.photoUrls[0] ?? null
   }
   if (detail.lat != null && detail.lng != null) {
     auction.lat = detail.lat

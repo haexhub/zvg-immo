@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clean, formatGrPrice, parseGrDateTime, parseGrPrice } from './text'
+import { clean, parseGrDateTime, parseGrPrice } from './text'
 
 describe('clean', () => {
   it('collapses whitespace runs to single spaces', () => {
@@ -42,15 +42,5 @@ describe('parseGrPrice', () => {
     expect(parseGrPrice(-5)).toBeNull()
     expect(parseGrPrice(null)).toBeNull()
     expect(parseGrPrice(undefined)).toBeNull()
-  })
-})
-
-describe('formatGrPrice', () => {
-  it('formats with German thousands separator and a euro sign', () => {
-    expect(formatGrPrice(76000)).toBe('76.000 €')
-  })
-
-  it('returns null for null input', () => {
-    expect(formatGrPrice(null)).toBeNull()
   })
 })

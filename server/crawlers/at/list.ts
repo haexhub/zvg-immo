@@ -82,7 +82,8 @@ export function parseListingHtml(
   const regionName = AT_REGION_NAMES[regionCode] ?? regionCode
 
   const totalMatch = html.match(/id="treffer">\s*(\d+)/)
-  const totalReported = totalMatch?.[1] ? parseInt(totalMatch[1], 10) : null
+  const reported = totalMatch?.[1] ? parseInt(totalMatch[1], 10) : null
+  let distributionHearings = 0
 
   $('table.table tbody tr, table.table tr').each((_i, el) => {
     const $row = $(el)
@@ -97,6 +98,12 @@ export function parseListingHtml(
     if (!unidMatch?.[1]) return
     const unid = unidMatch[1]
     const statusText = link.text().trim()
+    // A "Meistbotsverteilung" distributes the proceeds of a property that has
+    // already been sold; it is not an auction.
+    if (/^Meistbotsverteilung/i.test(statusText)) {
+      distributionHearings++
+      return
+    }
     // "Verschiebung (von 03.07.2026 auf 23.09.2026)" — data-sort still holds
     // the original date; the effective one is the LAST date in the status.
     // For "Versteigerung (DD.MM.YYYY)" and "Entfall (DD.MM.YYYY)" this is
@@ -156,5 +163,6 @@ export function parseListingHtml(
     return true
   })
 
+  const totalReported = reported == null ? null : reported - distributionHearings
   return { totalReported, auctions: unique }
 }

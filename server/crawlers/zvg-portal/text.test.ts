@@ -60,3 +60,24 @@ describe('parseEuro', () => {
     expect(parseEuro('siehe Gutachten')).toBeNull()
   })
 })
+
+describe('parseEuro explanations around the value', () => {
+  it('does not add the deposit or an encumbrance to the value', () => {
+    expect(parseEuro('353.000,-€ Es bleibt eine Grundschuld in Höhe von 350.000,-€ bestehen.')).toBe(353000)
+    expect(parseEuro('Verkehrswert:355.000,00€. Die Sicherheitsleistung i.H.v. 35.500,00 € kann vorab gezahlt werden.')).toBe(355000)
+  })
+
+  it('does not add the accessories contained in a lot’s value, keeping later lots', () => {
+    expect(parseEuro(
+      '<p>lfd. Nr. 1: 140.950,00 EUR,</p><p>davon entfällt auf Zubehör: 950,00 EUR</p><p>lfd. Nr. 2: 15.000,00 EUR</p>',
+    )).toBe(155950)
+  })
+
+  it('does not add the individual values listed after the total', () => {
+    expect(parseEuro('273.800,00 € (Einzelwerte: BV lfd. Nr. 1: 264.000,00 €, BV lfd. Nr. 2: 9.800,00 €)')).toBe(273800)
+  })
+
+  it('takes the "zusammen" figure', () => {
+    expect(parseEuro('Verkehrswert:5.000,00 €, 115.000,00 €; zusammen 120.000,00 €.')).toBe(120000)
+  })
+})

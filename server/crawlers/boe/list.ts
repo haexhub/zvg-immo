@@ -88,11 +88,13 @@ export function parseListingHtml(
 
     const gestora = clean($el.find('h4').first().text())
 
-    // First <p>: "Estado: Celebrándose - [Conclusión prevista: 25/05/2026 a las 18:00:00]"
-    // Second <p>: description with embedded address.
-    const ps = $el.find('> p')
-    const estadoLine = clean(ps.eq(0).text())
-    const descLine = clean(ps.eq(1).text())
+    // Paragraphs: judicial auctions open with "Expediente: …", then
+    // "Estado: … - [Conclusión prevista: …]", then the description; tax
+    // agency auctions omit the first one.
+    const ps = $el.find('> p').toArray().map((p) => clean($(p).text()))
+    const estadoAt = ps.findIndex((p) => p.startsWith('Estado:'))
+    const estadoLine = ps[estadoAt] ?? ''
+    const descLine = estadoAt >= 0 ? (ps[estadoAt + 1] ?? '') : ''
 
     // Extract estado code (e.g. "Celebrándose" → EJ). The HTML doesn't carry
     // the code directly, so we match on the localised label.

@@ -1,5 +1,6 @@
 import type { Attachment, AttachmentKind, Auction } from '~/types/auction'
 import { CZ_BASE, COUNTRY, UA, CZ_LIST_LIMIT, CZ_MAX_LIST_PAGES } from './constants'
+import { parseLandAreaSqm, parseLivingAreaSqm, parseRooms } from './areas'
 import { parseCzDate, parseCzPrice, clean } from './text'
 
 interface CzCoords {
@@ -19,6 +20,7 @@ interface CzItem {
   title?: string | null
   description_plaintext?: string | null
   category?: { type?: string }
+  tags?: Array<{ title?: string | null }> | null
   location_coords?: CzCoords | null
   ruian?: CzRuian | null
 }
@@ -201,6 +203,9 @@ export function parseData(data: Record<string, CzAuction>, platformId: string): 
       raw.ruian?.coords ??
       null
 
+    const description = clean(raw.item?.description_plaintext) || null
+    const isFlat = raw.item?.tags?.some((t) => t.title === 'Byt') ?? false
+
     auctions.push({
       platform: platformId,
       country: COUNTRY,
@@ -223,7 +228,10 @@ export function parseData(data: Record<string, CzAuction>, platformId: string): 
       pdfUrlUpstream: pdf?.proxyUrl ?? null,
       detailUrlUpstream: detailUrl,
       attachments,
-      description: clean(raw.item?.description_plaintext) || null,
+      description,
+      sourceLandAreaSqm: parseLandAreaSqm(description ?? '', isFlat),
+      sourceLivingAreaSqm: parseLivingAreaSqm(description ?? ''),
+      sourceRooms: parseRooms(description ?? ''),
       photoCount: photoUrls.length,
       thumbnailUrl: photoUrls[0] ?? null,
       photoUrls,

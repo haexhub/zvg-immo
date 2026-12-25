@@ -1,18 +1,14 @@
 import { load } from 'cheerio'
 import type { Attachment, Auction } from '~/types/auction'
 import { classifyAttachment } from '~/server/utils/classify-attachment'
-import { US_BASE, US_CHANNELS, US_STATE_NAMES, UA, COUNTRY } from './constants'
+import { US_BASE, US_CHANNELS, US_STATE_NAMES, COUNTRY } from './constants'
+import { fetchCalendarPages, hasNoPublicListings, htmlFetch, sleep } from './channel'
 
 // Be polite: bid4assets.com does some UA/rate-based bot mitigation (a bare
 // fetch without a realistic User-Agent gets a 403). Keep concurrency low and
 // pace requests out instead of firing all ~30 channel requests at once.
 const CHANNEL_CONCURRENCY = 2
 const REQUEST_DELAY_MS = 400
-const FETCH_RETRIES = 2
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
 
 function clean(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
@@ -20,30 +16,6 @@ function clean(text: string): string {
 
 function absoluteUrl(href: string): string {
   return href.startsWith('http') ? href : `${US_BASE}${href.startsWith('/') ? '' : '/'}${href}`
-}
-
-/** Retries transient failures (timeout, network error, 5xx) so a single blip
- *  doesn't zero out a whole channel until the next crawl cycle. 4xx responses
- *  are not retried — they won't succeed on a second attempt. */
-async function htmlFetch(url: string): Promise<string> {
-  for (let attempt = 0; ; attempt++) {
-    let res: Response | undefined
-    try {
-      res = await fetch(url, {
-        headers: { Accept: 'text/html', 'Accept-Language': 'en-US,en;q=0.9', 'User-Agent': UA },
-        signal: AbortSignal.timeout(20_000),
-      })
-      if (res.ok) return await res.text()
-    } catch (err) {
-      if (attempt >= FETCH_RETRIES) throw err
-    }
-    if (res && !res.ok) {
-      if (res.status < 500) throw new Error(`bid4assets.com ${url}: HTTP ${res.status}`)
-      if (attempt >= FETCH_RETRIES) throw new Error(`bid4assets.com ${url}: HTTP ${res.status}`)
-      await res.arrayBuffer().catch(() => {}) // drain body to avoid socket leak on retried 5xx
-    }
-    await sleep(500 * 2 ** attempt)
-  }
 }
 
 /** Raw shape of one row of the Kendo grid's embedded data (see
@@ -54,6 +26,8 @@ export interface RawRow {
   Asset_Title: string | null
   ActualCloseTime: string | null
   MinimumBid: number | null
+  /** "Pending" while the minimum bid is not fixed; MinimumBid is then 1. */
+  CurrentBidString?: string | null
   DebtAmount: number | null
   CourtCase: string | null
   SheriffNumber: string | null
@@ -145,8 +119,12 @@ function extractDocs(html: string): ChannelDoc[] {
 async function fetchChannel(slug: string): Promise<ChannelResult | null> {
   try {
     const html = await htmlFetch(`${US_BASE}/${slug}`)
-    const rows = extractGridRows(html)
-    return { rows, docs: extractDocs(html) }
+    const docs = extractDocs(html)
+    if (html.includes('id="customCalendar"')) {
+      return { rows: (await fetchCalendarPages(slug)).flatMap(extractGridRows), docs }
+    }
+    if (!html.includes('"data":{"Data":[') && hasNoPublicListings(html)) return { rows: [], docs }
+    return { rows: extractGridRows(html), docs }
   } catch (err) {
     console.error(`[us-bid4assets] failed to fetch channel "${slug}"`, err)
     return null
@@ -157,7 +135,7 @@ async function fetchChannel(slug: string): Promise<ChannelResult | null> {
  *  Sale: <address>" (e.g. "Franklin County, PA Sheriff Sale: 761 FREY ROAD",
  *  "Calcasieu Parish, LA Sheriff Sale: 4008 WEST WALTON STREET") — more
  *  reliable than the row's own `County` field, which is sometimes null. */
-const TITLE_RE = /^(.+?),\s*([A-Z]{2})\s+Sheriff Sale:/
+const TITLE_RE = /^(.+?),\s*([A-Z]{2})\s+(?:Sheriff Sale|Foreclosure Auction):/
 
 /** Some titles carry a leading status marker before the county name, e.g.
  *  "***STAYED***Adams County, PA Sheriff Sale: …" — that status is already
@@ -165,7 +143,7 @@ const TITLE_RE = /^(.+?),\s*([A-Z]{2})\s+Sheriff Sale:/
  *  strip it here rather than let it leak into the county name. */
 function parseCountyState(title: string | null): { county: string | null; state: string | null } {
   if (!title) return { county: null, state: null }
-  const m = title.replace(/^\*{2,}[^*]+\*{2,}/, '').match(TITLE_RE)
+  const m = title.match(TITLE_RE)
   return m ? { county: m[1] ?? null, state: m[2] ?? null } : { county: null, state: null }
 }
 
@@ -199,9 +177,19 @@ function extractPhotoUrls(images: unknown[] | null | undefined): string[] {
 
 export function mapRow(row: RawRow, docs: ChannelDoc[], platformId: string): Auction {
   const externalId = String(row.AuctionID)
-  const { county, state } = parseCountyState(row.Asset_Title)
+  const title = clean(row.Asset_Title?.replace(/^\*{2,}[^*]+\*{2,}/, '') ?? '') || null
+  const { county, state } = parseCountyState(title)
   const region = state ? (US_STATE_NAMES[state] ?? state) : ''
-  const authority = county ? `${county} Sheriff` : 'Bid4Assets Sheriff Sale'
+  const court = /Foreclosure Auction:/.test(title ?? '') ? 'Clerk of Court' : 'Sheriff'
+  const authority = county ? `${county} ${court}` : 'Bid4Assets Sheriff Sale'
+  // Clerk sales sometimes put the case caption where the address belongs.
+  let address = clean(row.Address ?? '') || null
+  if (address && / vs\.? /i.test(address)) address = null
+  if (address && county && state && !new RegExp(`\\b${state}\\b`).test(address)) {
+    address = `${address}, ${county}, ${state}`
+  }
+  const minimumBid =
+    row.MinimumBid != null && row.MinimumBid > 1 && row.CurrentBidString !== 'Pending' ? row.MinimumBid : null
   const { auctionDateIso, auctionDateText } = parseTermin(row.ActualCloseTime)
 
   const formatUsd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
@@ -218,7 +206,7 @@ export function mapRow(row: RawRow, docs: ChannelDoc[], platformId: string): Auc
   const description =
     [
       row.DebtAmount && row.DebtAmount > 0 ? `Debt amount: ${formatUsd(row.DebtAmount)}` : null,
-      row.MinimumBid && row.MinimumBid > 1 ? `Minimum bid: ${formatUsd(row.MinimumBid)}` : null,
+      minimumBid != null ? `Minimum bid: ${formatUsd(minimumBid)}` : null,
       row.Defendant ? `Defendant: ${row.Defendant}` : null,
       row.Plaintiff ? `Plaintiff: ${row.Plaintiff}` : null,
       row.Township ? `Township: ${row.Township}` : null,
@@ -248,12 +236,12 @@ export function mapRow(row: RawRow, docs: ChannelDoc[], platformId: string): Auc
     // judicial sheriff sales do — use it when present.
     caseNumber: row.CourtCase || row.SheriffNumber || '',
     authority,
-    title: null,
-    address: row.Address || null,
+    title,
+    address,
     marketValueEur,
     marketValueText,
-    currency: row.MinimumBid != null ? 'USD' : null,
-    startingBid: row.MinimumBid ?? null,
+    currency: minimumBid != null ? 'USD' : null,
+    startingBid: minimumBid,
     auctionDateIso,
     auctionDateText,
     cancelled: row.IsPostponedOrStayed === true,

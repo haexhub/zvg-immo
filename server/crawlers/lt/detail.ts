@@ -1,59 +1,94 @@
-import { load } from 'cheerio'
+import { load, type Cheerio, type CheerioAPI } from 'cheerio'
+import type { AnyNode } from 'domhandler'
 import type { Auction } from '~/types/auction'
-import type { PropertyType } from '~/lib/property-type'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import type { DocumentIdentity } from '~/server/utils/raw-archive'
 import { LT_BASE, UA } from './constants'
-import { clean, parseLtArea } from './text'
-import { areaBucketForPropertyType } from '~/server/utils/extract/rules'
+import { clean, parseLtArea, parseLtPrice } from './text'
+import { classifyAttachment } from '~/server/utils/classify-attachment'
 
-/** Maps the potipis/title type hint to a representative PropertyType for
- *  areaBucketForPropertyType (its Lithuanian vocabulary isn't covered by
- *  property-type.ts's conservative cross-language regexes). */
-function typeHintPropertyType(typeHint: string): PropertyType | null {
-  if (/sklyp|žem/i.test(typeHint)) return 'unbebaut'
-  if (/but|patalp/i.test(typeHint)) return 'eigentumswohnung'
-  return null
+/** One asset of the lot. A lot can hold several (house, plot, shed), each in
+ *  its own div.product_desc with a "Parduodamas turtas: <kind>" heading. */
+export interface LtAsset {
+  /** e.g. "Butas", "Gyvenamas namas", "Žemės sklypas". */
+  kind: string
+  /** "Turto potipis:", e.g. "Sklypai" or "Patalpos/Butai". */
+  potipis: string
+  /** "Parduodama turto dalis:" is 1/1 (or not stated). */
+  wholeOwnership: boolean
+  totalSqm: number | null
+  /** "Parduodamo turto dalies plotas:", the area of the share being sold. */
+  shareSqm: number | null
+  rooms: number | null
+  address: string | null
+  text: string | null
 }
 
 export interface LtDetail {
-  /** "Aprašymas:" free text, line breaks preserved. */
-  beschreibung: string | null
-  /** Raw "Bendras turto plotas:" value, e.g. "13 a. (0,13 ha.)". */
-  areaRaw: string | null
-  areaSqm: number | null
-  /** "Turto potipis:" subtype, e.g. "Sklypai" or "Patalpos/Butai". */
-  potipis: string | null
+  assets: LtAsset[]
+  /** "Apie objektą:" free text covering the whole lot. */
+  about: string | null
+  /** "Garantinis įnašas:" in EUR. */
+  deposit: number | null
+  documents: { fileId: string; filename: string; url: string }[]
   /** Real gallery photos (a.fancybox-gallery). Map placeholder renders
    *  (map/photo.jpg, a.fancybox-map) are excluded. */
   photoUrls: string[]
 }
 
+/** Rich-text value → plain lines. */
+function multiline($: CheerioAPI, el: Cheerio<AnyNode>): string | null {
+  const copy = el.clone()
+  copy.find('br').replaceWith('\n')
+  copy.find('p, li, div').each((_, block) => {
+    $(block).append('\n')
+  })
+  const text = copy
+    .text()
+    .split('\n')
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n')
+  return text || null
+}
+
 /** Detail rows are <li><span class="left">Label:</span><span class="right">value</span></li>. */
+function row($: CheerioAPI, scope: Cheerio<AnyNode>, label: string): Cheerio<AnyNode> {
+  return scope
+    .find('li > span.left')
+    .filter((_, el) => clean($(el).text()).startsWith(label))
+    .first()
+    .siblings('.right')
+}
+
+function parseAsset($: CheerioAPI, el: Cheerio<AnyNode>): LtAsset {
+  const value = (label: string) => clean(row($, el, label).text())
+  const share = value('Parduodama turto dalis').match(/^(\d+)\s*\/\s*(\d+)$/)
+  const rooms = Number(value('Kambarių/patalpų skaičius'))
+  return {
+    kind: clean(el.find('h2').first().text()).replace(/^Parduodamas turtas:\s*/, ''),
+    potipis: value('Turto potipis'),
+    wholeOwnership: !share || share[1] === share[2],
+    totalSqm: parseLtArea(value('Bendras turto plotas')),
+    shareSqm: parseLtArea(value('Parduodamo turto dalies plotas')),
+    rooms: Number.isInteger(rooms) && rooms > 0 ? rooms : null,
+    address: value('Adresas') || null,
+    text: multiline($, row($, el, 'Aprašymas')),
+  }
+}
+
 export function parseDetailPage(html: string): LtDetail {
   const $ = load(html)
-  let beschreibung: string | null = null
-  let areaRaw: string | null = null
-  let potipis: string | null = null
 
-  $('li').each((_, li) => {
-    const label = clean($(li).find('span.left').first().text())
-    if (!label) return
-    const right = $(li).find('span.right').first()
-    if (label.startsWith('Aprašymas')) {
-      beschreibung =
-        right
-          .text()
-          .split('\n')
-          .map((l) => l.replace(/\s+/g, ' ').trim())
-          .filter(Boolean)
-          .join('\n') || null
-    } else if (label.startsWith('Bendras turto plotas')) {
-      areaRaw = clean(right.text()) || null
-    } else if (label.startsWith('Turto potipis')) {
-      potipis = clean(right.text()) || null
-    }
-  })
+  const documents = $('a.file-viewer-link')
+    .map((_, a) => {
+      const href = $(a).attr('href') ?? ''
+      const fileId = href.match(/auctionFiles\/(\d+)/)?.[1]
+      if (!fileId) return null
+      const filename = clean($(a).attr('title') ?? $(a).text()) || `${fileId}.pdf`
+      return { fileId, filename, url: `${LT_BASE}${href}` }
+    })
+    .get()
 
   const photoUrls: string[] = []
   $('a.fancybox-gallery').each((_, a) => {
@@ -63,12 +98,51 @@ export function parseDetailPage(html: string): LtDetail {
   })
 
   return {
-    beschreibung,
-    areaRaw,
-    areaSqm: areaRaw ? parseLtArea(areaRaw) : null,
-    potipis,
+    assets: $('.product_desc')
+      .map((_, el) => parseAsset($, $(el)))
+      .get(),
+    about: multiline($, row($, $.root(), 'Apie objektą')),
+    deposit: parseLtPrice(row($, $.root(), 'Garantinis įnašas').first().text()),
+    documents,
     photoUrls: [...new Set(photoUrls)],
   }
+}
+
+const isPlot = (a: LtAsset) => a.potipis === 'Sklypai'
+/** Flats, houses and premises; garages, sheds and other outbuildings are not. */
+const isDwellingOrPremises = (a: LtAsset) =>
+  a.potipis === 'Patalpos/Butai'
+    ? !/garaž|rūs|sandėl/i.test(a.kind)
+    : a.potipis === 'Pastatai' && /gyvenam|sodo (nam|pastat)|kotedž|butas/i.test(a.kind)
+
+function sum(values: (number | null)[]): number | null {
+  const known = values.filter((v): v is number => v != null)
+  return known.length ? Math.round(known.reduce((a, b) => a + b, 0) * 100) / 100 : null
+}
+
+export function ltFacts(assets: LtAsset[]) {
+  // A plot share is sold as its stated share area; a share of a building or
+  // flat has no floor area of its own, so it stays empty.
+  const land = sum(assets.filter(isPlot).map((a) => a.shareSqm ?? (a.wholeOwnership ? a.totalSqm : null)))
+  const dwellings = assets.filter(isDwellingOrPremises)
+  const whole = dwellings.length > 0 && dwellings.every((a) => a.wholeOwnership)
+  return {
+    landAreaSqm: land,
+    livingAreaSqm: whole ? sum(dwellings.map((a) => a.totalSqm)) : null,
+    rooms: whole && dwellings.length === 1 ? dwellings[0]!.rooms : null,
+  }
+}
+
+function description(detail: LtDetail): string | null {
+  const blocks = detail.assets.map((a) => {
+    const share = a.wholeOwnership ? '' : ' (dalis)'
+    const area = a.shareSqm ?? a.totalSqm
+    const head = [a.kind + share, area != null ? `${area.toLocaleString('lt-LT')} kv. m` : null]
+      .filter(Boolean)
+      .join(', ')
+    return [head, a.text].filter(Boolean).join('\n')
+  })
+  return [detail.about, ...blocks].filter(Boolean).join('\n\n') || null
 }
 
 export async function enrichOne(auction: Auction): Promise<void> {
@@ -94,24 +168,23 @@ export async function enrichOne(auction: Auction): Promise<void> {
   )
   const detail = parseDetailPage(html)
 
-  if (detail.beschreibung) auction.description = detail.beschreibung
+  auction.description = description(detail) ?? auction.description
+  auction.address = detail.assets[0]?.address ?? auction.address
 
-  // "Bendras turto plotas" is the lot's total area — land area for plots,
-  // floor area for flats/premises. Anything else (buildings with unknown
-  // land/floor split) only goes into the description text.
-  const typeHint = `${detail.potipis ?? ''} ${auction.title ?? ''}`
-  if (detail.areaSqm != null) {
-    const bucket = areaBucketForPropertyType(typeHintPropertyType(typeHint))
-    if (bucket === 'land') {
-      auction.sourceLandAreaSqm = detail.areaSqm
-    } else if (bucket === 'living') {
-      auction.sourceLivingAreaSqm = detail.areaSqm
-    } else if (detail.areaRaw) {
-      auction.description = [auction.description, `Bendras turto plotas: ${detail.areaRaw}`]
-        .filter(Boolean)
-        .join('\n\n')
-    }
-  }
+  const facts = ltFacts(detail.assets)
+  auction.sourceLandAreaSqm = facts.landAreaSqm
+  auction.sourceLivingAreaSqm = facts.livingAreaSqm
+  auction.sourceRooms = facts.rooms
+  if (detail.deposit != null) auction.sourceSecurityDeposit = detail.deposit
+
+  auction.attachments = detail.documents.map((d) => ({
+    kind: classifyAttachment(d.filename),
+    label: d.filename,
+    filename: d.filename,
+    sizeBytes: null,
+    fileId: d.fileId,
+    proxyUrl: d.url,
+  }))
 
   if (detail.photoUrls.length > 0) {
     auction.photoUrls = detail.photoUrls

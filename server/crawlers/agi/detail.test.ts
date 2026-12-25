@@ -181,3 +181,40 @@ describe('applyDetailInfo', () => {
     expect(auction.sourceLandAreaSqm).toBeUndefined()
   })
 })
+
+const HEADER_AND_BENE = `<html><body>
+  <p class="mb-0">Offerta minima <span class="text-nowrap">
+€ 108.000,00 </span></p>
+  <a href="/allegato/planimetria-va-ei-24-2023-1.jpg/2343423">Planimetria</a>
+  <div data-pvp-bene-area="beneImmobile">
+    <p class="titoloBene">Appartamento</p>
+    <p data-pvp-bene-descrizioneIT="">Unità residenziale composta da ingresso,
+      cucina e due camere.</p>
+    <div class="dettagliLotto__item"><p><strong>Vani</strong><br /><span>7,00</span></p></div>
+    <div class="dettagliLotto__item"><p><strong>Metri quadri</strong><br /><span>35,00</span></p></div>
+  </div>
+</body></html>`
+
+describe('parseDetailHtml lot header and beni', () => {
+  it('reads the minimum bid, floor plans and full bene text', () => {
+    const auction = baseAuction()
+    auction.description = 'Unità residenziale composta da...'
+    const info = parseDetailHtml(HEADER_AND_BENE)
+    applyDetailInfo(auction, info)
+    applyDetailInfo(auction, info)
+    expect(auction.startingBid).toBe(108000)
+    expect(auction.attachments).toEqual([
+      expect.objectContaining({ filename: 'planimetria-va-ei-24-2023-1.jpg', kind: 'other' }),
+    ])
+    expect(auction.description).toBe(
+      'Unità residenziale composta da...\nUnità residenziale composta da ingresso, cucina e due camere.',
+    )
+  })
+
+  it('drops an annex figure that cannot be the size of seven vani', () => {
+    const info = parseDetailHtml(HEADER_AND_BENE)
+    expect(info.rooms).toBe(7)
+    expect(info.livingAreaSqm).toBeNull()
+    expect(info.unclassifiedAreaSqm).toBeNull()
+  })
+})

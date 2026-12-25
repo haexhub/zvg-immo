@@ -1,3 +1,4 @@
+import { dropInlinePhotos } from '~/lib/inline-photos'
 import type { Auction, CrawlResult } from '~/types/auction'
 import { MULTI_PLATFORM } from '~/lib/auction-constants'
 import { platforms } from '~/server/crawlers/registry'
@@ -8,16 +9,14 @@ import { loadRatesOrPegged } from '~/server/utils/exchange-rate'
 import { interleaveByPlatform } from '~/server/utils/interleave-by-platform'
 import { upstreamUpdatedSinceDetail, type readAuctionFetchStates } from '~/server/utils/auction-fetch-state'
 import type { readLatestArtifactVersions } from '~/server/utils/artifact-version-state'
+import { detailParserOutdated } from './detail-parser-epochs'
 import type { EnrichOptions } from './enrich-worker'
 
 const MAX_PHOTO_FAILURES = 3
 const PHOTO_FAILURE_RETRY_COOLDOWN_HOURS = 24
-const PHOTO_PIPELINE_VERSION = 4
-const KRONOFOGDEN_GALLERY_PHOTO_PIPELINE_VERSION = 5
-/** Forces a one-time rebuild of dga-ag photo sets after fixing the shared
- *  multi-lot catalog PDF bleeding every other lot's images into each
- *  auction's gallery (see excludeFromDocumentMining). */
-const DGA_AG_PHOTO_PIPELINE_VERSION = 6
+// Bumping this re-mines every current auction's photos once. 7: cover-page
+// photos, pictures stored as strips, no more scan layers.
+const PHOTO_PIPELINE_VERSION = 7
 
 /** What the run-start eligibility check (and the EUR-conversion fallback) needs
  *  from a stored auction. The full record — extraction, photos, description —
@@ -100,7 +99,8 @@ export async function prepareEnrichWork({
   // here would miss Verkehrswerte that "just arrived" mid-run.
   let vwCache = await readVerkehrswertCache()
 
-  // Two independent reasons to (re)fetch detail: no detail fetch recorded
+  // Reasons to (re)fetch detail: the stored detail predates a parser fix
+  // (detail-parser-epochs.ts), the source changed, no detail fetch recorded
   // yet, OR the previous snapshot never recorded one (`detailFetchedAt`
   // absent) — meaning enrichOne either never ran or ran before the marker
   // existed and is due for a one-shot backfill. Once the marker is set, the
@@ -111,7 +111,7 @@ export async function prepareEnrichWork({
     if (!crawler?.enrichOne) return false
     const key = cacheKey(a.platform, a.externalId)
     const prev = fetchStates.get(key)
-    return scopedForce || !prev?.detailFetchedAt || upstreamUpdatedSinceDetail(a, prev)
+    return scopedForce || !prev?.detailFetchedAt || detailParserOutdated(a.platform, prev.detailFetchedAt) || upstreamUpdatedSinceDetail(a, prev)
   }
   const needsDocumentSetCheck = (a: Auction): boolean => {
     const key = cacheKey(a.platform, a.externalId)
@@ -129,6 +129,11 @@ export async function prepareEnrichWork({
       // archived the list shape after a failed detail fetch. Only a complete
       // download replaces it, so a dead link keeps retrying, like a missing set.
       (latestArtifact?.documentCount === 0 && attachmentCount > 0) ||
+      // The refetch after a parser change found documents the archive lacks.
+      // Compared with the run-start state, so this holds for that one run only.
+      (latestArtifact != null && prev?.detailFetchedAt != null &&
+        detailParserOutdated(a.platform, prev.detailFetchedAt) &&
+        attachmentCount > latestArtifact.documentCount) ||
       upstreamUpdatedSinceDetail(a, prev)
     )
   }
@@ -142,12 +147,7 @@ export async function prepareEnrichWork({
       .map((att) => att.proxyUrl),
     ...(a.photoUrls ?? []),
   ]
-  const targetPhotoPipelineVersion = (a: Auction): number =>
-    a.platform === 'se-kronofogden' && (a.photoUrls?.length ?? 0) > 0
-      ? KRONOFOGDEN_GALLERY_PHOTO_PIPELINE_VERSION
-      : a.platform === 'dga-ag'
-        ? DGA_AG_PHOTO_PIPELINE_VERSION
-        : PHOTO_PIPELINE_VERSION
+  const targetPhotoPipelineVersion = (_a: Auction): number => PHOTO_PIPELINE_VERSION
   // Whether a locked-out listing (photoFailures >= MAX_PHOTO_FAILURES) or an
   // empty gallery (galleryMissing below) is past its cooldown and can retry
   // again — see PHOTO_FAILURE_RETRY_COOLDOWN_HOURS. A never-attempted timestamp (older
@@ -227,6 +227,9 @@ export async function prepareEnrichWork({
       needsPhotoBackfill(a, 'eligibility'),
   )
   const todo = interleaveByPlatform(eligible)
+  // A run can take hours: hold embedded photos only for auctions it works on.
+  const selected = new Set(eligible)
+  for (const a of auctions) if (!selected.has(a)) dropInlinePhotos(a)
 
   return {
     byPlatform,

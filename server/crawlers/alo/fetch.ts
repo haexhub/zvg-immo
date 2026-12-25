@@ -33,6 +33,11 @@ const RATE_LIMIT_ATTEMPTS = 3
 const MAX_RETRY_AFTER_MS = 6 * 60 * 60_000
 const MAX_ESCALATED_BLOCK_MS = 24 * 60 * 60_000
 
+// The host can also stop answering altogether (connect timeouts, seen live in
+// December 2026). Each request would then spend its full retry budget, one
+// after the other, so after a few in a row the queue stops asking.
+const UNREACHABLE_THRESHOLD = 6
+
 type PageKind = 'list' | 'detail'
 interface Block {
   until: number
@@ -59,6 +64,8 @@ let gapMs = CRAWL_DELAY_MS
 let pauseUntil = 0
 let consecutive429 = 0
 let successStreak = 0
+let networkFailures = 0
+let unreachableUntil = 0
 
 /** `Retry-After` as milliseconds (delta-seconds or HTTP-date), or null when absent/unusable. */
 function retryAfterMs(res: Response): number | null {
@@ -121,16 +128,32 @@ let lastFetchAt = 0
 
 function throttledFetch(url: string, kind: PageKind): Promise<Response> {
   const run = queue.then(async () => {
+    if (Date.now() < unreachableUntil) {
+      throw new SourceRateLimitedError('alo.bg unreachable: not sending requests for now')
+    }
     if (Date.now() < blocks[kind].until) {
       throw new SourceRateLimitedError('alo.bg rate limit: backing off, not sending requests for now')
     }
     const wait = Math.max(lastFetchAt + gapMs, pauseUntil) - Date.now()
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
     lastFetchAt = Date.now()
-    return fetch(url, {
-      headers: { Accept: 'text/html', 'Accept-Language': 'bg,en;q=0.8', 'User-Agent': UA },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    })
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: 'text/html', 'Accept-Language': 'bg,en;q=0.8', 'User-Agent': UA },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      })
+      networkFailures = 0
+      return res
+    } catch (err) {
+      if (++networkFailures >= UNREACHABLE_THRESHOLD) {
+        unreachableUntil = Date.now() + BREAKER_OPEN_MS
+        // Half-open afterwards: one more failure closes the queue again.
+        networkFailures = UNREACHABLE_THRESHOLD - 1
+        console.warn(`[alo] unreachable (${(err as Error).message}); not asking again for ${BREAKER_OPEN_MS / 60_000} min`)
+        throw new SourceRateLimitedError(`alo.bg unreachable: ${(err as Error).message}`)
+      }
+      throw err
+    }
   })
   // Keep the queue alive even if this fetch fails, so later callers aren't
   // stuck behind a rejected promise forever.

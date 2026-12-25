@@ -101,6 +101,15 @@ describeDb('CURRENT_AUCTION_CONDITIONS (real Postgres)', () => {
     expect(await currentIds()).toEqual(['created-after'])
   })
 
+  it('hides a bg-alo offer no crawl has confirmed for two weeks, but no other platform', async () => {
+    await insertAuction('old', { crawlRegion: 'all', lastSeenAt: '2026-08-19T20:00:00Z' })
+    await insertAuction('alo-old', { crawlRegion: 'all', lastSeenAt: '2026-08-19T20:00:00Z' })
+    await insertAuction('alo-new', { crawlRegion: 'all', lastSeenAt: new Date().toISOString() })
+    await pool.query(`UPDATE auctions SET platform = 'bg-alo' WHERE country = $1 AND external_id LIKE 'alo-%'`, [COUNTRY])
+
+    expect(await currentIds()).toEqual(['alo-new', 'old'])
+  })
+
   it('still expires a stamped listing only through its own scope', async () => {
     await insertAuction('gone', { crawlRegion: 'bb', lastSeenAt: '2026-10-18T12:00:00Z' })
     await insertAuction('elsewhere', { crawlRegion: 'st', lastSeenAt: '2026-10-18T12:00:00Z' })

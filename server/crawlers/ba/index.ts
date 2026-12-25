@@ -3,6 +3,7 @@ import { createCrawlResult, type CrawlOptions, type PlatformCrawler } from '../t
 import { PLATFORM_ID, BA_WEB_BASE, COUNTRY, BA_REGIONS } from './constants'
 import { fetchAllListings } from './list'
 import { parseBamPrice, extractLocation } from './text'
+import { parseBaFacts } from './facts'
 import { pdfToText } from '~/server/utils/extract/pdf-text'
 import { docxToText } from '~/server/utils/extract/docx-text'
 
@@ -19,10 +20,21 @@ async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
   })
 }
 
+/** Shorter announcement pages only point at the attached documents. */
+const STUB_LENGTH = 600
+
 async function enrichOne(auction: Auction): Promise<void> {
+  const stub = (auction.description?.length ?? 0) < STUB_LENGTH
   const applyText = (text: string | null): void => {
     if (!text) return
 
+    if (stub) {
+      const facts = parseBaFacts(text)
+      if (auction.title === 'Nekretnina') auction.title = facts.title
+      auction.sourceLivingAreaSqm ??= facts.livingAreaSqm
+      auction.sourceLandAreaSqm ??= facts.landAreaSqm
+      auction.sourceRooms ??= facts.rooms
+    }
     if (auction.marketValue == null) {
       const price = parseBamPrice(text)
       if (price) {
@@ -35,12 +47,12 @@ async function enrichOne(auction: Auction): Promise<void> {
       const loc = extractLocation(text)
       if (loc) auction.address = loc
     }
-    if (!auction.description) {
-      auction.description = text.slice(0, 2000).trim()
+    if ((auction.description?.length ?? 0) < STUB_LENGTH) {
+      auction.description = [auction.description, text.slice(0, 4000).trim()].filter(Boolean).join('\n\n')
     }
   }
   const needsMoreText = () =>
-    auction.marketValue == null || !auction.address || !auction.description
+    auction.marketValue == null || !auction.address || (auction.description?.length ?? 0) < STUB_LENGTH
 
   const identity = {
     platform: auction.platform,

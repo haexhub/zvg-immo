@@ -1,3 +1,5 @@
+import { classifyBulgarianTitle } from './property-type-bg'
+
 export interface PropertyTypeCategory {
   id: string
   label: string
@@ -84,7 +86,7 @@ const RULES: PropertyTypeRule[] = [
   {
     id: 'einfamilienhaus',
     label: 'Einfamilienhaus',
-    test: /einfamilienhaus|vivienda unifamiliar|casa unifamiliar|casa unifamiliare|villetta|maison individuelle|eengezinswoning|rodinný dům|dom jednorodzinny|családi ház|vienbutis namas|savrupmāja|eramu|\bvilla\b|enfamiljshus|småhusenhet\s*,?\s*bebyggd|omakotitalo|enfamiliehus|parcelhus|einbýlishús|porodična kuća|stanovanjska hiša|μονοκατοικια/i,
+    test: /einfamilienhaus|vivienda unifamiliar|casa unifamiliar|casa unifamiliare|villetta|maison individuelle|eengezinswoning|rodinný dům|dom jednorodzinny|családi ház|vienbutis namas|savrupmāja|eramu|\bvilla\b|enfamiljshus|småhusenhet\s*,?\s*bebyggd|omakotitalo|enfamiliehus|parcelhus|einbýlishús|porodična kuća|^kuća$|(?<!többlakásos )lakóház|gyvenamas(?:is)? namas|dzīvojamā māja|stanovanjska hiša|μονοκατοικια/i,
   },
   {
     id: 'eigentumswohnung',
@@ -94,7 +96,7 @@ const RULES: PropertyTypeRule[] = [
     // title falls through to the combined title+description text, where a
     // "Mehrfamilienhaus" mention describing the surrounding building (not the
     // auctioned unit) outranks it — the mehrfamilienhaus rule runs first.
-    test: /eigentumswohnung|\d[\d,.]*\s*-?\s*zimmer\s*-?\s*wohnung|sonstiges teileigentum|wohnung und anteil|\bpiso\b|apartamento|appartamento|appartement|mieszkanie|\blakás\b|\bbutas\b|dzīvoklis|\bkorter\b|lägenhet|bostadsrätt|asunto-osake|huoneisto|ejerlejlighed|lejlighed|\bíbúð\b|\bstan\b|stanovanje|διαμερισμα/i,
+    test: /eigentumswohnung|\d[\d,.]*\s*-?\s*zimmer\s*-?\s*wohnung|sonstiges teileigentum|wohnung und anteil|\bpiso\b|apartamento|appartamento|appartement|mieszkanie|lokal(?:u|em)? mieszkaln|\blakás\b|\bbutas\b|dzīvoklis|\bkorter\b|lägenhet|bostadsrätt|asunto-osake|huoneisto|ejerlejlighed|lejlighed|\bíbúð\b|\bstan\b|stanovanje|διαμερισμα/i,
   },
   {
     id: 'gewerbe',
@@ -109,7 +111,7 @@ const RULES: PropertyTypeRule[] = [
   {
     id: 'unbebaut',
     label: 'Unbebautes Grundstück',
-    test: /unbebautes grundstück|baugrundstück|\bsolar\b|terreno edificable|terreno edificabile|area edificabile|terrain à bâtir|terrain constructible|bouwgrond|stavební pozemek|działka budowlana|építési telek|byggklar tomt|obebyggd tomt|byggegrund|nezazidano stavbno zemljišče|οικοπεδο/i,
+    test: /unbebautes grundstück|baugrundstück|\bsolar\b|terreno edificable|terreno edificabile|area edificabile|terrain à bâtir|terrain constructible|bouwgrond|stavební pozemek|działka budowlana|építési telek|byggklar tomt|obebyggd tomt|byggegrund|nezazidano stavbno zemljišče|^žemės sklypas|^zemes gabals$|^zemljište$|οικοπεδο/i,
   },
   {
     id: 'garage-stellplatz',
@@ -144,7 +146,8 @@ export function classifyPropertyType(title: string | null | undefined): Property
   for (const r of RULES) {
     if (r.test.test(folded)) return { id: r.id, label: r.label }
   }
-  return SONSTIGES
+  const bulgarian = RULES.find((r) => r.id === classifyBulgarianTitle(title))
+  return bulgarian ? { id: bulgarian.id, label: bulgarian.label } : SONSTIGES
 }
 
 /** All categories classifyPropertyType can return, in display order. */

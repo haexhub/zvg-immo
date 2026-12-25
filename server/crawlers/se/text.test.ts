@@ -3,6 +3,7 @@ import {
   extractBody,
   extractFact,
   parseStorlek,
+  parsePlotArea,
   cleanCategory,
   parseSekAmount,
   cleanKronofogdenAddress,
@@ -146,5 +147,18 @@ describe('extractBody', () => {
     `
 
     expect(extractBody(html)).toBe('Fallback body text with enough useful content.')
+  })
+})
+
+describe('mixed-use and plot wordings', () => {
+  it('takes the living area from a multi-area Storlek only when labelled as boarea', () => {
+    expect(parseStorlek('Kontorsarea: 170 kvm\nBoarea: 120 kvm').livingAreaSqm).toBe(120)
+    expect(parseStorlek('Kontorsarea: 170 kvm\nLagerarea: 70 kvm').livingAreaSqm).toBeNull()
+  })
+
+  it('reads plot sizes without unit or written as kvadratmeter', () => {
+    expect(parsePlotArea('Fastigheten omfattar ca 2 944 tomtmark. Obebyggda delar.')).toBe(2944)
+    expect(parsePlotArea('Tomt om 2236 kvadratmeter')).toBe(2236)
+    expect(parsePlotArea('Obebyggda delar utgörs av buskar.')).toBeNull()
   })
 })

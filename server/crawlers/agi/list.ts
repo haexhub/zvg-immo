@@ -1,6 +1,6 @@
 import type { Auction } from '~/types/auction'
 import { AGI_BASE, AGI_API_BASE, UA, ID_GENERE_IMMOBILI, DETAIL_BATCH_SIZE } from './constants'
-import { cleanTipologia, pickTerminIso, formatEur, formatTerminText } from './text'
+import { cleanTipologia, pickTerminIso, formatTerminText } from './text'
 
 interface MapEntry {
   idLotto: number
@@ -201,7 +201,6 @@ export function buildAuctions(
         ? { lat: map.latitudine, lng: map.longitudine }
         : null
     const auctionDateIso = pickTerminIso(d.dataVendita, d.dataFineGara, d.dataUdienza)
-    const marketValueEur = d.prezzoBase ?? null
     const thumbnailUrl = d.urlPhoto ? `${AGI_BASE}${d.urlPhoto}` : null
     const detailUpstream = d.urlSchedaDettagliata ? `${AGI_BASE}${d.urlSchedaDettagliata}` : null
     const address = buildAddress(d.indirizzo, d.comune, d.provincia)
@@ -215,8 +214,10 @@ export function buildAuctions(
       authority: d.tribunale ?? '',
       title: cleanTipologia(d.tipologia),
       address,
-      marketValueEur,
-      marketValueText: formatEur(marketValueEur),
+      marketValueEur: null,
+      marketValueText: null,
+      // The detail page replaces it with the lowest admissible offer.
+      startingBid: d.prezzoBase ?? null,
       auctionDateIso,
       auctionDateText: formatTerminText(auctionDateIso),
       cancelled: d.esito != null && d.esito.ID !== ACTIVE_ESITO_ID,

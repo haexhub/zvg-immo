@@ -1,4 +1,4 @@
-import { LAND_TITLE_KEYWORDS, NON_PROPERTY_TITLES, ROOM_COUNT_BY_PREFIX } from './constants'
+import { NON_PROPERTY_TITLES, ROOM_COUNT_BY_PREFIX } from './constants'
 
 export function clean(s: string | null | undefined): string | null {
   const t = s?.replace(/\s+/g, ' ').trim()
@@ -47,12 +47,6 @@ export function parseDateTime(raw: string | null | undefined): { iso: string | n
   const iso = `${y}-${mo}-${d}T${h ?? '00'}:${mi ?? '00'}:00`
   const label = h ? `${d}.${mo}.${y}, ${h}:${mi} Uhr` : `${d}.${mo}.${y}`
   return { iso, label }
-}
-
-export function isLandTitle(title: string | null): boolean {
-  if (!title) return false
-  const t = title.toLowerCase()
-  return LAND_TITLE_KEYWORDS.some((kw) => t.includes(kw))
 }
 
 /** A small number of listings on this otherwise real-estate-only portal are

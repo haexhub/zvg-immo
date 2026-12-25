@@ -7,6 +7,8 @@ const ZONE_CASE = Object.entries({ ...AUCTION_TIME_ZONES, us: 'America/Los_Angel
   .map(([country, zone]) => `WHEN '${country}' THEN '${zone}'`).join(' ')
 const LOCAL_NOW = `((now() AT TIME ZONE CASE a.country ${ZONE_CASE} ELSE 'UTC' END) AT TIME ZONE 'UTC')`
 
+const UNCONFIRMED_AFTER = '14 days'
+
 /**
  * SQL conditions (alias `a` = auctions) for "this auction is still on offer".
  * One definition for everything that must ignore expired listings: public
@@ -19,7 +21,11 @@ const LOCAL_NOW = `((now() AT TIME ZONE CASE a.country ${ZONE_CASE} ELSE 'UTC' E
  *     signal left is a completed crawl of its scope no longer returning it
  *     (auctions.last_seen_at vs crawl_state.last_success_at).
  *
- * Written as NOT EXISTS so every uncertainty resolves to "keep": no crawl_state
+ *  3. bg-alo lists private offers that turn over within weeks. One no crawl has
+ *     confirmed for UNCONFIRMED_AFTER is no longer shown, even while the
+ *     site is unreachable; the next crawl that returns it brings it back.
+ *
+ * The scope check is written as NOT EXISTS so every uncertainty resolves to "keep": no crawl_state
  * row for the scope means nothing is hidden, and a broken crawler goes stale
  * rather than emptying its source out.
  *
@@ -53,4 +59,5 @@ export const CURRENT_AUCTION_CONDITIONS: readonly string[] = [
     ),
     false
   )`,
+  `NOT (a.platform = 'bg-alo' AND COALESCE(a.last_seen_at, a.first_seen_at) < now() - interval '${UNCONFIRMED_AFTER}')`,
 ]

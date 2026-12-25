@@ -1,6 +1,7 @@
 import { load } from 'cheerio'
 import type { Attachment, Auction } from '~/types/auction'
-import { EE_BASE, LIST_PATH, COUNTRY, UA, DETAIL_CONCURRENCY } from './constants'
+import { EE_BASE, LIST_PATHS, COUNTRY, UA, DETAIL_CONCURRENCY } from './constants'
+import { parseEeFacts } from './facts'
 import { clean, parseEeDateTime, parseEePrice, stripAnnouncementHtml } from './text'
 
 const MAX_LIST_PAGES = 20
@@ -26,7 +27,7 @@ function mergeCookies(existing: string, setCookieHeaders: string[]): string {
 /** The list view exposes no clean detail fields (address, dates) — only a
  *  live countdown widget — so pagination here only harvests okids; every
  *  field is scraped from the per-lot detail page instead. */
-async function fetchActiveIds(): Promise<{ ids: string[]; complete: boolean }> {
+async function fetchListIds(listPath: string): Promise<{ ids: string[]; complete: boolean }> {
   const seen = new Set<string>()
   let cookies = ''
   // Only the walk reaching its natural end proves nothing is missing: a failed
@@ -41,7 +42,7 @@ async function fetchActiveIds(): Promise<{ ids: string[]; complete: boolean }> {
     }
     if (cookies) headers['Cookie'] = cookies
 
-    const res = await fetch(`${EE_BASE}${LIST_PATH}&onpage=50&page=${page}`, {
+    const res = await fetch(`${EE_BASE}${listPath}&onpage=50&page=${page}`, {
       headers,
       signal: AbortSignal.timeout(20_000),
     })
@@ -56,7 +57,9 @@ async function fetchActiveIds(): Promise<{ ids: string[]; complete: boolean }> {
     if (setCookie.length > 0) cookies = mergeCookies(cookies, setCookie)
 
     const html = await res.text()
-    const ids = [...html.matchAll(/okid=(\d+)/g)].map((m) => m[1]!)
+    // Result links carry the search's varaliik; the "new auctions" sidebar
+    // (vehicles included) does not.
+    const ids = [...html.matchAll(/okid=(\d+)&(?:amp;)?varaliik=KI/g)].map((m) => m[1]!)
     const before = seen.size
     for (const id of ids) seen.add(id)
     if (seen.size === before) {
@@ -66,6 +69,34 @@ async function fetchActiveIds(): Promise<{ ids: string[]; complete: boolean }> {
   }
 
   return { ids: [...seen], complete }
+}
+
+async function fetchListedIds(): Promise<{ ids: string[]; complete: boolean }> {
+  const ids = new Set<string>()
+  let complete = true
+  for (const path of LIST_PATHS) {
+    const result = await fetchListIds(path)
+    for (const id of result.ids) ids.add(id)
+    complete &&= result.complete
+  }
+  return { ids: [...ids], complete }
+}
+
+/** The lot's own gallery, full size: the lightbox data. Other images on the
+ *  page are sidebar teasers of other lots. */
+function extractPhotos(html: string): string[] {
+  const data = html.match(/var lightGalleryData\s*=\s*(\[[\s\S]*?\]);/)?.[1]
+  if (!data) return []
+  let images: { src?: string }[]
+  try {
+    images = JSON.parse(data) as { src?: string }[]
+  } catch {
+    // One lot's broken gallery must not fail the whole crawl.
+    return []
+  }
+  const paths = images.map((image) => image.src)
+  return [...new Set(paths.filter((src): src is string => !!src && src.startsWith('/media/')))]
+    .map((src) => `${EE_BASE}${src}`)
 }
 
 function extractInfoTable($: ReturnType<typeof load>): Map<string, string> {
@@ -79,7 +110,8 @@ function extractInfoTable($: ReturnType<typeof load>): Map<string, string> {
     const $valueCell = $labelCell.next('td, th')
     if ($valueCell.length === 0) return
     const value = clean($valueCell.text())
-    if (value) info.set(label, value)
+    // Lots of several parcels repeat the rows; the first one locates the sale.
+    if (value && !info.has(label)) info.set(label, value)
   })
   return info
 }
@@ -100,8 +132,9 @@ export function mapDetail(id: string, html: string, platformId: string): Auction
       ? `${linnVald}, ${aadressRaw}`
       : (aadressRaw ?? linnVald ?? null)
 
-  const priceRaw = info.get('alghind oksjonil')
-  const marketValueEur = parseEePrice(priceRaw ?? null)
+  // Only the starting price is published ("alghind"), which drops in repeat
+  // auctions: it is not a market value.
+  const startingBid = parseEePrice(info.get('alghind oksjonil') ?? null)
 
   const announcementHtml = $('.announcement-body').first().html()
   const announcement = announcementHtml ? stripAnnouncementHtml(announcementHtml) || null : null
@@ -110,12 +143,7 @@ export function mapDetail(id: string, html: string, platformId: string): Auction
     [kataster ? `Katasternummer: ${kataster}` : null, announcement].filter(Boolean).join('\n') ||
     null
 
-  const photoUrls = [...new Set(
-    $('img')
-      .map((_, img) => $(img).attr('src'))
-      .get()
-      .filter((src): src is string => !!src && src.startsWith('/media/')),
-  )].map((src) => `${EE_BASE}${src}`)
+  const photoUrls = extractPhotos(html)
   const thumbnailUrl = photoUrls[0] ?? null
 
   const detailUrl = `${EE_BASE}/oksjon/view/?okid=${id}`
@@ -142,8 +170,9 @@ export function mapDetail(id: string, html: string, platformId: string): Auction
     authority: info.get('oksjoni korraldaja') ?? '',
     title: title || null,
     address,
-    marketValueEur,
-    marketValueText: priceRaw ?? null,
+    marketValueEur: null,
+    marketValueText: null,
+    startingBid,
     auctionDateIso,
     auctionDateText,
     cancelled,
@@ -157,13 +186,14 @@ export function mapDetail(id: string, html: string, platformId: string): Auction
     photoCount: photoUrls.length,
     thumbnailUrl,
     photoUrls,
+    ...parseEeFacts(title, announcement),
   }
 }
 
 export async function fetchAllListings(
   platformId: string,
 ): Promise<{ auctions: Auction[]; total: number | null; complete: boolean }> {
-  const { ids, complete: listComplete } = await fetchActiveIds()
+  const { ids, complete: listComplete } = await fetchListedIds()
   if (ids.length === 0) return { auctions: [], total: 0, complete: listComplete }
 
   const htmls: (string | null)[] = new Array(ids.length).fill(null)

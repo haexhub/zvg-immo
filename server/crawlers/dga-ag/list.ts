@@ -160,11 +160,10 @@ export function mapItem(item: ListItem): Auction {
     authority,
     title: item.titleHint,
     address,
-    marketValueEur: item.auktionslimit,
-    marketValueText: item.auktionslimitText,
+    marketValueEur: null,
+    marketValueText: null,
     // "Auktionslimit" is the seller's minimum acceptable bid, not a
-    // court-appraised Verkehrswert — same dual-assignment as bg/list.ts: it
-    // doubles as the display price until/unless a richer figure surfaces.
+    // appraised Verkehrswert.
     startingBid: item.auktionslimit,
     auctionDateIso: null,
     auctionDateText: null,

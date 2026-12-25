@@ -2,6 +2,7 @@ import type { Attachment, Auction } from '~/types/auction'
 import { classifyAttachment } from '~/server/utils/classify-attachment'
 import { BA_API_BASE, BA_WEB_BASE, COUNTRY, entityCode } from './constants'
 import { parseBaDate, parseBamPrice, extractLocation, stripHtml } from './text'
+import { parseBaFacts, parseBaTime } from './facts'
 
 // Real estate only (vrstaPredmeta=1 = Nekretnine)
 const VRSTA = 1
@@ -43,13 +44,19 @@ async function apiFetch<T>(path: string): Promise<T> {
 }
 
 function mapItem(item: ListItem, detail: DetailResponse | null, platformId: string): Auction {
-  // Strip "Zaključak o prodaji nekretnina " / "Zaključak o prodaji " prefix to get case number
-  const caseNumber = (detail?.naslov ?? item.naslov)
-    .replace(/^Zaklju[cč]ak\s+o\s+prodaji(?:\s+nekretnin[ae])?\s*/i, '')
-    .trim() || String(item.id)
-
+  const headline = (detail?.naslov ?? item.naslov).trim()
   const bodyText = detail?.sadrzaj ? stripHtml(detail.sadrzaj) : null
-  const price = bodyText ? parseBamPrice(bodyText) : null
+
+  // Court file number ("80 0 Ip 148879 23 Ip"); headlines often carry none.
+  const caseNumber =
+    /\d{2,3} \d [A-Z]\p{L}{0,3} \d{4,6} \d{2}(?: [A-Z]\p{L}{0,2}(?: \d)?)?(?![\p{L}\d])/u.exec(
+      `${headline} ${bodyText ?? ''}`.replace(/\s+/g, ' '),
+    )?.[0] ??
+    (headline.replace(/^Zaklju[cč]ak\s+o\s+prodaji(?:\s+nekretnin[ae])?\s*/i, '') || String(item.id))
+
+  // A correction order only names the amounts it changes.
+  const price = bodyText && !/ispravk/i.test(headline) ? parseBamPrice(bodyText) : null
+  const facts = parseBaFacts(bodyText)
   const address = bodyText ? extractLocation(bodyText) : null
 
   const attachments: Attachment[] = (detail?.dokumenti ?? []).map((d) => {
@@ -82,6 +89,9 @@ function mapItem(item: ListItem, detail: DetailResponse | null, platformId: stri
   const entity = entityCode(item.insId)
   const detailUrlUpstream = `${BA_WEB_BASE}/vstvfo/${entity}/${item.insId}/article/${item.id}`
 
+  const date = parseBaDate(terminRaw)
+  const time = parseBaTime(bodyText, terminRaw.slice(0, 10))
+
   return {
     platform: platformId,
     country: COUNTRY,
@@ -89,13 +99,14 @@ function mapItem(item: ListItem, detail: DetailResponse | null, platformId: stri
     externalId: String(item.id),
     caseNumber,
     authority: item.institucija,
-    title: 'Nekretnina',
+    // The portal headline names the debtor, so the title states the kind only.
+    title: facts.title,
     address,
     marketValueEur: null,
     marketValue: price?.bam ?? null,
     currency: price ? 'BAM' : null,
     marketValueText: price?.text ?? null,
-    auctionDateIso: parseBaDate(terminRaw),
+    auctionDateIso: date && time ? `${date}T${time}:00` : date,
     auctionDateText: terminRaw || null,
     cancelled: false,
     sourceUpdatedIso: null,
@@ -105,6 +116,9 @@ function mapItem(item: ListItem, detail: DetailResponse | null, platformId: stri
     detailUrlUpstream,
     attachments,
     description: bodyText,
+    sourceLivingAreaSqm: facts.livingAreaSqm,
+    sourceLandAreaSqm: facts.landAreaSqm,
+    sourceRooms: facts.rooms,
     photoCount: 0,
     thumbnailUrl: null,
   }
@@ -122,8 +136,9 @@ async function runBounded(count: number, concurrency: number, fn: (i: number) =>
 export async function fetchAllListings(
   platformId: string,
 ): Promise<{ auctions: Auction[]; total: number | null; complete: boolean }> {
+  // The API counts pages from 0.
   const firstPage = await apiFetch<ListItem[]>(
-    `/sudske-prodaje?page=1&pageSize=${PAGE_SIZE}&vrstaPredmeta=${VRSTA}`,
+    `/sudske-prodaje?page=0&pageSize=${PAGE_SIZE}&vrstaPredmeta=${VRSTA}`,
   )
   if (!Array.isArray(firstPage)) throw new Error('pravosudje.ba: unexpected list response shape')
   if (firstPage.length === 0) return { auctions: [], total: 0, complete: true }
@@ -144,13 +159,13 @@ export async function fetchAllListings(
   await runBounded(Math.max(pageCount - 1, 0), DETAIL_CONCURRENCY, async (i) => {
     try {
       const page = await apiFetch<ListItem[]>(
-        `/sudske-prodaje?page=${i + 2}&pageSize=${PAGE_SIZE}&vrstaPredmeta=${VRSTA}`,
+        `/sudske-prodaje?page=${i + 1}&pageSize=${PAGE_SIZE}&vrstaPredmeta=${VRSTA}`,
       )
       if (!Array.isArray(page)) throw new Error('unexpected list response shape')
       pages[i] = page
     } catch (err) {
       failedPages++
-      console.warn(`[pravosudje.ba] page ${i + 2} failed: ${(err as Error).message}`)
+      console.warn(`[pravosudje.ba] page ${i + 1} failed: ${(err as Error).message}`)
     }
   })
   const allItems: ListItem[] = [...firstPage, ...pages.flat()]

@@ -1,6 +1,6 @@
 import type { Attachment, Auction } from '~/types/auction'
 import { classifyAttachment } from '~/server/utils/classify-attachment'
-import { API_BASE, AUTHORITY, CATEGORY, COMMERCIALIZATION_TYPE, COUNTRY, PAGE_SIZE, REGION_NAME_BY_FEDERAL_STATE, UA, WEB_BASE } from './constants'
+import { API_BASE, AUTHORITY, COMMERCIALIZATION_TYPE, COUNTRY, PAGE_SIZE, REGION_NAME_BY_FEDERAL_STATE, UA, WEB_BASE } from './constants'
 
 const FETCH_TIMEOUT_MS = 20_000
 const FETCH_RETRIES = 2
@@ -53,6 +53,7 @@ export interface OfferAttributes {
   living_space: number | null
   plot_area: number | null
   number_of_rooms: number | null
+  construction_year?: number | null
   description_note: string | null
   location_note: string | null
   furnishing_note: string | null
@@ -107,7 +108,6 @@ export interface SingleOfferResponse {
 function buildSearchUrl(offset: number, federalState: string | null): string {
   const params = new URLSearchParams({
     q: '*',
-    'filters[category]': CATEGORY,
     'filters[commercialization_type]': COMMERCIALIZATION_TYPE,
     sort: 'updated_at',
     order: 'desc',
@@ -200,7 +200,24 @@ function buildDescription(a: OfferAttributes): string | null {
     const text = a[key]
     return typeof text === 'string' && text.trim() ? `${label}\n${text.trim()}` : null
   }).filter((s): s is string => s != null)
+  if (a.construction_year) sections.push(`Baujahr: ${a.construction_year}`)
   return sections.join('\n\n') || null
+}
+
+/** The portal lists a property once per category it files it under (forest
+ *  and business, say), each with its own offer id. The oldest id is kept so
+ *  that the record stays stable. */
+function dropCategoryDuplicates(auctions: Auction[]): Auction[] {
+  const byProperty = new Map<string, Auction>()
+  for (const auction of [...auctions].sort((a, b) => Number(a.externalId) - Number(b.externalId))) {
+    const key = JSON.stringify([
+      auction.title, auction.address, auction.marketValueEur,
+      auction.sourceLandAreaSqm, auction.sourceLivingAreaSqm, auction.sourceRooms,
+    ])
+    if (!byProperty.has(key)) byProperty.set(key, auction)
+  }
+  const kept = new Set(byProperty.values())
+  return auctions.filter((a) => kept.has(a))
 }
 
 export function mapOffer(offer: OfferJson, byKey: Map<string, IncludedJson>, platformId: string): Auction {
@@ -261,7 +278,7 @@ export function mapOffer(offer: OfferJson, byKey: Map<string, IncludedJson>, pla
 
 /**
  * Pages through one Bundesland's (or, with federalState null, the whole
- * country's) living/BUY result set via offset/page_size until meta.total is
+ * country's) BUY result set via offset/page_size until meta.total is
  * exhausted — unlike dga-ag's single unpaginated page, this API genuinely
  * paginates server-side.
  */
@@ -280,5 +297,6 @@ export async function fetchAllListings(
     offset += page.data.length
     if (page.data.length === 0 || offset >= total) break
   }
-  return { auctions, total }
+  const unique = dropCategoryDuplicates(auctions)
+  return { auctions: unique, total: total - (auctions.length - unique.length) }
 }

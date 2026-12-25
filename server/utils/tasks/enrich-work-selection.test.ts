@@ -70,7 +70,7 @@ function fetchState(overrides: Partial<AuctionFetchState> = {}): AuctionFetchSta
     photosCheckedAt: '2026-08-19T18:30:49.000Z',
     photoFailures: 0,
     photoLastAttemptedAt: null,
-    photoPipelineVersion: 4,
+    photoPipelineVersion: 7,
     updatedAt: '2026-08-19T18:30:49.000Z',
     ...overrides,
   }
@@ -128,7 +128,7 @@ describe('prepareEnrichWork needsPhotoBackfill — dga-ag stale-version backfill
     const { needsPhotoBackfill, todo } = await prepareEnrichWork({
       opts: {},
       auctions: [a],
-      fetchStates: new Map([[key, fetchState({ photoPipelineVersion: 6 })]]),
+      fetchStates: new Map([[key, fetchState({ photoPipelineVersion: 7 })]]),
       artifactVersions: new Map([[key, artifactVersion('dga-ag', 'S26-03-009')]]),
       stored: new Map([[key, summarizeRecord(recordWithPhotos(a, ['0.jpg']))]]),
     })
@@ -322,7 +322,7 @@ describe('prepareEnrichWork needsDocumentSetCheck', () => {
     const { needsDocumentSetCheck, todo } = await prepareEnrichWork({
       opts: {},
       auctions: [a],
-      fetchStates: new Map([[key, fetchState({ platform: 'zvg-portal', externalId: '42', attachments: [attachment], photoPipelineVersion: 6 })]]),
+      fetchStates: new Map([[key, fetchState({ platform: 'zvg-portal', externalId: '42', attachments: [attachment], photoPipelineVersion: 7 })]]),
       artifactVersions: new Map(),
       stored: new Map([[key, summarizeRecord(recordWithPhotos(a, ['0.jpg']))]]),
     })
@@ -353,7 +353,7 @@ describe('prepareEnrichWork needsDocumentSetCheck', () => {
     const { needsDocumentSetCheck } = await prepareEnrichWork({
       opts: {},
       auctions: [a],
-      fetchStates: new Map([[key, fetchState({ platform: 'zvg-portal', externalId: '42', attachments: [attachment], photoPipelineVersion: 6 })]]),
+      fetchStates: new Map([[key, fetchState({ platform: 'zvg-portal', externalId: '42', attachments: [attachment], photoPipelineVersion: 7 })]]),
       artifactVersions: new Map([[key, artifactVersion('zvg-portal', '42', 0)]]),
       stored: new Map([[key, summarizeRecord(recordWithPhotos(a, ['0.jpg']))]]),
     })
@@ -367,13 +367,32 @@ describe('prepareEnrichWork needsDocumentSetCheck', () => {
     const check = async (attachments: typeof attachment[], documentCount: number) => (await prepareEnrichWork({
       opts: {},
       auctions: [a],
-      fetchStates: new Map([[key, fetchState({ platform: 'zvg-portal', externalId: '42', attachments, photoPipelineVersion: 6 })]]),
+      fetchStates: new Map([[key, fetchState({ platform: 'zvg-portal', externalId: '42', attachments, photoPipelineVersion: 7 })]]),
       artifactVersions: new Map([[key, artifactVersion('zvg-portal', '42', documentCount)]]),
       stored: new Map([[key, summarizeRecord(recordWithPhotos(a, ['0.jpg']))]]),
     })).needsDocumentSetCheck(a)
 
     expect(await check([attachment], 1)).toBe(false)
     expect(await check([], 0)).toBe(false)
+  })
+
+  it('archives documents the refetch after a parser change found, once', async () => {
+    const a = auction({ platform: 'dga-ag', externalId: '42' })
+    const key = 'dga-ag:42'
+    const check = async (detailFetchedAt: string, found: number) => {
+      const { needsDocumentSetCheck } = await prepareEnrichWork({
+        opts: {},
+        auctions: [a],
+        fetchStates: new Map([[key, fetchState({ platform: 'dga-ag', externalId: '42', attachments: [attachment], photoPipelineVersion: 7, detailFetchedAt })]]),
+        artifactVersions: new Map([[key, artifactVersion('dga-ag', '42', 1)]]),
+        stored: new Map([[key, summarizeRecord(recordWithPhotos(a, ['0.jpg']))]]),
+      })
+      return needsDocumentSetCheck({ ...a, attachments: Array.from({ length: found }, () => attachment) })
+    }
+
+    expect(await check('2026-01-01T00:00:00.000Z', 2)).toBe(true)
+    expect(await check('2026-01-01T00:00:00.000Z', 1)).toBe(false)
+    expect(await check('2027-01-10T00:00:00.000Z', 2)).toBe(false)
   })
 })
 
@@ -387,7 +406,7 @@ describe('prepareEnrichWork upstream updates', () => {
       opts: {},
       auctions: [a],
       fetchStates: new Map([[key, fetchState({
-        platform: 'zvg-portal', externalId: '42', photoPipelineVersion: 6,
+        platform: 'zvg-portal', externalId: '42', photoPipelineVersion: 7,
         sourceUpdatedIso: '2026-10-22T08:00:00.000Z', detailSourceUpdatedIso,
       })]]),
       artifactVersions: new Map([[key, artifactVersion('zvg-portal', '42')]]),

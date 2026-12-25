@@ -1,3 +1,5 @@
+import { load } from 'cheerio'
+
 export function clean(s: string | null | undefined): string | null {
   const t = s?.replace(/\s+/g, ' ').trim()
   return t && t.length > 0 ? t : null
@@ -38,15 +40,17 @@ export function parseLvDateTime(raw: string | null): { iso: string | null; label
  *  encoding, leaving literal `<p>`/`<br>` tags as text) — strip those down to
  *  plain text with paragraph breaks preserved. */
 export function htmlToText(html: string): string {
-  return html
+  const text = html
+    .replace(/<(style|script|xml)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n')
+    .replace(/<\/(?:p|div|li)>/gi, '\n')
     .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/[ \t]+/g, ' ')
+  // Decodes the remaining entities (&scaron;, &ndash;, &sup2; …).
+  return load(text, null, false)
+    .text()
+    .replace(/[ \t\u00a0]+/g, ' ')
+    .replace(/\r/g, '')
     .replace(/\n[ \t]+/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
