@@ -72,7 +72,8 @@ function useNearby(): void {
 }
 
 function pickCountry(code: string): void {
-  emit('select-country', code)
+  // Both layouts toggle on this event; picking a suggestion only ever adds.
+  if (!props.selectedCountries.includes(code)) emit('select-country', code)
   addRecentSearch(countryLabel(code), { country: code })
 }
 

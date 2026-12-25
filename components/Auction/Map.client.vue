@@ -324,9 +324,10 @@ watch(
 )
 
 watch(() => props.fitKey, () => {
+  // props.auctions still holds the previous selection's points here; fitting
+  // now would use up the flag on them. The watcher below fits the new ones.
   shouldFitNext = true
   fallbackFitKey = null
-  refreshMarkers()
 })
 
 watch(() => props.auctions, refreshMarkers, { deep: false })
