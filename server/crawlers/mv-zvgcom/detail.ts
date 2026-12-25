@@ -1,7 +1,7 @@
 import type { Attachment, Auction } from '~/types/auction'
 import { classifyAttachment } from '~/server/utils/classify-attachment'
 import { ZVGCOM_BASE, UA, AUFGEHOBEN_PLACEHOLDER_IMG } from './constants'
-import { extractVerkehrswert, stripDivHtml } from './text'
+import { extractLivingSqm, extractPlotSqm, extractVerkehrswert, stripDivHtml } from './text'
 
 interface PdfResponse {
   result: number
@@ -61,7 +61,13 @@ export async function enrichOne(auction: Auction): Promise<void> {
   ])
 
   const text = stripDivHtml(html)
-  if (text) auction.description = text
+  if (text) {
+    auction.description = text
+    const plot = extractPlotSqm(text)
+    if (plot != null) auction.sourceLandAreaSqm = plot
+    const living = extractLivingSqm(text)
+    if (living != null) auction.sourceLivingAreaSqm = living
+  }
 
   // The grid reports vwert=0 for some auctions although the free text names
   // the value — pull it from there, but never override a structured value.
