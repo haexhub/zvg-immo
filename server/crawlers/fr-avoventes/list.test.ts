@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { parseDetailPage } from './list'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fetchAllListings, parseDetailPage } from './list'
 
 /** Markup mirrors the live avoventes.fr detail pages. */
 const DETAIL_PAGE = `
@@ -81,5 +81,14 @@ describe('parseDetailPage', () => {
     const detail = parseDetailPage(html)
     expect(detail.rooms).toBe(1)
     expect(detail.landAreaSqm).toBe(1200)
+  })
+})
+
+describe('fetchAllListings', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is incomplete when the page parses to no cards at all', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html><body>Maintenance</body></html>')))
+    await expect(fetchAllListings('avoventes')).resolves.toMatchObject({ auctions: [], complete: false })
   })
 })

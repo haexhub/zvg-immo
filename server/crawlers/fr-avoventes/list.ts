@@ -297,8 +297,10 @@ function mapItem(item: ListItem, detail: DetailInfo | null, platformId: string):
 
 export async function fetchAllListings(
   platformId: string,
-): Promise<{ auctions: Auction[]; total: number | null }> {
+): Promise<{ auctions: Auction[]; total: number | null; complete: boolean }> {
   const { items: allItems, rawCount, totalReported } = parseListPage(await htmlFetch(SEARCH_URL))
+  // Missing cards would otherwise be hidden as gone (see createCrawlResult).
+  const complete = totalReported == null ? rawCount > 0 : rawCount >= totalReported
   if (totalReported != null && totalReported !== rawCount) {
     console.warn(
       `avoventes.fr: page reports ${totalReported} résultats but parsed ${rawCount} cards — selector may be stale`,
@@ -320,7 +322,7 @@ export async function fetchAllListings(
   }).format(new Date())
   const items = allItems.filter((item) => !item.auctionDateIso || item.auctionDateIso.slice(0, 10) >= todayStr)
 
-  if (items.length === 0) return { auctions: [], total: 0 }
+  if (items.length === 0) return { auctions: [], total: 0, complete }
 
   const details: (DetailInfo | null)[] = new Array(items.length).fill(null)
   let cursor = 0
@@ -335,5 +337,5 @@ export async function fetchAllListings(
   await Promise.all(Array.from({ length: DETAIL_CONCURRENCY }, worker))
 
   const auctions = items.map((item, i) => mapItem(item, details[i] ?? null, platformId))
-  return { auctions, total: auctions.length }
+  return { auctions, total: auctions.length, complete }
 }

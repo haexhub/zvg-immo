@@ -41,7 +41,7 @@ export async function readStoredRegionNames(countryCodes: string[]): Promise<Map
     // hit this (is writes the auction venue's town verbatim).
     `SELECT country, region FROM auctions
       WHERE country = ANY($1) AND region <> '' AND region NOT LIKE '%,%' AND cancelled = false
-        AND (auction_date_iso IS NULL OR auction_date_iso >= now())
+        AND (auction_date_iso IS NULL OR auction_date_iso >= now() OR auction_date_iso = date_trunc('day', now()))
       GROUP BY country, region
       ORDER BY country, region`,
     [countryCodes],

@@ -104,6 +104,14 @@ describe('recordCrawlScope', () => {
     expect(scopeValues).toContain(0)
   })
 
+  it('does not believe a large scope that suddenly lists nothing', async () => {
+    const { recordCrawlScope } = await import('./crawl-state')
+    await recordCrawlScope('de', 'be', result({ auctions: [] }), AT)
+
+    const sql = String(query.mock.calls.at(-1)![0])
+    expect(sql).toContain('NOT (EXCLUDED.auction_count = 0 AND crawl_state.auction_count >= 20)')
+  })
+
   it('counts listings per platform when several cover one region', async () => {
     const { recordCrawlScope } = await import('./crawl-state')
     await recordCrawlScope('de', 'bw', result({
