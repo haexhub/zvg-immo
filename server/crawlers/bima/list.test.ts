@@ -251,7 +251,9 @@ describe('fetchAllListings', () => {
   it('returns everything from a single page when meta.total fits it', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(jsonResponse(searchPage([makeOffer({}, '1'), makeOffer({}, '2')], 2, 0))),
+      vi.fn().mockResolvedValue(
+        jsonResponse(searchPage([makeOffer({}, '1'), makeOffer({ title: 'Anderes Objekt' }, '2')], 2, 0)),
+      ),
     )
     const { auctions, total } = await fetchAllListings('bima')
     expect(total).toBe(2)
@@ -262,7 +264,7 @@ describe('fetchAllListings', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(searchPage([makeOffer({}, '1')], 2, 0)))
-      .mockResolvedValueOnce(jsonResponse(searchPage([makeOffer({}, '2')], 2, 1)))
+      .mockResolvedValueOnce(jsonResponse(searchPage([makeOffer({ title: 'Anderes Objekt' }, '2')], 2, 1)))
     vi.stubGlobal('fetch', fetchMock)
 
     const { auctions, total } = await fetchAllListings('bima')
@@ -271,8 +273,18 @@ describe('fetchAllListings', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
     const secondUrl = fetchMock.mock.calls[1]![0] as string
     expect(secondUrl).toContain('offset=1')
-    expect(secondUrl).toContain('filters%5Bcategory%5D=living')
+    expect(secondUrl).not.toContain('category')
     expect(secondUrl).toContain('filters%5Bcommercialization_type%5D=BUY')
+  })
+
+  it('lists a property filed under two categories once', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(searchPage([makeOffer({}, '3'), makeOffer({}, '2')], 2, 0))),
+    )
+    const { auctions, total } = await fetchAllListings('bima')
+    expect(auctions.map((a) => a.externalId)).toEqual(['2'])
+    expect(total).toBe(1)
   })
 
   it('scopes the query to one Bundesland when a federal_state is given', async () => {
