@@ -4,8 +4,10 @@ import { parseLocaleNumber } from '~/server/utils/extract/sizes'
 
 const AREA = String.raw`(\d{1,3}(?:[ .]\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)\s*(?:m²|m2(?!\d))`
 const DWELLING = 'appartement|maison|studio|pavillon|villa'
-// "73a 25ca", "1ha 02a 10ca": the cadastral way to state a parcel's size.
-const CADASTRAL = /(?<![\d,.])(?:(\d+)\s*ha\s*)?(\d{1,2})\s*a\s*(\d{1,2})\s*ca\b/gi
+// "73a 25ca", "00 hectare 13 ares 13 centiares": the cadastral way to state a
+// parcel's size.
+const CADASTRAL =
+  /(?<![\d,.])(?:(\d+)\s*(?:ha|hectares?)\s*)?(\d{1,2})\s*(?:a|ares?)(?:\s+et)?\s*(\d{1,2})\s*(?:ca|centiares?)\b/gi
 const SHARE = /indivis|quote[- ]part|quotit[ée]/i
 const ROOM_WORDS = [
   'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze',

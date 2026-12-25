@@ -57,7 +57,28 @@ describe('parseDetailPage', () => {
       rooms: null,
       livingAreaSqm: null,
       landAreaSqm: null,
+      attachments: [],
+      lat: null,
+      lng: null,
     })
+  })
+
+  it('reads plot, position and documents of a house', () => {
+    const detail = parseDetailPage(`
+      <span class="badge badge-secondary">Maison</span>
+      <div class="font-light mb-4">Une maison d’habitation d’une surface habitable de 108,87m²,
+        cadastrée section I numéro 1026 pour la contenance de 19a 54ca</div>
+      <a href="https://avoventes.fr/public/uploads/cabinet/1/documents/a.pdf">PVD anonymisé.pdf</a>
+      <script>map.setView([45.8842784, 0.5111779], 30)</script>`)
+    expect(detail).toMatchObject({
+      livingAreaSqm: 108.87,
+      landAreaSqm: 1954,
+      lat: 45.8842784,
+      lng: 0.5111779,
+    })
+    expect(detail.attachments).toEqual([
+      expect.objectContaining({ kind: 'appraisal', fileId: 'a.pdf' }),
+    ])
   })
 
   it('buckets the superficie of a bare-land lot into landAreaSqm', () => {

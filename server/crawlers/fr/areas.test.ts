@@ -23,6 +23,8 @@ describe('parseFrLandArea', () => {
     expect(parseFrLandArea('contenance de 5a 20ca')).toBe(520)
     expect(parseFrLandArea('sur un terrain de 7.325 m², cadastré pour 73a 25ca')).toBe(7325)
     expect(parseFrLandArea('pour 1ha 02a 10ca')).toBe(10210)
+    expect(parseFrLandArea('contenance totale de 1ha 14a et 46ca')).toBe(11446)
+    expect(parseFrLandArea('de 00 hectare 13 ares 13 centiares')).toBe(1313)
   })
 
   it('stays empty for several parcels or a share', () => {
