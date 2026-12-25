@@ -40,6 +40,7 @@ async function onSubmit(): Promise<void> {
 
 async function onResend(): Promise<void> {
   resendPending.value = true
+  error.value = ''
   const { error: resendError } = await resendConfirmation(email.value)
   resendPending.value = false
   if (resendError) {
