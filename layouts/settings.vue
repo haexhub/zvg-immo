@@ -3,7 +3,7 @@
 // under /settings. Without a session the page itself is not rendered, so no
 // card sends a request before the login and the requested address is kept.
 // The actual protection is server/middleware/settings-auth.ts.
-import { ArrowLeft, Loader2, Menu } from 'lucide-vue-next'
+import { ArrowLeft, Loader2, Menu } from '@lucide/vue'
 import { settingsSessionExpiredKey, useSettingsError } from '~/composables/settings/useSettingsError'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 import { activeSettingsNavKey } from '~/lib/settings-nav'
@@ -93,37 +93,37 @@ onMounted(probeSession)
       <aside class="hidden w-56 shrink-0 border-r bg-muted/30 md:block">
         <div class="sticky top-16 space-y-5 px-3 py-6">
           <SettingsNav />
-          <Button as-child variant="ghost" class="w-full justify-start font-normal text-muted-foreground">
+          <ShadcnButton as-child variant="ghost" class="w-full justify-start font-normal text-muted-foreground">
             <NuxtLink to="/search"><ArrowLeft class="h-4 w-4" /> {{ $t('settings.back') }}</NuxtLink>
-          </Button>
+          </ShadcnButton>
         </div>
       </aside>
 
       <div class="min-w-0 flex-1 px-4 py-4 md:px-8">
         <div class="mx-auto max-w-6xl space-y-6">
           <div class="flex flex-wrap items-center gap-2">
-            <Sheet v-model:open="menuOpen">
-              <SheetTrigger as-child>
-                <Button type="button" variant="outline" size="sm" class="md:hidden">
+            <ShadcnSheet v-model:open="menuOpen">
+              <ShadcnSheetTrigger as-child>
+                <ShadcnButton type="button" variant="outline" size="sm" class="md:hidden">
                   <Menu class="h-4 w-4" /> {{ $t('settings.menu') }}
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" class="w-72 overflow-y-auto">
-                <SheetHeader>
-                  <SheetTitle>{{ $t('settings.heading') }}</SheetTitle>
-                  <SheetDescription class="sr-only">{{ $t('settings.menuDescription') }}</SheetDescription>
-                </SheetHeader>
+                </ShadcnButton>
+              </ShadcnSheetTrigger>
+              <ShadcnSheetContent side="left" class="w-72 overflow-y-auto">
+                <ShadcnSheetHeader>
+                  <ShadcnSheetTitle>{{ $t('settings.heading') }}</ShadcnSheetTitle>
+                  <ShadcnSheetDescription class="sr-only">{{ $t('settings.menuDescription') }}</ShadcnSheetDescription>
+                </ShadcnSheetHeader>
                 <div class="space-y-5 px-3 pb-6">
                   <SettingsNav />
-                  <Button as-child variant="ghost" class="w-full justify-start font-normal text-muted-foreground">
+                  <ShadcnButton as-child variant="ghost" class="w-full justify-start font-normal text-muted-foreground">
                     <NuxtLink to="/search"><ArrowLeft class="h-4 w-4" /> {{ $t('settings.back') }}</NuxtLink>
-                  </Button>
+                  </ShadcnButton>
                 </div>
-              </SheetContent>
-            </Sheet>
+              </ShadcnSheetContent>
+            </ShadcnSheet>
             <div class="ml-auto flex items-center gap-2">
               <SettingsRunIndicator />
-              <Button type="button" variant="ghost" size="sm" @click="logout">{{ $t('settings.logoutAdmin') }}</Button>
+              <ShadcnButton type="button" variant="ghost" size="sm" @click="logout">{{ $t('settings.logoutAdmin') }}</ShadcnButton>
             </div>
             <p v-if="logoutError" role="alert" class="w-full text-right text-sm text-destructive">{{ logoutError }}</p>
           </div>

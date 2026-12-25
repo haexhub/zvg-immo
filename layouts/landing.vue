@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Search } from 'lucide-vue-next'
+import { Search } from '@lucide/vue'
 import type { CountryEntry } from '~/server/crawlers/registry'
 import { ALL_SCOPE } from '~/lib/auction-constants'
 import { defaultAuctionSearchFilters, serializeAuctionSearchFilters } from '~/lib/auction-search-filter-contract'
@@ -195,14 +195,14 @@ function pickRecent(query: Record<string, string>): void {
             @set-nearby="setNearby"
             @pick-recent="pickRecent"
           />
-          <Button
+          <ShadcnButton
             type="submit"
             class="shrink-0 rounded-full p-0 transition-all duration-200"
             :class="compact ? 'h-9 w-9' : 'h-14 w-14'"
           >
             <Search class="h-4 w-4" />
             <span class="sr-only">{{ $t('landing.hero.searchCta') }}</span>
-          </Button>
+          </ShadcnButton>
         </form>
       </template>
     </SiteHeader>
