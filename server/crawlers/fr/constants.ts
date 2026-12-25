@@ -26,10 +26,8 @@ export const FR_LIST_REGIONS: readonly string[] = [
   'sud-ouest-pyrenees',
 ] as const
 
-/** robots.txt disallows /data/pub/doc/, /data/pub/media/ and /data/pub/04/
- *  for all crawlers (not just AI bots) — treat this as a hard boundary and
- *  never fetch documents from those paths. Only /data/pub/pic/ (photos) and
- *  ordinary listing/detail pages are fetched. Licitor detail pages don't
- *  link any PDFs outside those disallowed paths anyway (no cahier des
- *  charges is exposed), so attachments are always empty for this platform. */
-export const DISALLOWED_DATA_PATHS = ['/data/pub/doc/', '/data/pub/media/', '/data/pub/04/'] as const
+/** robots.txt disallows /data/pub/ for all crawlers except these two folders:
+ *  gallery photos and the sale documents linked at the foot of an ad. Nothing
+ *  else below it may be fetched or surfaced. */
+export const DATA_PATH = '/data/pub/'
+export const ALLOWED_DATA_PATHS = ['/data/pub/pic/', '/data/pub/media/annonce/'] as const
