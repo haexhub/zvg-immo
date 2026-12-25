@@ -70,7 +70,7 @@ const injectedSearchResult = inject(AUCTION_SEARCH_RESULT_KEY)
 if (!injectedSearchResult) {
   throw new Error('pages/search.vue requires the auction search result provided by layouts/search.vue')
 }
-const { data, pending, courts, categories: kategorienMitCount } = injectedSearchResult
+const { data, pending, error: searchError, refresh, courts, categories: kategorienMitCount } = injectedSearchResult
 
 // The map pane is visible whenever it's actually on screen: always on
 // desktop, or only during the "map" mobile tab. Drives both the geo-fetch
@@ -257,13 +257,16 @@ const boundedQuery = computed(() => {
 })
 const boundedData = ref<AuctionSearchResponse | null>(null)
 const boundedPending = ref(false)
+const boundedFailed = ref(false)
 let boundedRequestKey: string | null = null
 
-watch(boundedQuery, async (query) => {
+async function loadBounded(): Promise<void> {
   if (!mapBounds.value) return
+  const query = boundedQuery.value
   const key = JSON.stringify(query)
   boundedRequestKey = key
   boundedPending.value = true
+  boundedFailed.value = false
   listActionError.value = null
   try {
     const result = await $fetch<AuctionSearchResponse>('/api/auctions', {
@@ -271,12 +274,17 @@ watch(boundedQuery, async (query) => {
       cache: 'no-store',
     })
     if (boundedRequestKey === key) boundedData.value = result
-  } catch (err) {
-    if (boundedRequestKey === key) listActionError.value = apiErrorMessage(err, t('search.loadMoreError'))
+  } catch {
+    if (boundedRequestKey === key) {
+      // The previous cards belong to other filters or another map section.
+      boundedData.value = null
+      boundedFailed.value = true
+    }
   } finally {
     if (boundedRequestKey === key) boundedPending.value = false
   }
-}, { immediate: true })
+}
+watch(boundedQuery, loadBounded, { immediate: true })
 
 const boundedLoadMorePending = ref(false)
 async function loadMoreBounded(): Promise<void> {
@@ -313,6 +321,11 @@ const canLoadMore = computed<boolean>(() =>
     ? !!boundedData.value && boundedData.value.auctions.length < boundedData.value.total
     : !!data.value && data.value.auctions.length < data.value.total)
 const listPending = computed<boolean>(() => usingBoundedList.value ? boundedPending.value : pending.value)
+const listFailed = computed<boolean>(() => usingBoundedList.value ? boundedFailed.value : !!searchError.value)
+
+async function retryList(): Promise<void> {
+  await (usingBoundedList.value ? loadBounded() : refresh())
+}
 
 async function loadMore(): Promise<void> {
   if (usingBoundedList.value) await loadMoreBounded()
@@ -436,11 +449,13 @@ function handleToggleWatchlist(a: AuctionSummary): void {
           :total-count="listTotalCount"
           :can-load-more="canLoadMore"
           :pending="listPending"
+          :failed="listFailed"
           :watchlist-ids="watchlistIds"
           :active-auction-key="activeAuctionKey"
           :scroll-target-key="scrollTargetKey"
           @toggle-watchlist="handleToggleWatchlist"
           @load-more="loadMore"
+          @retry="retryList"
           @auction-hover="setAuctionHover"
         />
       </div>
@@ -451,6 +466,7 @@ function handleToggleWatchlist(a: AuctionSummary): void {
         :total-count="listTotalCount"
         :can-load-more="canLoadMore"
         :pending="listPending"
+        :failed="listFailed"
         :watchlist-ids="watchlistIds"
         :active-auction-key="activeAuctionKey"
         :scroll-target-key="scrollTargetKey"
@@ -463,6 +479,7 @@ function handleToggleWatchlist(a: AuctionSummary): void {
         :geo-error="geoError ?? geoBackgroundError"
         @toggle-watchlist="handleToggleWatchlist"
         @load-more="loadMore"
+        @retry="retryList"
         @bounds-change="mapBounds = $event"
         @view-change="handleMapViewChange"
         @auction-hover="handleMapAuctionHover"

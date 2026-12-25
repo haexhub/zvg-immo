@@ -32,12 +32,10 @@ describe('calculateAuctionCosts — Sachsen example', () => {
   it('always reports zero Maklerprovision and Notarkosten', () => {
     expect(result.maklerprovisionEur).toBe(0)
     expect(result.notarkostenEur).toBe(0)
-    const makler = result.items.find((i) => i.label === 'Maklerprovision')
-    const notar = result.items.find((i) => i.label === 'Notarkosten')
+    const makler = result.items.find((i) => i.key === 'maklerprovision')
+    const notar = result.items.find((i) => i.key === 'notarkosten')
     expect(makler?.amountEur).toBe(0)
     expect(notar?.amountEur).toBe(0)
-    expect(makler?.note).toMatch(/entfällt/)
-    expect(notar?.note).toMatch(/entfällt/)
   })
 
   it('sums line items into an internally consistent grand total', () => {

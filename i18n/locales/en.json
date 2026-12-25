@@ -97,6 +97,8 @@
     "loadingLocations": "Loading locations …",
     "initialLoadHint": "The first load can take several minutes (every registered source runs in parallel)",
     "noResults": "No listings match the filters.",
+    "loadError": "The search could not be loaded.",
+    "retry": "Try again",
     "noPhoto": "No photo",
     "openPhotos": "Open {count} photo{plural}",
     "cancelledBadge": "Cancelled",
@@ -1549,6 +1551,17 @@
     "daysUntilPayment": "Days until payment",
     "totalAncillaryCosts": "Total ancillary acquisition costs",
     "totalCosts": "Total cost (winning bid + ancillary costs)",
+    "items": {
+      "grunderwerbsteuer": "Real estate transfer tax",
+      "gerichtskosten": "Court fees (award of the property)",
+      "grundbuchkosten": "Land registry fees (transfer of ownership)",
+      "zinsen": "Interest from the award (section 49 ZVG, 4% p.a.)",
+      "maklerprovision": "Broker's commission",
+      "notarkosten": "Notary fees"
+    },
+    "taxNote": "{rate} ({state})",
+    "daysNote": "{count} day | {count} days",
+    "notApplicableNote": "not applicable in a foreclosure auction, as no purchase contract is needed",
     "disclaimer": "No purchase contract is needed for a foreclosure auction — so, unlike a private sale, broker's commission and notary fees don't apply."
   },
   "lawyerContact": {

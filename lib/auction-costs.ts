@@ -224,9 +224,9 @@ export interface AuctionCostInput {
 }
 
 export interface AuctionCostItem {
-  label: string
+  /** Schlüssel unter `costCalculator.items` in i18n/locales. */
+  key: 'grunderwerbsteuer' | 'gerichtskosten' | 'grundbuchkosten' | 'zinsen' | 'maklerprovision' | 'notarkosten'
   amountEur: number
-  note?: string
 }
 
 export interface AuctionCostResult {
@@ -238,7 +238,7 @@ export interface AuctionCostResult {
   zinsenEur: number
   maklerprovisionEur: number
   notarkostenEur: number
-  /** Aufschlüsselung in Anzeige-Reihenfolge, inkl. der 0-€-Posten mit Hinweistext. */
+  /** Aufschlüsselung in Anzeige-Reihenfolge, inkl. der 0-€-Posten. */
   items: AuctionCostItem[]
   /** Summe aller Posten in `items` (== Summe der o.g. Einzelwerte). */
   nebenkostenGesamtEur: number
@@ -276,34 +276,12 @@ export function calculateAuctionCosts(input: AuctionCostInput): AuctionCostResul
   const notarkostenEur = 0
 
   const items: AuctionCostItem[] = [
-    {
-      label: 'Grunderwerbsteuer',
-      amountEur: grunderwerbsteuerEur,
-      note: `${(satz * 100).toLocaleString('de-DE')} % (${input.bundesland})`,
-    },
-    {
-      label: 'Gerichtskosten (Zuschlagsbeschluss)',
-      amountEur: gerichtskostenZuschlagEur,
-    },
-    {
-      label: 'Grundbuchkosten (Eigentumsumschreibung)',
-      amountEur: grundbuchkostenEur,
-    },
-    {
-      label: 'Zinsen ab Zuschlag (§ 49 ZVG, 4 % p.a.)',
-      amountEur: zinsenEur,
-      note: `${tage} Tage`,
-    },
-    {
-      label: 'Maklerprovision',
-      amountEur: maklerprovisionEur,
-      note: 'entfällt bei ZVG — kein Kaufvertrag nötig',
-    },
-    {
-      label: 'Notarkosten',
-      amountEur: notarkostenEur,
-      note: 'entfällt bei ZVG — kein Kaufvertrag nötig',
-    },
+    { key: 'grunderwerbsteuer', amountEur: grunderwerbsteuerEur },
+    { key: 'gerichtskosten', amountEur: gerichtskostenZuschlagEur },
+    { key: 'grundbuchkosten', amountEur: grundbuchkostenEur },
+    { key: 'zinsen', amountEur: zinsenEur },
+    { key: 'maklerprovision', amountEur: maklerprovisionEur },
+    { key: 'notarkosten', amountEur: notarkostenEur },
   ]
 
   const nebenkostenGesamtEur = round2(items.reduce((sum, i) => sum + i.amountEur, 0))

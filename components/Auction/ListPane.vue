@@ -7,6 +7,8 @@ const props = defineProps<{
   totalCount: number
   canLoadMore: boolean
   pending: boolean
+  /** The search itself failed, as opposed to finding nothing. */
+  failed: boolean
   watchlistIds: Map<string, string>
   activeAuctionKey?: string | null
   scrollTargetKey?: string | null
@@ -15,6 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'toggle-watchlist', auction: AuctionSummary): void
   (e: 'load-more'): void
+  (e: 'retry'): void
   (e: 'auction-hover', key: string | null): void
 }>()
 
@@ -32,7 +35,13 @@ watch(() => props.scrollTargetKey, async (key) => {
 
 <template>
   <div class="h-full overflow-y-auto p-1 pb-4">
-    <p v-if="props.auctions.length === 0 && props.totalCount === 0 && !props.pending" class="py-12 text-center text-muted-foreground">
+    <div v-if="props.failed && !props.pending" role="alert" class="flex flex-col items-center gap-3 py-12 text-center">
+      <p class="text-destructive">{{ $t('search.loadError') }}</p>
+      <Button type="button" variant="outline" @click="emit('retry')">
+        {{ $t('search.retry') }}
+      </Button>
+    </div>
+    <p v-else-if="props.auctions.length === 0 && props.totalCount === 0 && !props.pending" class="py-12 text-center text-muted-foreground">
       {{ $t('search.noResults') }}
     </p>
 
