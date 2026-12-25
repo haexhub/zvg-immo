@@ -18,15 +18,18 @@ function isListPriceText(text: string | null | undefined, startingBid: number): 
   return !!text && text.replace(/\D/g, '') === String(Math.round(startingBid))
 }
 
-/** True when `value` is one of the amounts written in a leva-only text. A value
- *  that is not has been converted already (by the model, or by an earlier apply
- *  whose result was stored next to the unchanged text). */
+/** True when `value` is one of the amounts written in a leva-only text, or their
+ *  sum (several parcels without a stated total). A value that is neither has been
+ *  converted already (by the model, or by an earlier apply whose result was
+ *  stored next to the unchanged text). */
 function isLevaAmount(value: number, text: string): boolean {
   if (!/лв|лев|BGN/i.test(text) || /€|EUR|евро/i.test(text)) return false
-  return (text.match(/\d(?:[\d\s.,]*\d)?/g) ?? []).some((raw) => {
+  const amounts = (text.match(/\d(?:[\d\s.,]*\d)?/g) ?? []).map((raw) => {
     const [, whole, cents = '0'] = raw.replace(/\s/g, '').match(/^(.*?)(?:[.,](\d{1,2}))?$/)!
-    return Math.abs(Number(`${whole!.replace(/[.,]/g, '')}.${cents}`) - value) < 1
+    return Number(`${whole!.replace(/[.,]/g, '')}.${cents}`)
   })
+  const sum = amounts.reduce((total, amount) => total + amount, 0)
+  return [...amounts, sum].some((amount) => Math.abs(amount - value) < 1)
 }
 
 /** Removes a starting price that older rows stored as market value. Mutates
