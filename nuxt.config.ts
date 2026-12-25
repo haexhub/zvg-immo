@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-04-01',
+  extends: ['@haex-space/ui'],
   devtools: { enabled: true },
   ssr: true,
   modules: [
