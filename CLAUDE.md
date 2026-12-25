@@ -38,7 +38,7 @@ Manuelle Reprocess-/Enrich-/External-Enrichment-Trigger rufen `runReprocessTask`
 
 Provider `abacus-proxy` (Abo statt API-Key): der Sidecar `haex-abacus-proxy` (eigenes Repo, Compose-Service, Volume `abacus-creds`) startet pro Anfrage `abacusai -p` mit `CODELLM_DEVICE_CODE` und spricht OpenAI-Chat-Completions (`NUXT_ABACUS_PROXY_URL`, `NUXT_ABACUS_PROXY_SETUP_TOKEN`; Profil-Base-URL `http://haex-abacus-proxy:8080/v1`, Modell-IDs der CLI wie `ROUTE_LLM_LOW`). Nur sync, **keine Bilder** (Foto-/Scan-Teile werden verworfen), jede Anfrage verbraucht Plan-Credits.
 
-Außerhalb der Settings-Seite nutzt `pages/admin/auktion/[platform]/[id].vue` die Routen unter `/api/settings/auction/[platform]/[id]/` (technical, versions, reprocess). Ohne UI-Aufrufer, nur per API: `/api/settings/llm-provider` GET/PUT/DELETE (Legacy-Provider-Override) und POST `/api/settings/countries/[code]/rebuild` (sync).
+Außerhalb der Settings-Seite nutzt `pages/admin/auktion/[platform]/[id].vue` die Routen unter `/api/settings/auction/[platform]/[id]/` (technical, versions, reprocess). Ohne UI-Aufrufer, nur per API: POST `/api/settings/countries/[code]/rebuild` (sync).
 
 Geteilte Composables: `useSettingsError` (401 → Session-Expiry), `useSettingsAction` (pending/error/run-Boilerplate), `useSettingsTaskOverview` (llm-batch-jobs, gebündeltes Polling), `usePollWhileActive` (generisches Intervall-Polling mit Abbruchbedingung), `useLlmProfileOptions` (geteilte Profil-Liste zwischen LlmProfiles/LlmAssignments).
 
@@ -134,7 +134,13 @@ ersten Enrich-Lauf.
 
 „Aktuell" definiert allein `CURRENT_AUCTION_CONDITIONS`
 (`server/utils/current-auction-sql.ts`): Datum nicht vorbei und vom letzten
-erfolgreichen Crawl des eigenen Scopes noch gesehen. Zeilen ohne `crawl_region`
+erfolgreichen Crawl des eigenen Scopes noch gesehen. `auctionDateIso` ist die Uhrzeit
+am Ort der Auktion, gespeichert als wäre sie UTC (`lib/auction-time.ts`); Crawler, deren
+Portal echte Zeitpunkte liefert, rechnen mit `toAuctionWallClock` um, Anzeige immer über
+`formatAuctionDate`. Verglichen wird mit der Ortszeit des Landes; ein Termin ohne Uhrzeit
+gilt bis zum Ende seines Tages. Liefert ein Scope nach mindestens 20 Listings plötzlich 0,
+zählt der Crawl nicht als erfolgreich (`IMPLAUSIBLE_DROP_TO_ZERO`, `crawl-state.ts`): die
+Zeilen bleiben sichtbar, bis der Scope 7 Tage ohne Erfolg ist. Zeilen ohne `crawl_region`
 laufen ab, sobald jeder Scope ihrer Plattform im Land danach erfolgreich lief.
 `pages/search.vue` pollt nur den Cache-Fortschritt und bricht einen laufenden
 Poll beim Stoppen ab. Detail-Reads für `location_enrichment` sind per
