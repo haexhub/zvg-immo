@@ -5,7 +5,14 @@
 
 import type { Auction, AuctionExtraction } from '~/types/auction'
 
-const LIST_PRICE_ONLY_PLATFORMS = new Set(['bg-bcpea', 'bg-zapori', 'ee-oksjonikeskus', 'fi-huutokaupat'])
+const LIST_PRICE_ONLY_PLATFORMS = new Set([
+  'bg-bcpea',
+  'bg-zapori',
+  'ee-oksjonikeskus',
+  'fi-huutokaupat',
+  'gr-eauction24',
+  'lt-eaukcionai',
+])
 const BGN_PER_EUR = 1.95583
 
 /** True for a stored number that is just the starting price. A real appraisal
