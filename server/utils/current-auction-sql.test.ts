@@ -50,6 +50,17 @@ describeDb('CURRENT_AUCTION_CONDITIONS (real Postgres)', () => {
     return rows.map((row) => row.external_id)
   }
 
+  it('keeps a date-only auction current for its whole day and expires a timed one', async () => {
+    for (const id of ['day-only', 'timed', 'yesterday']) await insertAuction(id, { crawlRegion: null, lastSeenAt: null })
+    const setDate = (id: string, expression: string) =>
+      pool.query(`UPDATE auctions SET auction_date_iso = ${expression} WHERE country = $1 AND external_id = $2`, [COUNTRY, id])
+    await setDate('day-only', `date_trunc('day', now())`)
+    await setDate('timed', `now() - interval '1 second'`)
+    await setDate('yesterday', `date_trunc('day', now()) - interval '1 day'`)
+
+    expect(await currentIds()).toEqual(['day-only'])
+  })
+
   it('expires an unstamped listing once every scope of its platform completed after it was last seen', async () => {
     await insertAuction('ghost', { crawlRegion: null, lastSeenAt: '2026-08-19T20:00:00Z' })
     await crawled('bb', '2026-10-19T12:00:00Z')

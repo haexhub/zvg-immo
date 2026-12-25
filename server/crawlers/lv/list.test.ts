@@ -35,6 +35,17 @@ describe('fetchAllListings', () => {
     expect(result).toMatchObject({ total: 1, complete: true })
   })
 
+  it('reports a walk cut off by the page cap as incomplete', async () => {
+    let n = 0
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? new Response(null, { status: 303, headers: { 'Set-Cookie': 'ci_session=abc; path=/' } })
+        : new Response(page(`00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`)),
+    ))
+    const result = await fetchAllListings('lv-eizsoles')
+    expect(result.complete).toBe(false)
+  })
+
   it('throws when the first page fails', async () => {
     stub([new Response('', { status: 503 })])
     await expect(fetchAllListings('lv-eizsoles')).rejects.toThrow(/503/)

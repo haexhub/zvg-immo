@@ -118,6 +118,8 @@ export async function fetchAllListings(
   const cookie = await establishFilterSession()
   const auctions: Auction[] = []
   const seen = new Set<string>()
+  // Stays false when the page cap ends the walk: later pages were never read.
+  let complete = false
 
   for (let page = 1; page <= MAX_LIST_PAGES; page++) {
     const url = page === 1 ? `${LV_BASE}/` : `${LV_BASE}/${page}`
@@ -142,10 +144,13 @@ export async function fetchAllListings(
     const pageAuctions = parseListPage(await res.text(), platformId).filter(
       (a) => !seen.has(a.externalId),
     )
-    if (pageAuctions.length === 0) break
+    if (pageAuctions.length === 0) {
+      complete = true
+      break
+    }
     for (const a of pageAuctions) seen.add(a.externalId)
     auctions.push(...pageAuctions)
   }
 
-  return { auctions, total: auctions.length, complete: true }
+  return { auctions, total: auctions.length, complete }
 }

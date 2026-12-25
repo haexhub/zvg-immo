@@ -15,6 +15,11 @@ import type { CrawlResult } from '~/types/auction'
 import { getPool } from './db'
 
 const CHUNK_SIZE = 500
+// A scope that listed this many auctions does not run empty between two crawls.
+// Zero then means the portal answered 200 with a page the parser no longer
+// recognizes (maintenance, block or redesign); believing it would hide every
+// listing. The scope goes stale instead, like after a failed crawl.
+const IMPLAUSIBLE_DROP_TO_ZERO = 20
 
 /**
  * Records one completed crawl scope: stamps `last_seen_at`/`crawl_region` on
@@ -78,7 +83,8 @@ export async function recordCrawlScope(
        VALUES ${rows.join(', ')}
        ON CONFLICT (country, region, platform)
        DO UPDATE SET last_success_at = EXCLUDED.last_success_at, auction_count = EXCLUDED.auction_count
-       WHERE EXCLUDED.last_success_at > crawl_state.last_success_at`,
+       WHERE EXCLUDED.last_success_at > crawl_state.last_success_at
+         AND NOT (EXCLUDED.auction_count = 0 AND crawl_state.auction_count >= ${IMPLAUSIBLE_DROP_TO_ZERO})`,
       values,
     )
   } catch (err) {

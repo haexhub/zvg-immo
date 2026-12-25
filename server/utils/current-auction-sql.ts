@@ -4,7 +4,8 @@
  * search, the Daten-API collection, and LLM candidate selection (reprocess).
  *
  * `auctions` is never pruned, so expiry is applied at read time:
- *  1. a dated auction whose date has passed is over;
+ *  1. a dated auction whose date has passed is over. Several portals give a day
+ *     without a time, stored as midnight; it stays current for that whole day;
  *  2. an undated one (kip, alo, bima, ...) has no date signal, so the only
  *     signal left is a completed crawl of its scope no longer returning it
  *     (auctions.last_seen_at vs crawl_state.last_success_at).
@@ -23,7 +24,7 @@
  * (no crawl_state row, no timestamp) on "keep".
  */
 export const CURRENT_AUCTION_CONDITIONS: readonly string[] = [
-  '(a.auction_date_iso IS NULL OR a.auction_date_iso >= now())',
+  "(a.auction_date_iso IS NULL OR a.auction_date_iso >= now() OR a.auction_date_iso = date_trunc('day', now()))",
   `NOT EXISTS (
     SELECT 1 FROM crawl_state cs
      WHERE cs.country = a.country

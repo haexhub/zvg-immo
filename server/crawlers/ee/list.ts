@@ -29,7 +29,9 @@ function mergeCookies(existing: string, setCookieHeaders: string[]): string {
 async function fetchActiveIds(): Promise<{ ids: string[]; complete: boolean }> {
   const seen = new Set<string>()
   let cookies = ''
-  let complete = true
+  // Only the walk reaching its natural end proves nothing is missing: a failed
+  // page and the page cap both leave it incomplete.
+  let complete = false
 
   for (let page = 1; page <= MAX_LIST_PAGES; page++) {
     const headers: Record<string, string> = {
@@ -48,7 +50,6 @@ async function fetchActiveIds(): Promise<{ ids: string[]; complete: boolean }> {
       // Keep the pages already harvested, but the lots on the remaining pages
       // are missing — the run must not read as complete.
       console.warn(`[oksjonikeskus] list page ${page} failed: HTTP ${res.status}`)
-      complete = false
       break
     }
     const setCookie = res.headers.getSetCookie?.() ?? []
@@ -58,7 +59,10 @@ async function fetchActiveIds(): Promise<{ ids: string[]; complete: boolean }> {
     const ids = [...html.matchAll(/okid=(\d+)/g)].map((m) => m[1]!)
     const before = seen.size
     for (const id of ids) seen.add(id)
-    if (seen.size === before) break
+    if (seen.size === before) {
+      complete = true
+      break
+    }
   }
 
   return { ids: [...seen], complete }

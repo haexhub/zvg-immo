@@ -50,7 +50,7 @@ describe('readPublicAuctions', () => {
     const selectCall = query.mock.calls.find(([statement]) => (statement as string).includes('OFFSET'))!
     // Current-only collection: not expired, not dropped by the last completed
     // crawl of its scope, not withdrawn — and a stable order for LIMIT/OFFSET.
-    expect(selectCall[0]).toContain('(a.auction_date_iso IS NULL OR a.auction_date_iso >= now())')
+    expect(selectCall[0]).toContain('(a.auction_date_iso IS NULL OR a.auction_date_iso >= now()')
     expect(selectCall[0]).toContain('a.last_seen_at < cs.last_success_at')
     expect(selectCall[0]).toContain('a.cancelled = false')
     expect(selectCall[0]).toContain('ORDER BY a.platform, a.external_id')
@@ -104,7 +104,7 @@ describe('readPublicAuctionLinks', () => {
     ])
     expect(query).toHaveBeenCalledOnce()
     const [statement, params] = query.mock.calls[0] as unknown as [string, unknown[]]
-    expect(statement).toContain('(a.auction_date_iso IS NULL OR a.auction_date_iso >= now())')
+    expect(statement).toContain('(a.auction_date_iso IS NULL OR a.auction_date_iso >= now()')
     expect(statement).toContain('a.last_seen_at < cs.last_success_at')
     expect(statement).toContain('a.cancelled = false')
     expect(statement).toContain('ORDER BY a.platform, a.external_id')
