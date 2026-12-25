@@ -60,7 +60,7 @@ System UI font, set in `assets/css/tailwind.css`. Body and form text use `text-s
 
 Raw `<button>`, `<select>`, `<textarea>` and `<input>` elements still exist outside `components/ui/`:
 
-- buttons in the search bar segments and popovers, map legends and controls, `components/Auction/Card.vue`, `components/Auction/PhotoGallery.vue`, `components/AuthStatus.vue` and some settings cards;
+- buttons in the search bar segments and popovers, map legends and controls, `components/Auction/Card.vue`, `components/Auction/PhotoGallery.vue`, `components/Auction/LeisureTourismProfiles.vue`, `components/AuthStatus.vue`, `pages/objekt/[platform]/[id].vue` and some settings cards;
 - selects in `components/CurrencySwitcher.vue`, `components/LocaleSwitcher.vue`, `components/ThemeSwitcher.vue`;
 - radio and checkbox inputs in `components/Auction/DetailMap.client.vue`;
 - a textarea in `components/settings/SettingsMessageDetails.vue`.
@@ -84,7 +84,7 @@ A page uses one of these layouts and defines no outer structure of its own.
 
 - **Success**: shown inline next to the action; there is no toast component.
 - **Error of an action**: inline text in `destructive`, close to the action. `pages/search.vue` uses a bordered banner, a failed page or map shows a centred text (`components/Auction/MapPane.vue`). [OPEN: When inline text, when a banner?]
-- **Announcing errors**: some errors carry `role="alert"` (`pages/index.vue`, `pages/account.vue`, `pages/search.vue`, `pages/objekt/[platform]/[id].vue`), most do not (`pages/login.vue`, `pages/signup.vue`, `components/settings/`). [OPEN: Make `role="alert"` the rule for every error?]
+- **Announcing errors**: some errors carry `role="alert"` (`components/Auction/ListPane.vue`, `pages/index.vue`, `pages/account.vue`, `pages/search.vue`, `pages/objekt/[platform]/[id].vue`), most do not (`pages/login.vue`, `pages/signup.vue`, `components/settings/`). [OPEN: Make `role="alert"` the rule for every error?]
 - **Wrong input**: text below the form or field. [OPEN: Validate while typing or on submit?]
 - **Loading and empty**: `Loader2` spinning for an action, `animate-pulse` placeholders for the result list (`components/Auction/ListPane.vue`), a centred muted text for an empty list.
 - **Destructive action**: confirmed with `window.confirm` (`components/settings/ArchiveBrowser.vue`, `SettingsLawyersCard.vue`, `SettingsLlmProfilesCard.vue`, `pages/admin/auktion/[platform]/[id].vue`). [OPEN: Keep the browser dialog or add a shared dialog?]
