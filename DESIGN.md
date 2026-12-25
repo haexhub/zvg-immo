@@ -79,7 +79,7 @@ Raw `<button>`, `<select>`, `<textarea>` and `<input>` elements do not appear ou
 
 A page uses one of these layouts and defines no outer structure of its own.
 
-Content has one of three maximum widths:
+The content of a page has one of three maximum widths:
 
 | Width | Use it for |
 | ----- | ---------- |
@@ -117,4 +117,4 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 
 ## 9. Checks
 
-None yet. The rule that most needs one is the ban on raw form elements and palette classes outside `components/ui/`.
+None yet. The rule that most needs one is the ban on raw form elements outside `components/ui/` and of palette classes, both apart from the places listed under Exceptions.
