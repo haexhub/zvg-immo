@@ -49,22 +49,44 @@ export function buildReprocessFields(
   }
 }
 
-/** Fills areas and rooms an existing extraction lacks from what the crawler and
- *  the text rules find now, so a parser fix also reaches auctions the LLM has
- *  already analyzed. Never replaces a value. Rooms come only from the source
- *  field: a missing one may mean the LLM refuted the rules' value. */
-export function fillExtractionGaps(auction: Auction, extraction: AuctionExtraction): AuctionExtraction {
-  if (extraction.landAreaSqm != null && extraction.livingAreaSqm != null && extraction.rooms != null) return extraction
-  const rules = extractByRules({ title: auction.title, description: auction.description })
-  const landAreaSqm = extraction.landAreaSqm ?? auction.sourceLandAreaSqm ?? rules.landAreaSqm
-  const livingAreaSqm = extraction.livingAreaSqm ?? auction.sourceLivingAreaSqm ?? rules.livingAreaSqm
-  const rooms = extraction.rooms ?? auction.sourceRooms ?? null
+type SizeField = 'landAreaSqm' | 'livingAreaSqm' | 'rooms'
+const SOURCE_FIELDS = {
+  landAreaSqm: 'sourceLandAreaSqm',
+  livingAreaSqm: 'sourceLivingAreaSqm',
+  rooms: 'sourceRooms',
+} as const satisfies Record<SizeField, keyof Auction>
+
+/** Brings areas and rooms of an existing extraction up to date with what the
+ *  crawler and the text rules find now, so a parser fix also reaches auctions
+ *  the LLM has already analyzed. Only fills missing values, or replaces one
+ *  that was copied from `previous`' source field when that field has changed.
+ *  Rooms come only from the source field: a missing one may mean the LLM
+ *  refuted the rules' value. */
+export function refreshExtractionSizes(
+  auction: Auction,
+  extraction: AuctionExtraction,
+  previous?: Auction,
+): AuctionExtraction {
+  const kept = (field: SizeField): number | null => {
+    const value = extraction[field] ?? null
+    const source = SOURCE_FIELDS[field]
+    const copied = value != null && value === previous?.[source]
+    return copied && value !== auction[source] ? null : value
+  }
+  const land = kept('landAreaSqm')
+  const living = kept('livingAreaSqm')
+  const rules = land == null || living == null
+    ? extractByRules({ title: auction.title, description: auction.description })
+    : null
+  const landAreaSqm = land ?? auction.sourceLandAreaSqm ?? rules?.landAreaSqm ?? null
+  const livingAreaSqm = living ?? auction.sourceLivingAreaSqm ?? rules?.livingAreaSqm ?? null
+  const rooms = kept('rooms') ?? auction.sourceRooms ?? null
   if (
-    landAreaSqm === extraction.landAreaSqm &&
-    livingAreaSqm === extraction.livingAreaSqm &&
-    rooms === extraction.rooms
+    landAreaSqm === (extraction.landAreaSqm ?? null) &&
+    livingAreaSqm === (extraction.livingAreaSqm ?? null) &&
+    rooms === (extraction.rooms ?? null)
   ) return extraction
   const hasType = extraction.propertyType != null && extraction.propertyType !== 'sonstiges'
   const hasArea = landAreaSqm != null || livingAreaSqm != null
-  return { ...extraction, landAreaSqm, livingAreaSqm, rooms, confidence: hasType && hasArea ? 'high' : extraction.confidence }
+  return { ...extraction, landAreaSqm, livingAreaSqm, rooms, confidence: hasType && hasArea ? 'high' : 'low' }
 }

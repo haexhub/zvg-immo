@@ -7,7 +7,7 @@ import { upsertCurrentAuctions } from '~/server/utils/current-auctions'
 import { normalizeAuctionDescriptions } from '~/server/utils/description-normalization'
 import { recordObservations } from '~/server/utils/history'
 import { writeAuctionCrawlFetchState } from '~/server/utils/auction-fetch-state'
-import { fillExtractionGaps } from '~/server/utils/extract/reprocess-fields'
+import { refreshExtractionSizes } from '~/server/utils/extract/reprocess-fields'
 import { writeAuctionDetails } from '~/server/utils/auction-details'
 import { rebuildAutomaticAuctionRelationships } from '~/server/utils/auction-relationships'
 import { cacheKey, readVerkehrswertCache } from '~/server/utils/verkehrswert-cache'
@@ -64,7 +64,7 @@ export async function finalizeEnrichPersistence({
       artifactVersionIds.set(cacheKey(auction.platform, auction.externalId), record?.artifactVersionId ?? null)
       if (auction.detailFetchedAt == null && record) mergeStoredAuction(auction, record.auction)
       const extraction = record?.auction.extraction ?? auction.extraction
-      applyAuctionExtraction(auction, extraction ? fillExtractionGaps(auction, extraction) : extraction)
+      applyAuctionExtraction(auction, extraction ? refreshExtractionSizes(auction, extraction, record?.auction) : extraction)
     }
   }
   normalizeAuctionDescriptions(result.auctions)
