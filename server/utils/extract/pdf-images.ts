@@ -12,11 +12,25 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { promisify } from 'node:util'
-import { maxOf, minOf } from '~/lib/array-math'
 import { fetchPdfBuffer } from './pdf-text'
 import { imageContentHash } from './image-bytes'
+import { isPhotographic, isScanForeground } from './pdf-image-content'
+import {
+  findFragmentedImageClusters,
+  imageKey,
+  parseImageLayoutXml,
+  parseImageList,
+  type PdfImageCluster,
+  type PdfImageInfo,
+  type PdfImagePageLayout,
+} from './pdf-image-layout'
+
+export * from './pdf-image-layout'
 
 const exec = promisify(execFile)
+
+const PDF_LAYOUT_ZOOM = 1.5
+const PDF_LAYOUT_RENDER_DPI = String(Math.round(72 * PDF_LAYOUT_ZOOM))
 
 // A malformed PDF can make poppler's CLI tools repeat one stderr line per
 // corrupt object (seen: a single file producing >1MB of "Unknown compression
@@ -46,222 +60,6 @@ export const DEFAULT_FILTER = {
   squareAspectMax: 1.15,
 } as const
 
-const PDF_LAYOUT_ZOOM = 1.5
-const PDF_LAYOUT_RENDER_DPI = String(Math.round(72 * PDF_LAYOUT_ZOOM))
-const CLUSTER_CROP_PADDING = 2
-const FRAGMENTED_CLUSTER = {
-  minImages: 3,
-  minWidth: 300,
-  minHeight: 250,
-  maxGap: 3,
-} as const
-
-export interface PdfImageInfo {
-  page: number
-  num: number
-  type: string
-  width: number
-  height: number
-  color: string
-  enc: string
-}
-
-export interface PdfImagePlacement {
-  page: number
-  num: number | null
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
-export interface PdfImagePageLayout {
-  page: number
-  width: number
-  height: number
-  images: PdfImagePlacement[]
-}
-
-export interface PdfImageCluster {
-  page: number
-  num: number
-  left: number
-  top: number
-  width: number
-  height: number
-  imageKeys: string[]
-}
-
-/**
- * Parse `pdfimages -list -p` output (whitespace-separated columns; one header
- * line, one rule line, then one row per image).
- */
-export function parseImageList(stdout: string): PdfImageInfo[] {
-  const out: PdfImageInfo[] = []
-  for (const raw of stdout.split('\n')) {
-    const line = raw.trim()
-    if (!line || line.startsWith('page') || line.startsWith('---')) continue
-    const cols = line.split(/\s+/)
-    if (cols.length < 9) continue
-    const page = Number(cols[0])
-    const num = Number(cols[1])
-    const width = Number(cols[3])
-    const height = Number(cols[4])
-    if (![page, num, width, height].every(Number.isFinite)) continue
-    out.push({
-      page,
-      num,
-      type: cols[2] ?? 'image',
-      width,
-      height,
-      color: cols[5] ?? '',
-      enc: cols[8] ?? '',
-    })
-  }
-  return out
-}
-
-function parseXmlAttrs(raw: string): Record<string, string> {
-  const attrs: Record<string, string> = {}
-  for (const match of raw.matchAll(/\b([a-zA-Z_][\w:-]*)="([^"]*)"/g)) {
-    attrs[match[1]!] = match[2]!
-  }
-  return attrs
-}
-
-function finiteNumber(raw: string | undefined): number | null {
-  if (raw == null || raw.trim() === '') return null
-  const n = Number(raw)
-  return Number.isFinite(n) ? n : null
-}
-
-/**
- * Parse `pdftohtml -xml` image placements. Poppler's XML uses page-local
- * coordinates at the configured zoom; with `-zoom 1.5` those coordinates map
- * to `pdftoppm -r 108` crop pixels.
- */
-export function parseImageLayoutXml(xml: string, imageList: readonly PdfImageInfo[] = []): PdfImagePageLayout[] {
-  const imageNumsByPage = new Map<number, number[]>()
-  for (const info of imageList) {
-    if (info.type !== 'image') continue
-    const nums = imageNumsByPage.get(info.page) ?? []
-    nums.push(info.num)
-    imageNumsByPage.set(info.page, nums)
-  }
-
-  const pages: PdfImagePageLayout[] = []
-  for (const pageMatch of xml.matchAll(/<page\b([^>]*)>([\s\S]*?)<\/page>/g)) {
-    const attrs = parseXmlAttrs(pageMatch[1]!)
-    const page = finiteNumber(attrs.number)
-    const width = finiteNumber(attrs.width)
-    const height = finiteNumber(attrs.height)
-    if (page == null || width == null || height == null) continue
-
-    const nums = imageNumsByPage.get(page) ?? []
-    const images: PdfImagePlacement[] = []
-    let imageIndex = 0
-    for (const imageMatch of pageMatch[2]!.matchAll(/<image\b([^>]*)\/>/g)) {
-      const imageAttrs = parseXmlAttrs(imageMatch[1]!)
-      const left = finiteNumber(imageAttrs.left)
-      const top = finiteNumber(imageAttrs.top)
-      const imageWidth = finiteNumber(imageAttrs.width)
-      const imageHeight = finiteNumber(imageAttrs.height)
-      if (left == null || top == null || imageWidth == null || imageHeight == null) continue
-      images.push({
-        page,
-        num: nums[imageIndex] ?? null,
-        left,
-        top,
-        width: imageWidth,
-        height: imageHeight,
-      })
-      imageIndex += 1
-    }
-    pages.push({ page, width, height, images })
-  }
-  return pages
-}
-
-function imageKey(page: number, num: number): string {
-  return `${page}:${num}`
-}
-
-function touches(a: PdfImagePlacement, b: PdfImagePlacement, maxGap: number): boolean {
-  const aRight = a.left + a.width
-  const bRight = b.left + b.width
-  const aBottom = a.top + a.height
-  const bBottom = b.top + b.height
-  return (
-    a.left <= bRight + maxGap &&
-    b.left <= aRight + maxGap &&
-    a.top <= bBottom + maxGap &&
-    b.top <= aBottom + maxGap
-  )
-}
-
-/**
- * Detect visually contiguous image tiles. Some PDFs, especially Microsoft
- * Print-to-PDF appraisal documents, store one displayed map, plan or photo as
- * multiple adjacent raster XObjects; extracting those objects directly produces
- * broken gallery images. A cluster is only emitted when it contains at least
- * one image that the normal gallery-image filter would otherwise keep.
- */
-export function findFragmentedImageClusters(
-  pages: readonly PdfImagePageLayout[],
-  wantedKeys: ReadonlySet<string>,
-): PdfImageCluster[] {
-  const clusters: PdfImageCluster[] = []
-  for (const page of pages) {
-    if (page.page <= 1 || page.images.length < FRAGMENTED_CLUSTER.minImages) continue
-
-    const seen = new Set<number>()
-    for (let i = 0; i < page.images.length; i += 1) {
-      if (seen.has(i)) continue
-      const group: PdfImagePlacement[] = []
-      const queue = [i]
-      seen.add(i)
-      while (queue.length > 0) {
-        const idx = queue.shift()!
-        const current = page.images[idx]!
-        group.push(current)
-        for (let j = 0; j < page.images.length; j += 1) {
-          if (seen.has(j)) continue
-          if (!touches(current, page.images[j]!, FRAGMENTED_CLUSTER.maxGap)) continue
-          seen.add(j)
-          queue.push(j)
-        }
-      }
-
-      if (group.length < FRAGMENTED_CLUSTER.minImages) continue
-      const nums = group
-        .map((img) => img.num)
-        .filter((num): num is number => num != null)
-        .sort((a, b) => a - b)
-      const keys = nums.map((num) => imageKey(page.page, num))
-      if (!keys.some((key) => wantedKeys.has(key))) continue
-
-      const left = Math.max(0, minOf(group.map((img) => img.left)) - CLUSTER_CROP_PADDING)
-      const top = Math.max(0, minOf(group.map((img) => img.top)) - CLUSTER_CROP_PADDING)
-      const right = Math.min(page.width, maxOf(group.map((img) => img.left + img.width)) + CLUSTER_CROP_PADDING)
-      const bottom = Math.min(page.height, maxOf(group.map((img) => img.top + img.height)) + CLUSTER_CROP_PADDING)
-      const width = right - left
-      const height = bottom - top
-      if (width < FRAGMENTED_CLUSTER.minWidth || height < FRAGMENTED_CLUSTER.minHeight) continue
-      if (nums.length === 0) continue
-      clusters.push({
-        page: page.page,
-        num: minOf(nums),
-        left,
-        top,
-        width,
-        height,
-        imageKeys: keys,
-      })
-    }
-  }
-  return clusters
-}
-
 export interface ImageFilterOptions {
   minWidth?: number
   minHeight?: number
@@ -273,20 +71,17 @@ export interface ImageFilterOptions {
 
 /**
  * Apply size and aspect-ratio filters. Masks, small/elongated rasters,
- * near-square smallish images (typical letterhead crests) and page-1 rasters
- * (typical cover pages) are almost never the property photos we want.
+ * near-square smallish images (typical letterhead crests) and the colour layers
+ * of scanned pages are never the property photos we want. Page 1 passes here;
+ * its rasters are additionally checked for content (see isPhotographic).
  */
 export function filterImages(
   items: readonly PdfImageInfo[],
   opts: ImageFilterOptions = {},
 ): PdfImageInfo[] {
   const cfg = { ...DEFAULT_FILTER, ...opts }
-  return items.filter((it) => {
-    if (it.type !== 'image') return false
-    // Page 1 of Gutachten/Exposé is virtually always a cover/title page; the
-    // first real photo lives on page 2+. Dropping it avoids the cover image
-    // landing as the auction's thumbnail.
-    if (it.page <= 1) return false
+  return items.filter((it, index) => {
+    if (it.type !== 'image' || isScanForeground(it, items[index + 1])) return false
     if (it.width < cfg.minWidth || it.height < cfg.minHeight) return false
     const aspect = Math.max(it.width / it.height, it.height / it.width)
     if (aspect > cfg.maxAspectRatio) return false
@@ -342,14 +137,15 @@ async function renderImageCluster(
   workDir: string,
   cluster: PdfImageCluster,
   idx: number,
+  format: 'jpg' | 'ppm' = 'jpg',
 ): Promise<Buffer> {
   const outputPrefix = join(workDir, `cluster-${cluster.page}-${cluster.num}-${idx}`)
-  const outputPath = `${outputPrefix}.jpg`
+  const outputPath = `${outputPrefix}.${format}`
   try {
     await exec(
       'pdftoppm',
       [
-        '-jpeg', '-jpegopt', 'quality=85',
+        ...(format === 'jpg' ? ['-jpeg', '-jpegopt', 'quality=85'] : []),
         '-r', PDF_LAYOUT_RENDER_DPI,
         '-f', String(cluster.page), '-l', String(cluster.page),
         '-singlefile',
@@ -365,6 +161,38 @@ async function renderImageCluster(
   } catch (err) {
     throw new Error(`PDF image cluster render failed: ${execErrorMessage(err)}`)
   }
+}
+
+/** Keys of page-1 candidates and strip stacks that are a logo, letterhead or
+ *  text sheet rather than a picture. Judged on raw pixels, which poppler writes
+ *  without `-png`. */
+async function nonPhotoImages(
+  inputPath: string,
+  workDir: string,
+  images: readonly PdfImageInfo[],
+  clusters: readonly PdfImageCluster[],
+): Promise<Set<string>> {
+  const rejected = new Set<string>()
+  const onCover = images.filter((i) => i.page === 1)
+  if (onCover.length > 0) {
+    await exec('pdfimages', ['-f', '1', '-l', '1', '-p', inputPath, join(workDir, 'cover')], {
+      timeout: 60_000,
+      maxBuffer: 10 * 1024 * 1024,
+    }).catch(() => undefined)
+    for (const info of onCover) {
+      const stem = `cover-001-${String(info.num).padStart(3, '0')}`
+      const bytes = await readFile(join(workDir, `${stem}.ppm`))
+        .catch(() => readFile(join(workDir, `${stem}.pbm`)))
+        .catch(() => null)
+      if (!bytes || !isPhotographic(bytes)) rejected.add(imageKey(info.page, info.num))
+    }
+  }
+  for (const [idx, cluster] of clusters.entries()) {
+    if (cluster.page !== 1 && !cluster.sliced) continue
+    const bytes = await renderImageCluster(inputPath, workDir, cluster, idx, 'ppm').catch(() => null)
+    if (!bytes || !isPhotographic(bytes)) rejected.add(imageKey(cluster.page, cluster.num))
+  }
+  return rejected
 }
 
 /**
@@ -401,7 +229,8 @@ export async function extractPdfPhotos(
     }
     const imageList = parseImageList(listOut)
     const wanted = filterImages(imageList)
-    if (wanted.length === 0) return []
+    // Without a candidate there may still be a picture stored as strips.
+    if (wanted.length === 0 && imageList.length < 3) return []
 
     const wantedKeys = new Set(wanted.map((info) => imageKey(info.page, info.num)))
     const clusters = findFragmentedImageClusters(await readImageLayout(inputPath, workDir, imageList), wantedKeys)
@@ -418,9 +247,14 @@ export async function extractPdfPhotos(
           maxBuffer: 50 * 1024 * 1024,
         })
       } catch (err) {
-        throw new Error(`pdfimages extraction failed: ${execErrorMessage(err)}`)
+        // One corrupt stream makes pdfimages exit non-zero after it has written
+        // the other images: keep those.
+        const extracted = (await readdir(workDir)).some((f) => f.startsWith('img-'))
+        if (!extracted) throw new Error(`pdfimages extraction failed: ${execErrorMessage(err)}`)
+        console.warn(`[extract/pdf-images] partial extraction of ${proxyUrl}: ${execErrorMessage(err).slice(0, 200)}`)
       }
     }
+    const rejects = await nonPhotoImages(inputPath, workDir, individualWanted, clusters)
 
     const files = await readdir(workDir)
     const fileByPageNum = new Map<string, string>()
@@ -435,7 +269,7 @@ export async function extractPdfPhotos(
     // floor plans, or geoport maps. This puts the most photo-like image at
     // index 0, which becomes the listing's thumbnail.
     const sorted = [
-      ...clusters.map((cluster) => ({
+      ...clusters.filter((c) => !rejects.has(imageKey(c.page, c.num))).map((cluster) => ({
         kind: 'cluster' as const,
         cluster,
         page: cluster.page,
@@ -443,7 +277,7 @@ export async function extractPdfPhotos(
         width: cluster.width,
         height: cluster.height,
       })),
-      ...individualWanted.map((info) => ({
+      ...individualWanted.filter((i) => !rejects.has(imageKey(i.page, i.num))).map((info) => ({
         kind: 'image' as const,
         info,
         page: info.page,
