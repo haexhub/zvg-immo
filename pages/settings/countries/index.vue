@@ -1,0 +1,115 @@
+<script setup lang="ts">
+import { Loader2, RefreshCw } from 'lucide-vue-next'
+import { useCountrySources } from '~/composables/settings/useCountrySources'
+import { useCountryStatus } from '~/composables/settings/useCountryStatus'
+import { countrySelectionQuery, countryStages, mostUrgentBucket, STATUS_BUCKETS, STATUS_STAGES, type StatusStage } from '~/lib/settings-status'
+
+definePageMeta({ layout: 'settings' })
+
+const { t, locale } = useI18n()
+const countryLabel = useCountryLabel()
+const { status, pending, error, load, ensureLoaded, stageCounts } = useCountryStatus()
+const { sources, sortedSources, enabledCodes, pending: sourcesPending, error: sourcesError, load: loadSources, setEnabled } = useCountrySources()
+
+const onlyErrors = ref(false)
+
+const rows = computed(() => sortedSources.value
+  .map((source) => ({
+    ...source,
+    label: countryLabel(source.code, source.name),
+    stages: STATUS_STAGES.map((stage) => ({ stage, counts: stageCounts(source.code, { stage }) })),
+  }))
+  .filter((row) => !onlyErrors.value || (row.enabled && row.stages.some(({ counts }) => counts.error > 0))))
+
+/** Translation opens the language that needs attention most. */
+function stageLink(country: string, stage: StatusStage) {
+  const languages = countryStages(country).filter((item) => item.stage === stage)
+  const target = (['error', 'open'] as const)
+    .map((bucket) => languages.find((item) => stageCounts(country, item)[bucket] > 0))
+    .find(Boolean) ?? languages[0]!
+  return { path: `/settings/countries/${country}`, query: countrySelectionQuery({ ...target, bucket: mostUrgentBucket(stageCounts(country, target)) }) }
+}
+
+onMounted(() => Promise.all([ensureLoaded(), loadSources()]))
+</script>
+
+<template>
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-bold">{{ $t('settings.nav.countries') }}</h1>
+      <Button type="button" variant="outline" size="sm" :disabled="pending" @click="load">
+        <Loader2 v-if="pending" class="h-4 w-4 animate-spin" />
+        <RefreshCw v-else class="h-4 w-4" />
+        {{ $t('settings.refresh') }}
+      </Button>
+    </div>
+    <p class="text-sm text-muted-foreground">{{ $t('settings.sources.description') }}</p>
+
+    <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
+    <p v-if="sourcesError" role="alert" class="text-sm text-destructive">{{ sourcesError }}</p>
+
+    <div v-if="!sources && !sourcesError" class="flex justify-center py-12">
+      <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+    <template v-else-if="sources">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <Label class="flex items-center gap-2 font-normal">
+          <Checkbox v-model="onlyErrors" />
+          {{ $t('settings.countries.onlyErrors') }}
+        </Label>
+        <p class="text-xs text-muted-foreground">{{ $t('settings.sources.enabledCount', { enabled: enabledCodes.length, total: sources.length }) }}</p>
+      </div>
+      <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <li v-for="bucket in STATUS_BUCKETS" :key="bucket" class="flex items-center gap-1.5">
+          <SettingsStatusBar :counts="{ done: 0, pending: 0, open: 0, error: 0, total: 1, [bucket]: 1 }" class="w-3" />
+          {{ $t(`settings.buckets.${bucket}`) }}
+        </li>
+      </ul>
+
+      <p v-if="rows.length === 0" class="py-12 text-center text-sm text-muted-foreground">{{ $t('settings.countries.noErrors') }}</p>
+      <div v-else class="overflow-x-auto rounded-lg border">
+        <Table class="min-w-3xl">
+          <TableHeader>
+            <TableRow>
+              <TableHead>{{ $t('settings.countries.country') }}</TableHead>
+              <TableHead v-for="stage in STATUS_STAGES" :key="stage" class="w-[18%]">{{ $t(`settings.stages.${stage}`) }}</TableHead>
+              <TableHead class="w-16">{{ $t('settings.countries.active') }}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow v-for="row in rows" :key="row.code">
+              <TableCell class="whitespace-normal">
+                <NuxtLink :to="stageLink(row.code, 'crawl').path" class="font-medium hover:underline">{{ row.label }}</NuxtLink>
+                <p class="text-xs text-muted-foreground" :title="row.platforms.map((platform) => platform.name).join(', ')">
+                  {{ $t('settings.countries.summary', { auctions: row.stages[0]!.counts.total.toLocaleString(locale), platforms: row.platforms.length }) }}
+                </p>
+              </TableCell>
+              <template v-if="row.enabled">
+                <TableCell v-for="{ stage, counts } in row.stages" :key="stage">
+                  <NuxtLink
+                    v-if="status"
+                    :to="stageLink(row.code, stage)"
+                    :aria-label="t('settings.countries.openStage', { country: row.label, stage: t(`settings.stages.${stage}`), open: counts.open, error: counts.error })"
+                    class="block rounded-md p-1.5 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <SettingsStatusSummary :counts="counts" />
+                  </NuxtLink>
+                  <span v-else class="block h-2 rounded-full bg-muted" :class="{ 'animate-pulse': pending }" />
+                </TableCell>
+              </template>
+              <TableCell v-else :colspan="STATUS_STAGES.length" class="text-sm text-muted-foreground">{{ $t('settings.countries.inactive') }}</TableCell>
+              <TableCell>
+                <Switch
+                  :model-value="row.enabled"
+                  :disabled="sourcesPending"
+                  :aria-label="$t('settings.countries.toggle', { country: row.label })"
+                  @update:model-value="(value: boolean) => setEnabled(row.code, value)"
+                />
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </div>
+    </template>
+  </div>
+</template>

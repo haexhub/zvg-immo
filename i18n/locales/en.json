@@ -96,13 +96,12 @@
     "viewMap": "Map",
     "viewList": "List",
     "loadingData": "Loading data …",
-    "loadError": "Error loading data: {msg}",
+    "loadError": "The search could not be loaded.",
     "geoError": "Error geocoding: {msg}",
     "loadMoreError": "More auctions could not be loaded.",
     "loadingLocations": "Loading locations …",
     "initialLoadHint": "The first load can take several minutes (every registered source runs in parallel)",
     "noResults": "No listings match the filters.",
-    "loadError": "The search could not be loaded.",
     "retry": "Try again",
     "noPhoto": "No photo",
     "openPhotos": "Open {count} photo{plural}",
@@ -133,18 +132,10 @@
     "sortPriceDesc": "Price high to low"
   },
   "settings": {
-    "title": "Settings — Foreclosure Auctions",
-    "back": "Back to overview",
+    "back": "To search",
     "heading": "Settings",
     "logoutAdmin": "Sign out",
     "logoutAdminError": "Sign out failed.",
-    "sections": {
-      "status": "Status",
-      "operations": "Operations & errors",
-      "pipeline": "Crawling & enrichment",
-      "llm": "AI / LLM",
-      "admin": "Administration"
-    },
     "sessionExpired": "Session expired.",
     "operations": {
       "title": "Operational status",
@@ -298,22 +289,21 @@
       "cancel": "Cancel"
     },
     "llmKillSwitch": {
-      "title": "Kill switch: LLM chain",
-      "description": "Immediately stops extraction, translation, insights, admin trial runs and new batch submissions app-wide — no redeploy needed. Already-submitted batch jobs are still fetched, only new requests are blocked.",
-      "label": "Disable the LLM chain",
-      "statusOn": "Stopped",
-      "statusOff": "Active",
+      "title": "AI emergency stop",
+      "description": "Stops all new AI calls immediately, including manually started ones. Batch jobs already submitted are still fetched.",
       "loadError": "Could not load status.",
       "saveError": "Save failed.",
-      "retry": "Retry"
+      "stoppedTitle": "AI is stopped",
+      "stop": "Stop AI now",
+      "release": "Allow AI again"
     },
     "automation": {
       "title": "Automatic processing",
-      "description": "Pauses background and startup runs only. Runs that are already active are not interrupted; the setting applies before the next automatic run.",
-      "crawlersLabel": "Automatic crawlers enabled",
+      "description": "The switches only affect automatic runs. Whatever is running now is not interrupted.",
+      "crawlersLabel": "Crawl automatically",
       "crawlersHelp": "Hourly refreshes plus automatic enrich and geocoding runs.",
-      "llmLabel": "Automatic LLM processing enabled",
-      "llmHelp": "Scheduled and startup-triggered LLM processing.",
+      "llmLabel": "Analyse with AI automatically",
+      "llmHelp": "Scheduled runs and runs at server start.",
       "maxPerRunLabel": "LLM calls per run",
       "maxPerRunHelp": "Upper limit of LLM calls per hourly reprocess run. Empty = default ({default}, from the server configuration). Applies from the next run, no redeploy. High values use up the subscription allowance faster and make the run longer.",
       "budgetSave": "Save",
@@ -323,7 +313,8 @@
       "manualHint": "Manual country and single-item actions deliberately remain available, so they can run without competition from background jobs.",
       "loadError": "Could not load automation status.",
       "saveError": "Could not save automation status.",
-      "retry": "Retry"
+      "retry": "Retry",
+      "limitsTitle": "Amount per run"
     },
     "llm": {
       "title": "LLM configuration",
@@ -339,7 +330,7 @@
     },
     "llmProvider": {
       "title": "LLM provider",
-      "description": "Set up and manage LLM provider credentials — provider, model, base URL and API key per profile. Which profile is used for which use case is set under \"Model assignment\".",
+      "description": "Set up and manage LLM provider credentials — provider, model, base URL and API key per profile. Which profile is used for which use case is set in the \"Usage\" tab.",
       "profilesEmpty": "No provider profiles configured yet.",
       "addProfile": "Add profile",
       "removeProfile": "Remove profile",
@@ -420,38 +411,14 @@
       "retry": "Retry"
     },
     "sources": {
-      "title": "Data sources",
-      "description": "Enabled countries appear in search and in the country overview, are served from cache, and are crawled regularly. Changes take effect immediately.",
-      "enabledCount": "{enabled} of {total} sources enabled",
-      "loadError": "Data sources could not be loaded.",
-      "saveError": "Data sources could not be saved.",
-      "saved": "Data sources saved.",
-      "saving": "Saving …",
-      "save": "Save data sources",
-      "forceExtraction": "Force regex/LLM extraction",
-      "forceExtractionHelp": "The next update re-extracts already parsed raw data for this country, even when the source did not change.",
-      "enrich": "Update",
-      "enriching": "Updating …",
-      "enrichTitle": "Crawl, archive, and extract this country again",
-      "enrichError": "Update could not be started.",
-      "enrichDone": "{country}: updated {archived} of {crawled} listings ({photos} photos, {duration}s).",
-      "followUpTasksStarted": "LLM extraction and location scoring now continue in the background — their progress and any errors appear below.",
-      "enrichStatusRunning": "Crawl/archive running since {at} …",
-      "enrichStatusLastRun": "Last crawl/archive run: {at} — {archived} archived, {duration}s.",
-      "enrichStatusLastError": "Crawl/archive last failed: {message}",
-      "refreshOverview": "Refresh status",
-      "llmStatusRunning": "LLM extraction running since {at} …",
-      "llmStatusLastRun": "Last LLM extraction: {at} — {processed} processed, {llmCalls} LLM calls, {duration}s.",
-      "llmStatusLastWarning": "LLM notice: {message}",
-      "llmStatusLastError": "LLM extraction last failed: {message}",
-      "llmStatusLlmErrors": "{count} LLM request failure(s) in the last run",
-      "llmStatusLastLlmError": "Last LLM error: {message}",
+      "description": "Active countries appear in the search and are crawled regularly. The switch applies immediately.",
+      "enabledCount": "{enabled} of {total} countries active",
+      "loadError": "Could not load the countries.",
+      "saveError": "Could not save the change.",
       "externalStatusRunning": "Location scoring running since {at} …",
       "externalStatusProgress": "{done} of {total} checked",
       "externalStatusLastRun": "Last location scoring: {at} — {processed} checked, {written} stored, {duration}s.",
       "externalStatusLastError": "Location scoring last failed: {message}",
-      "offloadStatusLastRun": "Photos offloaded: {at} — {removed} file(s), {freedMb} MB freed locally.",
-      "offloadStatusLastError": "Photo offload last failed: {message}",
       "copernicusEffisStatusRunning": "Import running since {at} — can take several minutes …",
       "copernicusEffisStatusLastRun": "Last import: {at} — {normalized} of {fetched} burnt areas kept ({pages} pages).",
       "copernicusEffisStatusLastError": "Import last failed: {message}",
@@ -462,23 +429,13 @@
       "eurostatTourismNutsStatusLastRun": "Last import: {at} — {regionsWithData} of {regionCount} regions have data.",
       "eurostatTourismNutsStatusLastError": "Import last failed: {message}"
     },
-    "crawlStatus": {
-      "title": "Crawling status",
-      "refresh": "Refresh status",
-      "retryOpen": "Crawl open",
-      "retryFailed": "Retry failed",
-      "empty": "No countries enabled."
-    },
     "osmImport": {
-      "title": "OSM location data",
       "rawRowCount": "{count} raw OSM features available",
-      "loadOpen": "Load open OSM data",
-      "retryBlocked": "Reload blocked OSM data",
       "pending": "Requested at {at} — will be processed on the next daily run."
     },
     "geoMetrics": {
       "title": "Environment filter calculation",
-      "description": "Precomputes each auction's distance to sea/lake/river/mountain/airport/ski (from the OSM location data above) — the search's environment filters only read these precomputed values. Runs daily automatically, but can also be triggered here right away, e.g. after a manual OSM reimport.",
+      "description": "Precomputes each auction's distance to sea/lake/river/mountain/airport/ski (from the countries' OSM data) — the search's environment filters only read these precomputed values. Runs daily automatically, but can also be triggered here right away, e.g. after a manual OSM reimport.",
       "loadError": "Could not load status.",
       "rebuildError": "Rebuild failed.",
       "refresh": "Refresh status",
@@ -614,63 +571,32 @@
         "place-name-translation": "Place name translation"
       }
     },
-    "llmStatus": {
-      "title": "LLM status",
-      "retryOpen": "Start open",
-      "retryFailed": "Retry failed",
-      "colFailures": "Failures"
-    },
-    "translationStatus": {
-      "titleForLang": "Translation status ({lang})",
-      "retryOpen": "Start open translations",
-      "retryFailed": "Retry failed",
-      "colLang": "Language"
-    },
     "statusOverview": {
       "loadError": "Could not load status.",
       "listLoadError": "Could not load the list.",
       "listEmpty": "No listings in this segment.",
-      "noData": "No data",
-      "retryError": "Retry could not be started.",
-      "bucketDone": "Done",
-      "bucketPending": "In progress",
-      "bucketOpen": "Open",
-      "bucketError": "Failed",
       "colPlatform": "Platform",
       "colTitle": "Listing",
       "colRegion": "Region",
       "colError": "Last error",
       "pageInfo": "{from}–{to} of {total}",
       "prevPage": "Previous",
-      "nextPage": "Next"
+      "nextPage": "Next",
+      "colFailures": "Failed attempts"
     },
     "dailySnapshots": {
-      "title": "Daily status comparison",
+      "title": "History",
       "description": "Snapshot from {latest}; change from {previous} in parentheses.",
       "first": "First snapshot from {latest}; comparison will appear on the next day.",
       "empty": "The first daily snapshot will appear after the next scheduled run.",
-      "pipeline": "Area",
-      "crawl": "Crawling",
-      "llm": "LLM extraction",
-      "translation": "Translation ({lang})",
-      "osm": "OSM location data",
       "allStatuses": "All statuses",
       "days": "{count} days",
-      "chartEmpty": "No snapshots are available for this filter yet.",
-      "legend": "Green indicates improvement; red indicates deterioration. For open, failed and in-progress items, lower is better."
+      "statusLabel": "State in chart",
+      "periodLabel": "Period in chart",
+      "loadError": "Could not load the history."
     },
     "countryOverview": {
-      "description": "All processing states and OSM location data are grouped by country. Click a processing chart segment to open its related table.",
-      "forceCrawl": "Force crawler",
-      "forceLlm": "Force LLM extraction",
       "forceError": "The action could not be started.",
-      "osmAvailable": "Features available",
-      "osmRequested": "Import requested",
-      "osmMissing": "No data",
-      "osmAttached": "OSM data attached",
-      "osmOpen": "Open auctions",
-      "osmBlocked": "OSM data unavailable",
-      "tableTitle": "Listings: {status}",
       "filterPlaceholder": "Filter table …",
       "filterHint": "Filters platform, listing, and region",
       "retryRow": "Retry this entry"
@@ -796,6 +722,86 @@
         "byteSize": "Size",
         "capturedAt": "Captured at"
       }
+    },
+    "pageTitle": "{area} — Settings",
+    "menu": "Menu",
+    "menuDescription": "Settings areas",
+    "refresh": "Refresh",
+    "nav": {
+      "operate": "Operations",
+      "configure": "Setup",
+      "manage": "Administration",
+      "overview": "Overview",
+      "countries": "Countries",
+      "runs": "Runs",
+      "ai": "AI models",
+      "aiCosts": "AI costs",
+      "locationData": "Location data",
+      "search": "Search page",
+      "lawyers": "Lawyers",
+      "messages": "Messages",
+      "archive": "Archive",
+      "system": "System"
+    },
+    "stages": {
+      "crawl": "Crawling",
+      "llm": "AI extraction",
+      "translation": "Translation",
+      "translationTo": "Translation {lang}",
+      "osm": "OSM data"
+    },
+    "buckets": {
+      "done": "Done",
+      "pending": "In progress",
+      "open": "Open",
+      "error": "Failed"
+    },
+    "statusSummary": {
+      "error": "{count} failed",
+      "open": "{count} open",
+      "pending": "{count} in progress",
+      "done": "Complete",
+      "empty": "No auctions"
+    },
+    "overview": {
+      "totals": "Overall processing",
+      "totalsText": "{open} open, {error} failed",
+      "toCountries": "View by country"
+    },
+    "runs": {
+      "active": "{count} run active | {count} runs active",
+      "idle": "No active run"
+    },
+    "ai": {
+      "usage": "Usage",
+      "access": "Access",
+      "limits": "Limits"
+    },
+    "countries": {
+      "country": "Country",
+      "active": "Active",
+      "inactive": "Inactive",
+      "onlyErrors": "Only countries with failures",
+      "noErrors": "No active country has failures.",
+      "summary": "{auctions} auctions, {platforms} platforms",
+      "toggle": "{country} active",
+      "openStage": "{country}, {stage}: {error} failed, {open} open"
+    },
+    "country": {
+      "stages": "Processing steps",
+      "states": "State",
+      "unknown": "This country does not exist.",
+      "force": "Reprocess everything",
+      "forceTitle": "Reprocess everything?",
+      "forceConfirm": {
+        "crawl": "{country}: all {count} auctions will be fetched again, including finished ones.",
+        "llm": "{country}: all {count} auctions will be analysed by AI again, including finished ones. This uses up your allowance or costs money."
+      },
+      "retryErrors": "Retry {count} failed auction | Retry {count} failed auctions",
+      "processOpen": "Process {count} open auction | Process {count} open auctions",
+      "requestOsmImport": "Request OSM data again",
+      "started": "Started. The numbers update once the run has finished.",
+      "osmImportRequested": "Requested. The import happens with the next daily run."
     }
   },
   "localeSwitcher": {

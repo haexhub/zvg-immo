@@ -7,10 +7,8 @@ export interface CountryStatusOverviewData {
   llm: Record<string, StatusCounts>
   translation: Record<string, Partial<Record<ContentTargetLang, StatusCounts>>>
   osm: OsmImportCountryStatus[]
-  snapshots: DailyStatusSnapshot[]
 }
 
-/** Loads the live cards first; a history outage must never hide live status. */
 export async function fetchCountryStatusOverview(): Promise<CountryStatusOverviewData> {
   const [crawl, llm, translation, osm] = await Promise.all([
     $fetch<Record<string, StatusCounts>>('/api/settings/crawl-status'),
@@ -18,8 +16,14 @@ export async function fetchCountryStatusOverview(): Promise<CountryStatusOvervie
     $fetch<Record<string, Partial<Record<ContentTargetLang, StatusCounts>>>>('/api/settings/translation-status-by-language'),
     $fetch<{ countries: OsmImportCountryStatus[] }>('/api/settings/osm-import'),
   ])
-  const snapshots = await $fetch<{ snapshots: DailyStatusSnapshot[] }>('/api/settings/status-snapshots', {
+  return { crawl, llm, translation, osm: osm.countries }
+}
+
+/** Separate from the live status: only the country page shows it, and a
+ *  history outage must never hide live status. */
+export async function fetchStatusSnapshots(): Promise<DailyStatusSnapshot[]> {
+  const { snapshots } = await $fetch<{ snapshots: DailyStatusSnapshot[] }>('/api/settings/status-snapshots', {
     query: { days: 90 },
-  }).catch(() => ({ snapshots: [] }))
-  return { crawl, llm, translation, osm: osm.countries, snapshots: snapshots.snapshots }
+  })
+  return snapshots
 }

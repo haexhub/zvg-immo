@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import {
+  countrySelectionQuery, countryStages, EMPTY_COUNTS, mostUrgentBucket, osmCounts, parseCountrySelection, statusShare, sumCounts,
+} from './settings-status'
+
+const counts = (done: number, open: number, error: number, pending = 0) => ({ done, open, error, pending, total: done + open + error + pending })
+
+describe('status counts', () => {
+  it('turns counts into shares and survives a country without auctions', () => {
+    expect(statusShare(counts(50, 25, 25), 'error')).toBe(25)
+    expect(statusShare(EMPTY_COUNTS, 'done')).toBe(0)
+  })
+
+  it('adds up countries without changing the inputs', () => {
+    expect(sumCounts([counts(1, 2, 3), counts(4, 0, 0, 1)])).toEqual(counts(5, 2, 3, 1))
+    expect(EMPTY_COUNTS.total).toBe(0)
+  })
+
+  it('maps the OSM status to the shared shape', () => {
+    expect(osmCounts({ code: 'de', rowCount: 9, requestedAt: null, auctionTotal: 6, attachedAuctions: 3, openAuctions: 2, errorAuctions: 1 }))
+      .toEqual(counts(3, 2, 1))
+    expect(osmCounts(undefined)).toEqual(EMPTY_COUNTS)
+  })
+
+  it('opens failures before open work before finished auctions', () => {
+    expect(mostUrgentBucket(counts(10, 5, 1))).toBe('error')
+    expect(mostUrgentBucket(counts(10, 5, 0, 3))).toBe('open')
+    expect(mostUrgentBucket(counts(10, 0, 0, 3))).toBe('pending')
+    expect(mostUrgentBucket(EMPTY_COUNTS)).toBe('done')
+  })
+})
+
+describe('country selection', () => {
+  it('offers translation only for languages the source is not written in', () => {
+    expect(countryStages('de').filter((item) => item.stage === 'translation').map((item) => item.lang)).toEqual(['en'])
+    expect(countryStages('bg').filter((item) => item.stage === 'translation')).toHaveLength(2)
+  })
+
+  it('round-trips through the address', () => {
+    const selection = { stage: 'translation', lang: 'de', bucket: 'open' } as const
+    expect(parseCountrySelection(countrySelectionQuery(selection), 'bg')).toEqual(selection)
+  })
+
+  it('ignores a state the step does not have', () => {
+    expect(parseCountrySelection({ stage: 'osm', status: 'pending' }, 'bg')).toEqual({ stage: 'osm', bucket: null })
+  })
+
+  it('falls back on unknown or missing values', () => {
+    expect(parseCountrySelection({ stage: 'nope', status: 'nope' }, 'bg')).toEqual({ stage: 'crawl', bucket: null })
+    expect(parseCountrySelection({ stage: 'translation', lang: 'de' }, 'de')).toEqual({ stage: 'translation', lang: 'en', bucket: null })
+    expect(parseCountrySelection({ stage: ['llm', 'osm'] }, 'bg')).toEqual({ stage: 'crawl', bucket: null })
+  })
+})

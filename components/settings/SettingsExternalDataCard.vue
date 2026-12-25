@@ -233,7 +233,7 @@ onMounted(async () => {
   <Card>
     <CardHeader>
       <CardTitle>{{ $t('settings.externalData.title') }}</CardTitle>
-      <CardAction>
+      <CardAction class="max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-2 max-sm:justify-self-start">
         <Button
           type="button"
           variant="outline"
@@ -285,7 +285,7 @@ onMounted(async () => {
             <p class="text-sm font-medium">{{ source.label }}</p>
             <p v-if="sourceUsageHint(source.id)" class="text-xs">{{ sourceUsageHint(source.id) }}</p>
             <p class="text-xs text-muted-foreground">{{ source.licenseNote }}</p>
-            <a :href="source.sourceUrl" target="_blank" rel="noopener" class="text-xs underline underline-offset-2 hover:text-foreground">
+            <a :href="source.sourceUrl" target="_blank" rel="noopener" class="break-all text-xs underline underline-offset-2 hover:text-foreground">
               {{ source.sourceUrl }}
             </a>
           </div>

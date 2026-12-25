@@ -24,16 +24,16 @@ onMounted(load)
 
 <template>
   <Card>
-    <CardHeader class="flex-row items-center justify-between space-y-0">
-      <div>
-        <CardTitle>{{ $t('settings.outbound.title') }}</CardTitle>
-        <p class="text-sm text-muted-foreground">{{ $t('settings.outbound.description') }}</p>
-      </div>
-      <Button variant="outline" size="sm" :disabled="pending" @click="load">{{ $t('settings.outbound.refresh') }}</Button>
+    <CardHeader>
+      <CardTitle>{{ $t('settings.outbound.title') }}</CardTitle>
+      <CardDescription>{{ $t('settings.outbound.description') }}</CardDescription>
+      <CardAction>
+        <Button type="button" variant="outline" size="sm" :disabled="pending" @click="load">{{ $t('settings.outbound.refresh') }}</Button>
+      </CardAction>
     </CardHeader>
     <CardContent class="space-y-3">
       <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
-      <div v-else-if="overview" class="flex gap-5 text-sm">
+      <div v-else-if="overview" class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         <span>{{ $t('settings.outbound.pending', { count: overview.pending }) }}</span>
         <span>{{ $t('settings.outbound.processing', { count: overview.processing }) }}</span>
         <span :class="overview.failed ? 'text-destructive' : ''">{{ $t('settings.outbound.failed', { count: overview.failed }) }}</span>
