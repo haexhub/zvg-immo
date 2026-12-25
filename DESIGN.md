@@ -29,10 +29,11 @@ A search for foreclosure auctions across Europe: list, map and detail pages for 
 | `destructive` | errors, cancelled auctions, deleting |
 | `border`, `input`, `ring` | outlines, field borders, focus ring |
 | `success`, `warning` | outcome of an action, and states that need attention |
+| `info` | work in progress |
 | `chart-1` … `chart-5` | data series only; unused so far |
 | `sidebar-*` | shadcn defaults, unused so far |
 
-- State colours are tokens: `success`, `warning`, `destructive`. They are added to `assets/css/tailwind.css` with the first change that uses them; no palette class stands in for them.
+- State colours are tokens: `success`, `warning`, `info`, `destructive`. They are added to `assets/css/tailwind.css` with the first change that uses them; no palette class stands in for them.
 - Literal colours and palette classes are allowed only as listed under Exceptions.
 
 ## 3. Typography
@@ -58,10 +59,13 @@ Headings have three steps:
 | Card | a titled block | none | none | `components/ui/card` |
 | Input, Textarea, Label | text fields with their label | none | focus, disabled, invalid | `components/ui/input`, `components/ui/textarea`, `components/ui/label` |
 | Select, Checkbox, Slider | choosing a value | none | focus, disabled | `components/ui/select`, `components/ui/checkbox`, `components/ui/slider` |
+| Switch | a setting that takes effect at once; a Checkbox stays for forms and lists | none | focus, disabled while saving, falls back when saving fails | `components/ui/switch` |
 | Popover, Sheet | floating panel, side panel | none | closes on Escape and outside click | `components/ui/popover`, `components/ui/sheet` |
 | Tabs, Accordion | switching or folding content | none | keyboard operable | `components/ui/tabs`, `components/ui/accordion` |
 | Table, Progress, Separator | data rows, progress, dividing line | none | none | `components/ui/table`, `components/ui/progress`, `components/ui/separator` |
-| Confirmation dialog | confirming a destructive action | none | closes on Escape, names what is lost | `components/ui/confirm-dialog`, asked through `composables/useConfirm.ts` |
+| Confirmation dialog | confirming a destructive action, or one that costs money or quota | default, destructive | closes on Escape, names what is lost or spent; the caller may set title and button label | `components/ui/confirm-dialog`, asked through `composables/useConfirm.ts` |
+| SettingsStatusBar | shares of done, in progress, open and failed; Progress shows a single value | none | shares are also given as text | `components/settings/SettingsStatusBar.vue` |
+| SettingsNav | navigation of the admin area, defined in `lib/settings-nav.ts` | none | marks the current page | `components/settings/SettingsNav.vue` |
 | DetailSectionCard | a section of the auction detail page | none | none | `components/DetailSectionCard.vue` |
 | TranslationPendingBadge | text whose translation is still running | none | none | `components/TranslationPendingBadge.vue` |
 
@@ -73,9 +77,10 @@ Raw `<button>`, `<select>`, `<textarea>` and `<input>` elements do not appear ou
 
 | Layout | Use it for | Regions | Path |
 | ------ | ---------- | ------- | ---- |
-| default | detail, account, auth and admin pages | `SiteHeader`, content | `layouts/default.vue` |
+| default | detail, account and auth pages, and the admin view of an auction | `SiteHeader`, content | `layouts/default.vue` |
 | landing | the start page | `SiteHeader` with the search bar, content | `layouts/landing.vue` |
 | search | the search page | `SiteHeader` with search bar and filters, content | `layouts/search.vue` |
+| settings | every page under `/settings` | `SiteHeader`, navigation (a side panel on small screens), run indicator, content; shows the sign-in form without a session | `layouts/settings.vue` |
 
 A page uses one of these layouts and defines no outer structure of its own.
 
