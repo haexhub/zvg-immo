@@ -4,33 +4,45 @@ import type { CountryStatusOverviewData } from './fetchCountryStatusOverview'
 import { fetchCountryStatusOverview } from './fetchCountryStatusOverview'
 import type { StatusCounts } from './useSettingsStatusOverview'
 import { useSettingsError } from './useSettingsError'
+import { useSettingsTaskOverview } from './useSettingsTaskOverview'
 
-// Shared by the overview, the country table and the country page. Loaded on
-// first use, on request and after actions, never on a timer: the LLM status
-// streams every current auction on the server.
+// Only the latest request may write: a slower earlier one holds older counts.
+let requestId = 0
+
+// Shared by the overview, the country table and the country page. Loaded when
+// a page opens, on request and after runs, never on a timer: the LLM status
+// streams every current auction on the server. The previous counts stay
+// visible while new ones load.
 export function useCountryStatus() {
   const { t } = useI18n()
   const { normalizeSettingsError } = useSettingsError()
+  const { onRunsFinished } = useSettingsTaskOverview()
 
   const status = useState<CountryStatusOverviewData | null>('settings-country-status', () => null)
   const pending = useState('settings-country-status-pending', () => false)
   const error = useState<string | null>('settings-country-status-error', () => null)
 
   async function load(): Promise<void> {
+    const id = ++requestId
     pending.value = true
     try {
-      status.value = await fetchCountryStatusOverview()
+      const result = await fetchCountryStatusOverview()
+      if (id !== requestId) return
+      status.value = result
       error.value = null
     } catch (err) {
-      error.value = normalizeSettingsError(err, t('settings.statusOverview.loadError'))
+      if (id === requestId) error.value = normalizeSettingsError(err, t('settings.statusOverview.loadError'))
     } finally {
-      pending.value = false
+      if (id === requestId) pending.value = false
     }
   }
 
-  async function ensureLoaded(): Promise<void> {
-    if (!status.value && !pending.value) await load()
-  }
+  onMounted(() => {
+    // An error from another page or an expired session no longer applies.
+    error.value = null
+    void load()
+  })
+  onRunsFinished(() => { void load() })
 
   function osmStatus(country: string) {
     return status.value?.osm.find((item) => item.code === country)
@@ -52,5 +64,5 @@ export function useCountryStatus() {
     return sumCounts(countries.map((country) => stageCounts(country, { stage })))
   }
 
-  return { status, pending, error, load, ensureLoaded, osmStatus, stageCounts, totalCounts }
+  return { status, pending, error, load, osmStatus, stageCounts, totalCounts }
 }

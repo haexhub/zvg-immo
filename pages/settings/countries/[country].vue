@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ArrowLeft, Loader2, RefreshCw } from 'lucide-vue-next'
 import { fetchStatusSnapshots } from '~/composables/settings/fetchCountryStatusOverview'
+import { useAutomationSettings } from '~/composables/settings/useAutomationSettings'
 import { useCountrySources } from '~/composables/settings/useCountrySources'
 import { useCountryStatus } from '~/composables/settings/useCountryStatus'
 import { useCountryStatusActions } from '~/composables/settings/useCountryStatusActions'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import type { DailyStatusSnapshot, StatusBucket } from '~/composables/settings/useSettingsStatusOverview'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
-import { countrySelectionQuery, countryStages, mostUrgentBucket, parseCountrySelection, stageBuckets, type StageSelection } from '~/lib/settings-status'
+import { countrySelectionQuery, countryStages, mostUrgentBucket, parseCountrySelection, runLimit, stageBuckets, type StageSelection } from '~/lib/settings-status'
 
 // Without the key two countries would share one instance and its running polls.
 definePageMeta({ layout: 'settings', key: (route) => route.path })
@@ -16,9 +17,10 @@ const route = useRoute()
 const country = String(route.params.country).toLowerCase()
 const { t, locale } = useI18n()
 const countryLabel = useCountryLabel()
-const { formatBatchDate } = useSettingsTaskOverview()
-const { status, pending, error, load, ensureLoaded, osmStatus, stageCounts } = useCountryStatus()
+const { formatBatchDate, onRunsFinished } = useSettingsTaskOverview()
+const { status, pending, error, load, osmStatus, stageCounts } = useCountryStatus()
 const { sources, error: sourcesError, load: loadSources } = useCountrySources()
+const { settings: automation, error: automationError, load: loadAutomation } = useAutomationSettings()
 const { error: historyError, run: runHistory } = useSettingsAction()
 const snapshots = ref<DailyStatusSnapshot[] | null>(null)
 const table = ref<{ reload: () => Promise<void> } | null>(null)
@@ -36,6 +38,8 @@ watch([() => requested.value.stage, () => requested.value.lang, () => status.val
   fallbackBucket.value = mostUrgentBucket(counts.value)
 }, { immediate: true })
 const selection = computed(() => ({ ...requested.value, bucket: requested.value.bucket ?? fallbackBucket.value }))
+
+onRunsFinished(() => { void table.value?.reload() })
 
 async function refresh(): Promise<void> {
   await Promise.all([load(), table.value?.reload()])
@@ -58,27 +62,53 @@ function isSelected(item: StageSelection): boolean {
   return item.stage === selection.value.stage && item.lang === selection.value.lang
 }
 
+const enabled = computed(() => source.value?.enabled === true)
+const llmMaxPerRun = computed(() => automation.value && (automation.value.llmMaxPerRun ?? automation.value.llmMaxPerRunDefault))
+const canForce = computed(() => enabled.value
+  && (selection.value.stage === 'crawl' || (selection.value.stage === 'llm' && llmMaxPerRun.value !== null)))
+const forceLimit = computed(() => {
+  if (selection.value.stage !== 'llm' || llmMaxPerRun.value === null) return null
+  return llmMaxPerRun.value < counts.value.total ? llmMaxPerRun.value : null
+})
+const forceLabel = computed(() => (forceLimit.value === null
+  ? t('settings.country.force')
+  : t('settings.country.forceLimited', { limit: forceLimit.value.toLocaleString(locale.value) })))
+
 const mainAction = computed(() => {
   const { stage, bucket } = selection.value
+  // Without the LLM limit the label could not say how much one run handles.
+  if (!enabled.value || (stage === 'llm' && llmMaxPerRun.value === null)) return null
   if ((bucket !== 'open' && bucket !== 'error') || counts.value[bucket] === 0) return null
   const count = counts.value[bucket]
   const key = stage === 'osm' && bucket === 'error' ? 'requestOsmImport' : bucket === 'error' ? 'retryErrors' : 'processOpen'
-  return { bucket, label: t(`settings.country.${key}`, { count: count.toLocaleString(locale.value) }, count) }
+  const limit = runLimit(stage, bucket, llmMaxPerRun.value ?? 0)
+  const limited = limit !== null && limit < count
+  return {
+    bucket,
+    label: t(`settings.country.${key}${limited ? 'Limited' : ''}`, {
+      count: count.toLocaleString(locale.value),
+      limit: (limit ?? count).toLocaleString(locale.value),
+    }, count),
+  }
 })
 
 async function forceAll(): Promise<void> {
   const { stage } = selection.value
   if (stage !== 'crawl' && stage !== 'llm') return
   const confirmed = await askConfirmation(
-    t(`settings.country.forceConfirm.${stage}`, { country: name.value, count: counts.value.total.toLocaleString(locale.value) }),
-    { title: t('settings.country.forceTitle'), confirm: t('settings.country.force') },
+    t(`settings.country.forceConfirm.${forceLimit.value === null ? stage : 'llmLimited'}`, {
+      country: name.value,
+      count: counts.value.total.toLocaleString(locale.value),
+      limit: (forceLimit.value ?? 0).toLocaleString(locale.value),
+    }),
+    { title: t('settings.country.forceTitle'), confirm: forceLabel.value },
   )
   if (confirmed) await forceStage(stage)
 }
 
 onMounted(async () => {
-  void ensureLoaded()
   void loadSources()
+  void loadAutomation()
   snapshots.value = await runHistory(fetchStatusSnapshots, 'settings.dailySnapshots.loadError') ?? null
 })
 </script>
@@ -104,6 +134,8 @@ onMounted(async () => {
 
     <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
     <p v-if="sourcesError" role="alert" class="text-sm text-destructive">{{ sourcesError }}</p>
+    <p v-if="automationError" role="alert" class="text-sm text-destructive">{{ automationError }}</p>
+    <p v-if="source && !source.enabled" class="text-sm text-muted-foreground">{{ $t('settings.country.inactiveHint') }}</p>
     <p v-if="sources && !source" class="py-12 text-center text-sm text-muted-foreground">{{ $t('settings.country.unknown') }}</p>
     <div v-else-if="!status && pending" class="flex justify-center py-12">
       <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
@@ -143,9 +175,9 @@ onMounted(async () => {
               </Button>
             </nav>
             <div class="flex flex-wrap gap-2">
-              <Button v-if="selection.stage === 'crawl' || selection.stage === 'llm'" type="button" variant="outline" size="sm" :disabled="actionPending !== null" @click="forceAll">
+              <Button v-if="canForce" type="button" variant="outline" size="sm" :disabled="actionPending !== null" @click="forceAll">
                 <Loader2 v-if="actionPending === 'force'" class="h-4 w-4 animate-spin" />
-                {{ $t('settings.country.force') }}
+                {{ forceLabel }}
               </Button>
               <Button v-if="mainAction" type="button" size="sm" class="h-auto min-h-8 shrink whitespace-normal" :disabled="actionPending !== null" @click="retryBucket(selection, mainAction.bucket)">
                 <Loader2 v-if="actionPending === 'bulk'" class="h-4 w-4 animate-spin" />
@@ -163,6 +195,7 @@ onMounted(async () => {
             :selection="selection"
             :action-pending="actionPending"
             :item-key="itemKey"
+            :retryable="enabled"
             @retry="(item) => retryItem(selection, item)"
           />
         </CardContent>

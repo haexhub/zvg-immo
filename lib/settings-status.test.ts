@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  countrySelectionQuery, countryStages, EMPTY_COUNTS, mostUrgentBucket, osmCounts, parseCountrySelection, statusShare, sumCounts,
+  countrySelectionQuery, countryStages, EMPTY_COUNTS, mostUrgentBucket, osmCounts, parseCountrySelection, runLimit, statusShare, sumCounts,
 } from './settings-status'
 
 const counts = (done: number, open: number, error: number, pending = 0) => ({ done, open, error, pending, total: done + open + error + pending })
@@ -20,6 +20,15 @@ describe('status counts', () => {
     expect(osmCounts({ code: 'de', rowCount: 9, requestedAt: null, auctionTotal: 6, attachedAuctions: 3, openAuctions: 2, errorAuctions: 1 }))
       .toEqual(counts(3, 2, 1))
     expect(osmCounts(undefined)).toEqual(EMPTY_COUNTS)
+  })
+
+  it('names the limit of one run only where the server has one', () => {
+    expect(runLimit('llm', 'open', 20)).toBe(20)
+    expect(runLimit('llm', 'error', 20)).toBeNull()
+    expect(runLimit('crawl', 'open', 20)).toBeNull()
+    expect(runLimit('osm', 'open', 20)).toBe(40)
+    expect(runLimit('osm', 'error', 20)).toBeNull()
+    expect(runLimit('translation', 'error', 20)).toBe(100)
   })
 
   it('opens failures before open work before finished auctions', () => {

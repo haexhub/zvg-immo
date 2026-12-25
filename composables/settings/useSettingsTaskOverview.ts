@@ -132,6 +132,13 @@ export function useSettingsTaskOverview() {
     return runningTaskCount.value > 0
   }
 
+  /** Runs are detached: counters are only final once the last one is over. */
+  function onRunsFinished(callback: () => void): void {
+    watch(runningTaskCount, (count, before) => {
+      if (before > 0 && count === 0) callback()
+    })
+  }
+
   const llmBatchBacklog = computed(() => llmBatchJobs.value?.backlog ?? {
     readyRequests: 0,
     neverExtracted: 0,
@@ -245,5 +252,6 @@ export function useSettingsTaskOverview() {
     stopProgressPolling,
     runningTaskCount,
     anyTrackedTaskRunning,
+    onRunsFinished,
   }
 }

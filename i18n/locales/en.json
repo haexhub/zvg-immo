@@ -792,16 +792,22 @@
       "states": "State",
       "unknown": "This country does not exist.",
       "force": "Reprocess everything",
-      "forceTitle": "Reprocess everything?",
+      "forceTitle": "Reprocess?",
       "forceConfirm": {
         "crawl": "{country}: all {count} auctions will be fetched again, including finished ones.",
-        "llm": "{country}: all {count} auctions will be analysed by AI again, including finished ones. This uses up your allowance or costs money."
+        "llm": "{country}: all {count} auctions will be analysed by AI again, including finished ones. This uses up your allowance or costs money.",
+        "llmLimited": "{country}: at most {limit} of {count} auctions will be analysed by AI again, including finished ones. The limit per run allows no more (AI models, Limits tab). This uses up your allowance or costs money."
       },
       "retryErrors": "Retry {count} failed auction | Retry {count} failed auctions",
       "processOpen": "Process {count} open auction | Process {count} open auctions",
       "requestOsmImport": "Request OSM data again",
       "started": "Started. The numbers update once the run has finished.",
-      "osmImportRequested": "Requested. The import happens with the next daily run."
+      "osmImportRequested": "Requested. The import happens with the next daily run.",
+      "forceLimited": "Reprocess up to {limit}",
+      "retryErrorsLimited": "Retry {limit} of {count} failed auctions",
+      "processOpenLimited": "Process up to {limit} of {count} open auctions",
+      "nothingToDo": "Nothing to do. The numbers were outdated and are being reloaded.",
+      "inactiveHint": "This country is inactive. Actions become available once you switch it on in the country list."
     }
   },
   "localeSwitcher": {

@@ -2,8 +2,11 @@
 import { Loader2 } from 'lucide-vue-next'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 
+const route = useRoute()
 const { runningTaskCount, loadLlmBatchJobs } = useSettingsTaskOverview()
 
+// The indicator outlives page changes, and scheduled runs start on their own.
+watch(() => route.path, () => loadLlmBatchJobs())
 onMounted(loadLlmBatchJobs)
 </script>
 

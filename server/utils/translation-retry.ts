@@ -8,6 +8,7 @@
 // (only the read path in translation.post.ts enforces retryDue), so calling
 // it directly here is enough; no separate bypass flag is needed.
 
+import { TRANSLATION_RUN_LIMIT } from '~/lib/run-limits'
 import type { Pool } from 'pg'
 import type { Auction } from '~/types/auction'
 import { readAuctionRecord } from '~/server/utils/auction-record'
@@ -124,7 +125,7 @@ const BULK_RETRY_CONCURRENCY = 3
 /** Caps one admin invocation so a country-wide backlog cannot create an
  * unbounded amount of queued LLM work. Further clicks continue with remaining
  * unstarted rows once the current claims finish or expire. */
-export const MAX_BULK_TRANSLATION_RETRIES = 100
+export const MAX_BULK_TRANSLATION_RETRIES = TRANSLATION_RUN_LIMIT
 
 /** Country-wide bulk retry (settings translation card's "offene"/"fehlerhafte"
  *  buttons) — best-effort per item, does not throw. */

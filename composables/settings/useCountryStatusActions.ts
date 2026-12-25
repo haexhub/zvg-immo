@@ -12,7 +12,7 @@ import { useSettingsTaskOverview } from './useSettingsTaskOverview'
 export function useCountryStatusActions(country: string, refresh: () => Promise<void>, osmImportRequested: () => boolean) {
   const { t } = useI18n()
   const { normalizeSettingsError } = useSettingsError()
-  const { startProgressPolling, anyTrackedTaskRunning } = useSettingsTaskOverview()
+  const { startProgressPolling } = useSettingsTaskOverview()
 
   const actionPending = ref<string | null>(null)
   const actionError = ref<string | null>(null)
@@ -27,19 +27,15 @@ export function useCountryStatusActions(country: string, refresh: () => Promise<
   // Polling is bounded to a short window right after a manual request.
   const { start: startOsmPolling } = usePollWhileActive(osmImportRequested, refresh, { intervalMs: 30_000, maxAttempts: 20 })
 
-  // The counters only change for good once the run is over.
-  watch(() => anyTrackedTaskRunning(), (running, wasRunning) => {
-    if (wasRunning && !running) void refresh()
-  })
-
-  async function run(key: string, start: () => Promise<unknown>, startedMessage: string): Promise<void> {
+  async function run(key: string, start: () => Promise<{ started?: boolean }>, startedMessage: string): Promise<void> {
     if (actionPending.value) return
     actionPending.value = key
     actionError.value = null
     actionStarted.value = null
     try {
-      await start()
-      actionStarted.value = startedMessage
+      // The shown counts can be older than the server's: then nothing starts.
+      const { started } = await start()
+      actionStarted.value = started === false ? t('settings.country.nothingToDo') : startedMessage
       await refresh()
     } catch (err) {
       actionError.value = normalizeSettingsError(err, t('settings.countryOverview.forceError'))
@@ -48,7 +44,7 @@ export function useCountryStatusActions(country: string, refresh: () => Promise<
     }
   }
 
-  const post = (url: string, body?: Record<string, unknown>) => $fetch(url, { method: 'POST', body })
+  const post = (url: string, body?: Record<string, unknown>) => $fetch<{ started?: boolean }>(url, { method: 'POST', body })
 
   function retryBucket({ stage, lang }: StageSelection, bucket: 'open' | 'error'): Promise<void> {
     const base = `/api/settings/countries/${country}`
@@ -56,16 +52,15 @@ export function useCountryStatusActions(country: string, refresh: () => Promise<
     const osmImport = stage === 'osm' && !open
     return run('bulk', async () => {
       if (stage === 'translation') {
-        await post(`${base}/${open ? 'translation-retry-open' : 'translation-retry-failed'}`, { lang })
+        const result = await post(`${base}/${open ? 'translation-retry-open' : 'translation-retry-failed'}`, { lang })
         startTranslationPolling()
-      } else if (osmImport) {
-        await post(`/api/settings/osm-import/${country}`)
-      } else {
-        startProgressPolling()
-        if (stage === 'crawl') await post(`${base}/${open ? 'enrich-backlog' : 'enrich-retry-failed'}`)
-        else if (stage === 'llm') await post(`${base}/${open ? 'reprocess-backlog' : 'reprocess-retry-failed'}`)
-        else await post(`/api/settings/osm-enrichment/${country}`)
+        return result
       }
+      if (osmImport) return post(`/api/settings/osm-import/${country}`)
+      startProgressPolling()
+      if (stage === 'crawl') return post(`${base}/${open ? 'enrich-backlog' : 'enrich-retry-failed'}`)
+      if (stage === 'llm') return post(`${base}/${open ? 'reprocess-backlog' : 'reprocess-retry-failed'}`)
+      return post(`/api/settings/osm-enrichment/${country}`)
     }, t(osmImport ? 'settings.country.osmImportRequested' : 'settings.country.started'))
       // Only after the refresh is the request visible as `requestedAt`.
       .then(() => { if (osmImport) startOsmPolling() })
@@ -76,8 +71,8 @@ export function useCountryStatusActions(country: string, refresh: () => Promise<
       startProgressPolling()
       // Crawling and extraction are separate actions here. The country endpoint
       // defaults to the combined behavior, so opt out of its reprocess follow-up.
-      if (stage === 'crawl') await post(`/api/settings/countries/${country}/enrich`, { runExtraction: false })
-      else await post(`/api/settings/countries/${country}/reprocess-force`)
+      if (stage === 'crawl') return post(`/api/settings/countries/${country}/enrich`, { runExtraction: false })
+      return post(`/api/settings/countries/${country}/reprocess-force`)
     }, t('settings.country.started'))
   }
 
@@ -85,14 +80,14 @@ export function useCountryStatusActions(country: string, refresh: () => Promise<
     const base = `/api/settings/auction/${item.platform}/${item.externalId}`
     return run(itemKey(item), async () => {
       if (stage === 'translation') {
-        await post(`${base}/translation-retry`, { lang: item.lang })
+        const result = await post(`${base}/translation-retry`, { lang: item.lang })
         startTranslationPolling()
-        return
+        return result
       }
       startProgressPolling()
-      if (stage === 'crawl') await post(`${base}/enrich-retry`)
-      else if (stage === 'llm') await post(`${base}/reprocess-retry`)
-      else await post(`/api/settings/osm-enrichment/${country}`, { platform: item.platform, externalId: item.externalId })
+      if (stage === 'crawl') return post(`${base}/enrich-retry`)
+      if (stage === 'llm') return post(`${base}/reprocess-retry`)
+      return post(`/api/settings/osm-enrichment/${country}`, { platform: item.platform, externalId: item.externalId })
     }, t('settings.country.started'))
   }
 

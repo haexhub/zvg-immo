@@ -14,6 +14,8 @@ const props = defineProps<{
   country: string
   selection: StageSelection & { bucket: StatusBucket }
   actionPending: string | null
+  /** Actions are only offered for active countries. */
+  retryable: boolean
   itemKey: (item: StatusListItem) => string
 }>()
 const emit = defineEmits<{ retry: [item: StatusListItem] }>()
@@ -34,7 +36,7 @@ let requestId = 0
 const isLlmError = computed(() => props.selection.stage === 'llm' && props.selection.bucket === 'error')
 // An auction being worked on cannot be restarted, and blocked OSM data is
 // requested for the whole country, not for one auction.
-const canRetry = computed(() => props.selection.bucket !== 'pending'
+const canRetry = computed(() => props.retryable && props.selection.bucket !== 'pending'
   && (props.selection.stage !== 'osm' || props.selection.bucket === 'open'))
 const columns = computed(() => [
   { key: 'title', label: 'colTitle', sortable: true },
@@ -61,6 +63,11 @@ async function load(): Promise<void> {
       },
     })
     if (id !== requestId) return
+    if (result.items.length === 0 && offset.value > 0) {
+      // Retries emptied the last page; without this step it would stay blank.
+      offset.value = Math.max(0, Math.ceil(result.total / PAGE_SIZE) - 1) * PAGE_SIZE
+      return await load()
+    }
     list.value = result
     error.value = null
   } catch (err) {

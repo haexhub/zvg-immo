@@ -792,16 +792,22 @@
       "states": "Zustand",
       "unknown": "Dieses Land gibt es nicht.",
       "force": "Alles neu verarbeiten",
-      "forceTitle": "Alles neu verarbeiten?",
+      "forceTitle": "Neu verarbeiten?",
       "forceConfirm": {
         "crawl": "{country}: Alle {count} Auktionen werden neu abgerufen, auch die fertigen.",
-        "llm": "{country}: Alle {count} Auktionen werden neu mit KI ausgewertet, auch die fertigen. Das verbraucht Kontingent oder kostet Geld."
+        "llm": "{country}: Alle {count} Auktionen werden neu mit KI ausgewertet, auch die fertigen. Das verbraucht Kontingent oder kostet Geld.",
+        "llmLimited": "{country}: Von {count} Auktionen werden höchstens {limit} neu mit KI ausgewertet, auch fertige. Mehr erlaubt die Grenze je Lauf nicht (KI-Modelle, Reiter Grenzen). Das verbraucht Kontingent oder kostet Geld."
       },
       "retryErrors": "{count} fehlerhafte Auktion erneut versuchen | {count} fehlerhafte Auktionen erneut versuchen",
       "processOpen": "{count} offene Auktion verarbeiten | {count} offene Auktionen verarbeiten",
       "requestOsmImport": "OSM-Daten neu anfordern",
       "started": "Gestartet. Die Zahlen aktualisieren sich, sobald der Lauf fertig ist.",
-      "osmImportRequested": "Angefordert. Der Import läuft beim nächsten täglichen Lauf."
+      "osmImportRequested": "Angefordert. Der Import läuft beim nächsten täglichen Lauf.",
+      "forceLimited": "Bis zu {limit} neu verarbeiten",
+      "retryErrorsLimited": "{limit} von {count} fehlerhaften Auktionen erneut versuchen",
+      "processOpenLimited": "Bis zu {limit} von {count} offenen Auktionen verarbeiten",
+      "nothingToDo": "Nichts zu tun. Die Zahlen waren veraltet und werden neu geladen.",
+      "inactiveHint": "Dieses Land ist inaktiv. Aktionen gibt es erst, wenn du es in der Länderliste einschaltest."
     }
   },
   "localeSwitcher": {

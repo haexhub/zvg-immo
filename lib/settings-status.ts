@@ -3,6 +3,7 @@
 import type { StatusBucket, StatusCounts } from '~/composables/settings/useSettingsStatusOverview'
 import type { OsmImportCountryStatus } from '~/server/utils/osm-status'
 import { CONTENT_TARGET_LANGS, isPassthroughLanguage, type ContentTargetLang } from './content-language'
+import { OSM_ATTACH_RUN_LIMIT, TRANSLATION_RUN_LIMIT } from './run-limits'
 
 export const STATUS_BUCKETS = ['done', 'pending', 'open', 'error'] as const satisfies readonly StatusBucket[]
 export const STATUS_STAGES = ['crawl', 'llm', 'translation', 'osm'] as const
@@ -49,6 +50,14 @@ export function mostUrgentBucket(counts: StatusCounts): StatusBucket {
 /** Filter order: what needs attention first. OSM data is attached in one go and never pending. */
 export function stageBuckets(stage: StatusStage): StatusBucket[] {
   return stage === 'osm' ? ['error', 'open', 'done'] : ['error', 'open', 'pending', 'done']
+}
+
+/** Auctions one run of a bulk action handles at most; null = all of them.
+ *  Retrying failed extractions ignores the LLM budget, open ones do not. */
+export function runLimit(stage: StatusStage, bucket: 'open' | 'error', llmMaxPerRun: number): number | null {
+  if (stage === 'translation') return TRANSLATION_RUN_LIMIT
+  if (stage === 'osm') return bucket === 'open' ? OSM_ATTACH_RUN_LIMIT : null
+  return stage === 'llm' && bucket === 'open' ? llmMaxPerRun : null
 }
 
 export function translationLanguages(country: string): ContentTargetLang[] {
