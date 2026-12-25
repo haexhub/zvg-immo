@@ -1,4 +1,5 @@
 import type { LlmProvider } from '~/server/utils/app-settings'
+import { SETTINGS_RUNS } from '~/lib/settings-runs'
 import { useSettingsError } from './useSettingsError'
 
 export interface LlmBatchJobOverviewItem {
@@ -117,15 +118,7 @@ export function useSettingsTaskOverview() {
   const runningTaskCount = computed(() => {
     const overview = llmBatchJobs.value
     if (!overview) return 0
-    return [
-      overview.enrichStatus,
-      overview.reprocessStatus,
-      overview.externalEnrichmentStatus,
-      overview.offloadImagesStatus,
-      overview.copernicusEffisImportStatus,
-      overview.euFloodRiskImportStatus,
-      overview.eurostatTourismNutsImportStatus,
-    ].filter((task) => task?.status === 'running').length
+    return SETTINGS_RUNS.filter((run) => overview[run.status]?.status === 'running').length
   })
 
   function anyTrackedTaskRunning(): boolean {

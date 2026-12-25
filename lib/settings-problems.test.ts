@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import { collectProblems, problemKey, type ProblemSources } from './settings-problems'
+import { EMPTY_COUNTS } from './settings-status'
+
+const NOW = Date.parse('2026-12-25T12:00:00Z')
+const run = (lastError: string | null, status = 'idle') => ({ status, startedAt: null, finishedAt: null, lastResult: null, lastError })
+
+function sources(overrides: Partial<ProblemSources> = {}): ProblemSources {
+  return {
+    llmStopped: false,
+    operations: {
+      app: { startedAt: null, recentStarts: [], migration: { status: 'ready', updatedAt: null, error: null } },
+      host: {
+        available: true, reportedAt: '2026-12-25T11:59:00Z', database: null, recentFailures: [],
+        app: { activeState: 'active', subState: 'running', restartCount: 5, recentRestartCount: 0, exitCode: 0, startedAt: null },
+      },
+    },
+    runs: { enrichStatus: run(null), reprocessStatus: run(null), externalEnrichmentStatus: run(null) } as ProblemSources['runs'],
+    outbound: { failed: 0 },
+    countries: { codes: ['de', 'bg'], counts: () => EMPTY_COUNTS },
+    ...overrides,
+  }
+}
+
+describe('collectProblems', () => {
+  it('finds nothing when everything works or nothing is loaded', () => {
+    expect(collectProblems(sources(), NOW)).toEqual([])
+    expect(collectProblems({ llmStopped: null, operations: null, runs: null, outbound: null, countries: null }, NOW)).toEqual([])
+  })
+
+  it('names the stopped AI, a failed run and failed messages', () => {
+    const problems = collectProblems(sources({
+      llmStopped: true,
+      outbound: { failed: 2 },
+      runs: { enrichStatus: run('timeout'), reprocessStatus: run('old error', 'running'), externalEnrichmentStatus: run(null) } as ProblemSources['runs'],
+    }), NOW)
+    expect(problems).toEqual([
+      { kind: 'llmStopped' },
+      { kind: 'run', run: 'enrich', message: 'timeout' },
+      { kind: 'messages', count: 2 },
+    ])
+  })
+
+  it('reports a failed migration and a silent host before anything else', () => {
+    const base = sources()
+    const problems = collectProblems(sources({
+      llmStopped: true,
+      operations: {
+        app: { ...base.operations!.app, migration: { status: 'failed', updatedAt: null, error: 'column missing' } },
+        host: { ...base.operations!.host, reportedAt: '2026-12-25T11:00:00Z' },
+      },
+    }), NOW)
+    expect(problems.map((problem) => problem.kind)).toEqual(['migration', 'host', 'llmStopped'])
+  })
+
+  it('lists failed auctions per country and step, largest group first', () => {
+    const problems = collectProblems(sources({
+      countries: {
+        codes: ['de', 'bg'],
+        counts: (country, { stage }) => ({ ...EMPTY_COUNTS, error: stage === 'llm' ? (country === 'bg' ? 9 : 4) : 0 }),
+      },
+    }), NOW)
+    expect(problems.map(problemKey)).toEqual(['auctions:bg:llm:', 'auctions:de:llm:'])
+  })
+})

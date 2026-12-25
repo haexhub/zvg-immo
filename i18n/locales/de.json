@@ -510,13 +510,6 @@
     "llmBatch": {
       "title": "LLM-Batch-Pipeline",
       "description": "Offene Batch-Jobs, die an einen LLM-Provider übergeben wurden und noch auf Ergebnisse warten.",
-      "reprocessRunning": "Extraktion läuft seit {at}",
-      "reprocessLastRun": "Zuletzt gelaufen: {at} — {processed} verarbeitet, {llmCalls} LLM-Aufrufe, {duration}s",
-      "reprocessLastError": "Letzter Lauf fehlgeschlagen: {message}",
-      "reprocessLastWarning": "Letzter Lauf mit Hinweis: {message}",
-      "reprocessLlmErrors": "{count} LLM-Anfragefehler im letzten Lauf",
-      "reprocessRulesFalsified": "{count} Regel-Werte im letzten Lauf vom LLM korrigiert",
-      "reprocessLastLlmError": "Letzter LLM-Fehler: {message}",
       "refresh": "Aktualisieren",
       "loadError": "Batch-Pipeline konnte nicht geladen werden.",
       "empty": "Keine offenen Batch-Requests.",
@@ -770,7 +763,49 @@
     },
     "runs": {
       "active": "{count} Lauf aktiv | {count} Läufe aktiv",
-      "idle": "Kein Lauf aktiv"
+      "idle": "Kein Lauf aktiv",
+      "title": "Hintergrundläufe",
+      "startError": "Lauf konnte nicht gestartet werden.",
+      "start": "Starten",
+      "byCountry": "Nach Ländern",
+      "since": "Läuft seit {at}",
+      "finishedAt": "Zuletzt {at}",
+      "progress": "{done} von {total}",
+      "lastLlmError": "Letzter KI-Fehler: {message}",
+      "states": {
+        "unknown": "Unbekannt",
+        "running": "Läuft",
+        "failed": "Fehlgeschlagen",
+        "finished": "Fertig",
+        "never": "Noch nie gelaufen"
+      },
+      "names": {
+        "enrich": "Crawling",
+        "reprocess": "KI-Extraktion",
+        "externalEnrichment": "Lagebewertung",
+        "euFloodRisk": "Import Hochwasserzonen",
+        "copernicusEffis": "Import Brandflächen",
+        "eurostatTourismNuts": "Import Tourismusdaten",
+        "offloadImages": "Foto-Auslagerung"
+      },
+      "descriptions": {
+        "enrich": "Holt Listings, Dokumente und Fotos von den Portalen.",
+        "reprocess": "Liest Angaben aus Texten und Gutachten aus.",
+        "externalEnrichment": "Ergänzt Umgebung, Lärm, Hochwasser und Marktvergleich.",
+        "euFloodRisk": "Lädt die EU-Hochwasserrisikogebiete neu.",
+        "copernicusEffis": "Lädt die Waldbrandflächen von Copernicus neu.",
+        "eurostatTourismNuts": "Lädt die Übernachtungszahlen je Region neu.",
+        "offloadImages": "Verschiebt Fotos beendeter Auktionen in den Bildspeicher. Läuft nur nach Zeitplan."
+      },
+      "result": {
+        "enrich": "{crawled} Listings gelesen, {archived} archiviert, {failed} fehlgeschlagen",
+        "reprocess": "{processed} verarbeitet, {llmCalls} KI-Aufrufe, {llmErrors} KI-Fehler, {rulesFalsified} Regelwerte korrigiert",
+        "externalEnrichment": "{processed} geprüft, {written} gespeichert",
+        "euFloodRisk": "{normalized} von {fetched} Zonen übernommen",
+        "copernicusEffis": "{normalized} von {fetched} Brandflächen übernommen",
+        "eurostatTourismNuts": "{regionsWithData} von {regionCount} Regionen mit Daten",
+        "offloadImages": "{uploaded} Fotos hochgeladen, {failed} fehlgeschlagen"
+      }
     },
     "ai": {
       "usage": "Verwendung",
@@ -808,6 +843,29 @@
       "processOpenLimited": "Bis zu {limit} von {count} offenen Auktionen verarbeiten",
       "nothingToDo": "Nichts zu tun. Die Zahlen waren veraltet und werden neu geladen.",
       "inactiveHint": "Dieses Land ist inaktiv. Aktionen gibt es erst, wenn du es in der Länderliste einschaltest."
+    },
+    "problems": {
+      "title": "Braucht Aufmerksamkeit",
+      "checking": "Wird geprüft …",
+      "none": "Alles in Ordnung.",
+      "unavailable": "{source} nicht prüfbar: {message}",
+      "show": "Ansehen",
+      "retry": "Erneut versuchen",
+      "more": "{count} weitere anzeigen",
+      "less": "Weniger anzeigen",
+      "llmStopped": "KI ist gestoppt",
+      "migration": "Datenbank-Migration fehlgeschlagen",
+      "host": "Der Server meldet sich nicht oder ist gestört",
+      "run": "{name}: letzter Lauf fehlgeschlagen",
+      "messages": "{count} E-Mail endgültig nicht zugestellt | {count} E-Mails endgültig nicht zugestellt",
+      "auctions": "{country}, {stage}: {count} Auktion mit Fehler | {country}, {stage}: {count} Auktionen mit Fehler",
+      "sources": {
+        "countries": "Länder",
+        "runs": "Läufe",
+        "llmStop": "KI-Not-Aus",
+        "operations": "System",
+        "outbound": "Nachrichten"
+      }
     }
   },
   "localeSwitcher": {

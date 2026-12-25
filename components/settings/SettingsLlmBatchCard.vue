@@ -32,43 +32,6 @@ onMounted(loadLlmBatchJobs)
       </p>
       <p v-if="llmBatchJobsError" role="alert" class="text-sm text-destructive">{{ llmBatchJobsError }}</p>
 
-      <div v-if="llmBatchJobs?.reprocessStatus" class="text-sm space-y-1">
-        <p v-if="llmBatchJobs.reprocessStatus.status === 'running'">
-          {{ $t('settings.llmBatch.reprocessRunning', { at: formatBatchDate(llmBatchJobs.reprocessStatus.startedAt) }) }}
-        </p>
-        <p v-else-if="llmBatchJobs.reprocessStatus.finishedAt" class="text-muted-foreground">
-          {{ $t('settings.llmBatch.reprocessLastRun', {
-            at: formatBatchDate(llmBatchJobs.reprocessStatus.finishedAt),
-            processed: llmBatchJobs.reprocessStatus.lastResult?.processed ?? 0,
-            llmCalls: llmBatchJobs.reprocessStatus.lastResult?.llmCalls ?? 0,
-            duration: Math.round((llmBatchJobs.reprocessStatus.lastResult?.durationMs ?? 0) / 1000),
-          }) }}
-        </p>
-        <SettingsMessageDetails
-          v-if="llmBatchJobs.reprocessStatus.lastError"
-          :text="$t('settings.llmBatch.reprocessLastError', { message: llmBatchJobs.reprocessStatus.lastError })"
-          variant="error"
-          role="alert"
-        />
-        <SettingsMessageDetails
-          v-if="llmBatchJobs.reprocessStatus.lastWarning"
-          :text="$t('settings.llmBatch.reprocessLastWarning', { message: llmBatchJobs.reprocessStatus.lastWarning })"
-          variant="warning"
-        />
-        <p v-if="llmBatchJobs.reprocessStatus.lastResult?.llmErrors" role="alert" class="text-destructive">
-          {{ $t('settings.llmBatch.reprocessLlmErrors', { count: llmBatchJobs.reprocessStatus.lastResult.llmErrors }) }}
-        </p>
-        <p v-if="llmBatchJobs.reprocessStatus.lastResult?.rulesFalsified" class="text-muted-foreground">
-          {{ $t('settings.llmBatch.reprocessRulesFalsified', { count: llmBatchJobs.reprocessStatus.lastResult.rulesFalsified }) }}
-        </p>
-        <SettingsMessageDetails
-          v-if="llmBatchJobs.reprocessStatus.lastLlmError"
-          :text="$t('settings.llmBatch.reprocessLastLlmError', { message: llmBatchJobs.reprocessStatus.lastLlmError })"
-          variant="error"
-          role="alert"
-        />
-      </div>
-
       <div class="grid grid-cols-2 gap-3 text-sm">
         <div class="border rounded-md p-3">
           <div class="text-xs text-muted-foreground">{{ $t('settings.llmBatch.totalJobs') }}</div>
