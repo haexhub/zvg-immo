@@ -9,13 +9,20 @@
 // re-fired a full ~40-minute crawl/detail run against the upstream portals
 // (enrichment fetches detail pages/PDFs, re-running it on every restart risks
 // an IP ban). The 6h cron keeps it current; a cold/stale start still runs it.
+//
+// A run that a restart cut off is the exception: a second, later timer resumes
+// it, limited to a few attempts in a row (enrich-resume.ts).
 
+import { runEnrichTask } from '../tasks/enrich'
 import { shouldSkipBootCrawl, taskStartedWithin } from '../utils/boot-crawl-gate'
 
 // The enrich cron cadence ('30 */6 * * *' in nuxt.config.ts): a run started
 // within it means the next regular tick comes sooner than a boot run would add
-// anything — including a run a restart interrupted.
+// anything.
 const ENRICH_CRON_INTERVAL_MS = 6 * 60 * 60 * 1000
+
+// Deploys often come in series; only a process that stays up this long resumes.
+const RESUME_DELAY_MS = 5 * 60 * 1000
 
 export default defineNitroPlugin(() => {
   if (process.env.ZVG_SKIP_BOOT_TASKS) return
@@ -28,4 +35,10 @@ export default defineNitroPlugin(() => {
       console.error('[enrich-bootstrap] failed:', (err as Error).message)
     })
   }, 60_000)
+  // Called directly: Nitro's runTask would drop the payload while a cron run is active.
+  setTimeout(() => {
+    void runEnrichTask({ resumeInterrupted: true }).catch((err: unknown) => {
+      console.error('[enrich-bootstrap] resume failed:', (err as Error).message)
+    })
+  }, RESUME_DELAY_MS)
 })
