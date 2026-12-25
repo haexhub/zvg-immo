@@ -366,7 +366,6 @@
       "createHeading": "Zugang anlegen",
       "editHeading": "Zugang bearbeiten",
       "modelRequired": "Bitte ein Modell angeben.",
-      "otherKeyMissing": "Speichern nicht möglich: Dem Zugang „{name}“ fehlt der API-Key. Ergänze ihn dort zuerst oder lösche den Zugang.",
       "states": {
         "keyMissing": "API-Key fehlt",
         "signedIn": "Angemeldet",
@@ -374,7 +373,8 @@
         "signInUnknown": "Anmeldung unbekannt",
         "keySet": "API-Key hinterlegt",
         "noKey": "Ohne API-Key"
-      }
+      },
+      "apiKeyNotKept": "Der gespeicherte Key gilt nur für den bisherigen Anbieter und Server. Er wird beim Speichern entfernt; bitte gib bei Bedarf einen neuen ein."
     },
     "llmAssignment": {
       "title": "Modellzuordnung",

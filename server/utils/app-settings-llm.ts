@@ -1,6 +1,7 @@
 import type { Pool } from 'pg'
 import { eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
+import { keepsStoredKey } from '~/lib/llm-profile-form'
 import { appSettings } from '../db/schema'
 import { llmProviderRequiresApiKey, supportsLlmProviderExecutionMode } from './llm-provider-capabilities'
 import { KINDS, readSetting, upsertSetting, type LlmMaxTokensKind } from './app-settings-store'
@@ -113,9 +114,14 @@ export async function setLlmProviderProfileSettings(db: Pool, inputProfiles: rea
     if (seen.has(input.id)) throw new Error('profile id: doppelter Wert.')
     const current = existing.get(input.id)
     const executionMode = input.executionMode ?? current?.executionMode ?? DEFAULT_LLM_EXECUTION_MODE
-    const apiKey = input.apiKey ?? current?.apiKey ?? ''
-    if (!apiKey.trim() && llmProviderRequiresApiKey(input.provider, input.baseUrl)) throw new Error('apiKey: für diesen Provider erforderlich.')
-    if (!supportsLlmProviderExecutionMode(input.provider, executionMode, apiKey, input.baseUrl)) throw new Error('unsupported provider/executionMode combination')
+    // An omitted key means "keep", but only for the endpoint it was entered for.
+    const apiKey = input.apiKey ?? (current && keepsStoredKey(current, input) ? current.apiKey : '')
+    // The list is always saved as a whole: an older profile that is unusable
+    // but untouched must not block saving the others.
+    const untouched = current && input.apiKey === undefined && current.provider === input.provider
+      && current.baseUrl === input.baseUrl && current.executionMode === executionMode
+    if (!untouched && !apiKey.trim() && llmProviderRequiresApiKey(input.provider, input.baseUrl)) throw new Error('apiKey: für diesen Provider erforderlich.')
+    if (!untouched && !supportsLlmProviderExecutionMode(input.provider, executionMode, apiKey, input.baseUrl)) throw new Error('unsupported provider/executionMode combination')
     profiles.push({ id: input.id, name: (input.name?.trim() || current?.name || input.provider).slice(0, 80),
       provider: input.provider, baseUrl: input.baseUrl, model: input.model, executionMode, apiKey })
     seen.add(input.id)

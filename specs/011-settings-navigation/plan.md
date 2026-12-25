@@ -62,7 +62,7 @@ Vue 3 / Nuxt 4, Tailwind 4, reka-ui, vue-i18n ohne Adress-Präfix. Vitest ohne K
 - **Anmeldung im Layout**: Ohne Sitzung rendert das Layout das Formular statt der Seite. So bleibt die aufgerufene Adresse erhalten, und keine Karte lädt vor der Anmeldung. Der Schutz selbst bleibt auf dem Server.
 - **Länderstand geteilt**: Übersicht und Länder nutzen denselben Stand. Er lädt beim ersten Bedarf, auf Knopfdruck und nach Aktionen, nicht im Takt, weil der KI-Stand alle Auktionen durchläuft.
 - **Teilausfall**: Jede Quelle der Übersicht lädt für sich und meldet ihren Fehler einzeln.
-- **Zugänge speichern**: Der Endpunkt nimmt nur die ganze Liste. Das Panel bearbeitet genau einen Zugang und sendet die übrigen unverändert ohne API-Key; ein fehlender Key bedeutet auf dem Server „behalten“.
+- **Zugänge speichern**: Der Endpunkt nimmt nur die ganze Liste. Das Panel bearbeitet genau einen Zugang und sendet die übrigen unverändert ohne API-Key; ein fehlender Key bedeutet auf dem Server „behalten“, solange Anbieter und Host gleich bleiben. Unveränderte Zugänge ohne nötigen Key blockieren das Speichern der anderen nicht.
 - **Automatik speichern**: Schalter und Grenzen teilen einen Endpunkt, liegen aber auf zwei Seiten. Vor dem Schreiben wird frisch gelesen, damit keine Seite den Wert der anderen zurücksetzt.
 - **Häufigster Grund**: Meldungen werden vor dem Zählen gekürzt und von Zahlen und Adressen bereinigt, sonst ist jede einzigartig.
 - **Alte Seite**: `pages/settings.vue` und `SettingsCountryStatusOverview.vue`, `SettingsStatusPie.client.vue`, `SettingsTranslationLanguageStatusCard.vue`, `SettingsCountrySourcesCard.vue`, `CountryActionRow.vue`, `SettingsAutomationControlsCard.vue`, `SettingsLlmKillSwitchCard.vue` entfallen, sobald ihr Inhalt umgezogen ist.

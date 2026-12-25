@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildLlmProfilesBody, canSelectBatch, llmProfileState, llmProfileToForm, newLlmProfileForm, supportsBatch, type LlmProfile } from './llm-profile-form'
+import { buildLlmProfilesBody, canSelectBatch, keepsStoredKey, llmProfileState, llmProfileToForm, newLlmProfileForm, supportsBatch, type LlmProfile } from './llm-profile-form'
 
 function profile(overrides: Partial<LlmProfile> = {}): LlmProfile {
   return {
@@ -26,10 +26,21 @@ describe('buildLlmProfilesBody', () => {
     expect(profiles[1]).not.toHaveProperty('apiKey')
   })
 
-  it('clears the key on request and drops batch where it is not allowed', () => {
+  it('clears the key on request, unless a new one was typed, and drops batch where it is not allowed', () => {
     const stored = [profile()]
-    const { profiles } = buildLlmProfilesBody(stored, { ...llmProfileToForm(stored[0]!), clearApiKey: true, apiKey: 'typed' }, false)
-    expect(profiles[0]).toMatchObject({ apiKey: '', executionMode: 'sync' })
+    const form = { ...llmProfileToForm(stored[0]!), clearApiKey: true }
+    expect(buildLlmProfilesBody(stored, form, false).profiles[0]).toMatchObject({ apiKey: '', executionMode: 'sync' })
+    expect(buildLlmProfilesBody(stored, { ...form, apiKey: 'typed' }, false).profiles[0]).toMatchObject({ apiKey: 'typed' })
+  })
+})
+
+describe('keepsStoredKey', () => {
+  it('holds for the same provider and host only', () => {
+    const stored = { provider: 'openai-compatible' as const, baseUrl: 'https://api.example/v1' }
+    expect(keepsStoredKey(stored, { ...stored, baseUrl: 'https://api.example/v2/' })).toBe(true)
+    expect(keepsStoredKey(stored, { ...stored, baseUrl: 'https://other.example/v1' })).toBe(false)
+    expect(keepsStoredKey(stored, { ...stored, provider: 'openrouter' })).toBe(false)
+    expect(keepsStoredKey({ ...stored, baseUrl: 'x' }, { ...stored, baseUrl: 'x' })).toBe(true)
   })
 })
 

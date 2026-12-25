@@ -366,7 +366,6 @@
       "createHeading": "Add access",
       "editHeading": "Edit access",
       "modelRequired": "Please enter a model.",
-      "otherKeyMissing": "Cannot save: access \"{name}\" has no API key. Add it there first or delete that access.",
       "states": {
         "keyMissing": "API key missing",
         "signedIn": "Signed in",
@@ -374,7 +373,8 @@
         "signInUnknown": "Sign-in unknown",
         "keySet": "API key saved",
         "noKey": "No API key"
-      }
+      },
+      "apiKeyNotKept": "The saved key is only valid for the previous provider and server. Saving removes it; enter a new one if needed."
     },
     "llmAssignment": {
       "title": "Model assignment",

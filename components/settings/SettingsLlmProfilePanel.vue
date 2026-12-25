@@ -5,7 +5,7 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 import {
-  buildLlmProfilesBody, canSelectBatch, LLM_PROVIDER_PRESETS, llmProfileToForm, newLlmProfileForm, supportsBatch, type LlmProfile,
+  buildLlmProfilesBody, canSelectBatch, keepsStoredKey, LLM_PROVIDER_PRESETS, llmProfileToForm, newLlmProfileForm, supportsBatch, type LlmProfile,
 } from '~/lib/llm-profile-form'
 
 // `closed` also fires without saving: the sign-in may have changed meanwhile.
@@ -29,7 +29,8 @@ let modelsRequestId = 0
 
 const batchCapability = computed(() => llmBatchJobs.value?.capabilities?.[form.value.provider] ?? null)
 const batchBroken = computed(() => batchCapability.value?.ok === false)
-const batchAllowed = computed(() => canSelectBatch(form.value, stored.value?.apiKeySet ?? false, batchBroken.value))
+const keyStored = computed(() => stored.value?.apiKeySet === true && keepsStoredKey(stored.value, form.value))
+const batchAllowed = computed(() => canSelectBatch(form.value, keyStored.value, batchBroken.value))
 // The current model stays visible even when the provider's list lacks it or
 // did not load; not while loading, as the select keeps the first label it saw.
 const modelOptions = computed(() => {
@@ -84,8 +85,6 @@ async function save(): Promise<void> {
   const saved = await run(async () => {
     // Read again right before writing: the route replaces the whole list.
     const { profiles } = await $fetch<{ profiles: LlmProfile[] }>('/api/settings/llm-profiles', { cache: 'no-store' })
-    const blocking = profiles.find((profile) => profile.apiKeyMissing && profile.id !== form.value.id)
-    if (blocking) throw new Error(t('settings.llmProvider.otherKeyMissing', { name: blocking.name }))
     await $fetch('/api/settings/llm-profiles', { method: 'PUT', body: buildLlmProfilesBody(profiles, form.value, batchAllowed.value) })
     return true
   }, 'settings.llmProvider.saveError')
@@ -142,12 +141,13 @@ defineExpose({ edit })
         v-model="form.apiKey"
         type="password"
         autocomplete="off"
-        :placeholder="stored?.apiKeySet ? $t('settings.llmProvider.apiKeyPlaceholderSet') : $t('settings.llmProvider.apiKeyPlaceholderUnset')"
+        :placeholder="keyStored ? $t('settings.llmProvider.apiKeyPlaceholderSet') : $t('settings.llmProvider.apiKeyPlaceholderUnset')"
       />
-      <Label v-if="stored?.apiKeySet" class="flex items-center gap-2 text-xs text-muted-foreground">
+      <Label v-if="keyStored" class="flex items-center gap-2 text-xs text-muted-foreground">
         <Checkbox v-model="form.clearApiKey" />
         {{ $t('settings.llmProvider.apiKeyClearOnSave') }}
       </Label>
+      <p v-else-if="stored?.apiKeySet && !form.apiKey" class="text-xs text-warning">{{ $t('settings.llmProvider.apiKeyNotKept') }}</p>
       <p v-if="stored?.apiKeyMissing && !form.apiKey.trim()" class="text-xs text-destructive">{{ $t('settings.llmProvider.apiKeyMissing') }}</p>
     </div>
     <div class="space-y-1">
