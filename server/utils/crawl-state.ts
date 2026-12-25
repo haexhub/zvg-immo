@@ -18,8 +18,11 @@ const CHUNK_SIZE = 500
 // A scope that listed this many auctions does not run empty between two crawls.
 // Zero then means the portal answered 200 with a page the parser no longer
 // recognizes (maintenance, block or redesign); believing it would hide every
-// listing. The scope goes stale instead, like after a failed crawl.
+// listing. The scope goes stale instead, like after a failed crawl. Once it has
+// been stale this long, zero is believed, so a source that really ran empty
+// does not keep its undated listings forever.
 const IMPLAUSIBLE_DROP_TO_ZERO = 20
+const BELIEVE_ZERO_AFTER = '7 days'
 
 /**
  * Records one completed crawl scope: stamps `last_seen_at`/`crawl_region` on
@@ -51,7 +54,6 @@ export async function recordCrawlScope(
   // A platform that threw is absent here even when others covering the same
   // region succeeded (crawlSingle merges survivors), so its auctions keep
   // their old last_seen_at and its scope row keeps its old timestamp.
-  if (result.platformsSucceeded.length === 0) return
   try {
     const keys = result.auctions.map((a) => [a.platform, a.externalId] as const)
     for (let i = 0; i < keys.length; i += CHUNK_SIZE) {
@@ -69,6 +71,9 @@ export async function recordCrawlScope(
       )
     }
 
+    // An incomplete walk proves nothing about the listings it did not return,
+    // but the ones it did return are still offered, hence stamped above.
+    if (result.platformsSucceeded.length === 0) return
     const countByPlatform = new Map<string, number>()
     for (const a of result.auctions) {
       countByPlatform.set(a.platform, (countByPlatform.get(a.platform) ?? 0) + 1)
@@ -84,7 +89,8 @@ export async function recordCrawlScope(
        ON CONFLICT (country, region, platform)
        DO UPDATE SET last_success_at = EXCLUDED.last_success_at, auction_count = EXCLUDED.auction_count
        WHERE EXCLUDED.last_success_at > crawl_state.last_success_at
-         AND NOT (EXCLUDED.auction_count = 0 AND crawl_state.auction_count >= ${IMPLAUSIBLE_DROP_TO_ZERO})`,
+         AND NOT (EXCLUDED.auction_count = 0 AND crawl_state.auction_count >= ${IMPLAUSIBLE_DROP_TO_ZERO}
+           AND crawl_state.last_success_at > EXCLUDED.last_success_at - interval '${BELIEVE_ZERO_AFTER}')`,
       values,
     )
   } catch (err) {
