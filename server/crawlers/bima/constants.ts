@@ -65,17 +65,14 @@ export const REGION_NAME_BY_FEDERAL_STATE: Record<string, string> = Object.fromE
 )
 
 /**
- * Scope of this first adapter: residential ("Wohnimmobilien") for-sale
- * listings only. `living` also carries RENT listings (Kaltmiete) — excluded
- * here because `Auction.marketValueEur` models a one-off value, not a
- * recurring rent, the same reasoning that keeps rental listings out of every
- * other crawler in this project. Gewerbe/Land&Forst/Wohnungsfürsorge
- * (business/forest/government_living) are left for a follow-up PR.
+ * Every for-sale category is crawled (living, business, forest). RENT and
+ * LEASE listings are excluded because `Auction.marketValueEur` models a
+ * one-off value, not a recurring rent, the same reasoning that keeps rental
+ * listings out of every other crawler in this project.
  */
-export const CATEGORY = 'living'
 export const COMMERCIALIZATION_TYPE = 'BUY'
 
-/** Comfortably above the current ~20-listing total for living/BUY — even if
+/** Comfortably above the current ~20-listing total for BUY — even if
  *  the API caps page_size lower than requested, fetchAllListings (list.ts)
  *  keeps paging via meta.total until every offer has been collected. */
 export const PAGE_SIZE = 100

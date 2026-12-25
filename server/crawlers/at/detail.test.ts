@@ -82,4 +82,25 @@ describe('parseDetail', () => {
     expect(info.geringstesGebotText).toBe('175.000,00 EUR')
     expect(info.versteigerungsOrt).toBe('Bezirksgericht Steyr, Saal A Erdgeschoss')
   })
+
+  it('does not report the shared plot as the land of a flat', () => {
+    const rows = BASE_ROWS.filter(([l]) => l !== 'Kategorie(n)')
+    rows.push(['Kategorie(n)', 'Eigentumswohnung'])
+    const info = parseDetail(detailHtml(rows))
+    expect(info.sourceLandAreaSqm).toBeNull()
+    expect(info.sourceLivingAreaSqm).toBe(536.02)
+    expect(info.description).toContain('Gesamtliegenschaft: 1.438 m²')
+  })
+
+  it('reports no areas for a fraction of a property', () => {
+    const info = parseDetail(detailHtml(BASE_ROWS), 'Mietzinshaus - 1/6-Anteil')
+    expect(info.sourceLandAreaSqm).toBeNull()
+    expect(info.sourceLivingAreaSqm).toBeNull()
+  })
+
+  it('reports no living area for an office held as a unit', () => {
+    const rows = BASE_ROWS.filter(([l]) => l !== 'Kategorie(n)')
+    rows.push(['Kategorie(n)', 'Wohnungseigentumsobjekt'])
+    expect(parseDetail(detailHtml(rows), 'Büro B1 Stiege IIf').sourceLivingAreaSqm).toBeNull()
+  })
 })

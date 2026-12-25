@@ -74,8 +74,8 @@ const DETAIL_HTML_FULL = `
   Ruhige Wohnlage am Stadtrand von Dresden.
 </div>
 <div class="bs-overlay">
-  <a class="zoom-handle"><img src="/fileadmin/_processed_/a/b/csm_preview_x.jpg"></a>
-  <a class="zoom-handle"><img src="/fileadmin/_processed_/c/d/csm_002_y.jpg"></a>
+  <a class="zoom-handle" href="/fileadmin/user_upload/api/images/S26-01/preview.jpg"><img src="/fileadmin/_processed_/a/b/csm_preview_x.jpg"></a>
+  <a class="zoom-handle" href="/fileadmin/user_upload/api/images/S26-01/002.jpg"><img src="/fileadmin/_processed_/c/d/csm_002_y.jpg"></a>
 </div>
 <div class="slider-nav-thumbnails">
   <img src="/fileadmin/_processed_/a/b/csm_preview_x.jpg">
@@ -101,6 +101,11 @@ const DETAIL_HTML_AUTHENTICATED = `
 </body></html>
 `
 
+vi.mock('./catalog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./catalog')>()),
+  readCatalogPages: vi.fn().mockResolvedValue(null),
+}))
+
 describe('enrichOne', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -115,8 +120,8 @@ describe('enrichOne', () => {
     expect(auction.title).toBe('Sonniges Reihenhaus')
     expect(auction.description).toBe('Ruhige Wohnlage am Stadtrand von Dresden.')
     expect(auction.photoUrls).toEqual([
-      'https://www.dga-ag.de/fileadmin/_processed_/a/b/csm_preview_x.jpg',
-      'https://www.dga-ag.de/fileadmin/_processed_/c/d/csm_002_y.jpg',
+      'https://www.dga-ag.de/fileadmin/user_upload/api/images/S26-01/preview.jpg',
+      'https://www.dga-ag.de/fileadmin/user_upload/api/images/S26-01/002.jpg',
     ])
     expect(auction.photoCount).toBe(2)
     expect(auction.pdfUrl).toBe('https://www.dga-ag.de/fileadmin/user_upload/api/kataloge/sga/S26-01.pdf#page=3')

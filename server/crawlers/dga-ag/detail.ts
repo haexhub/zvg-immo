@@ -1,6 +1,8 @@
 import { load } from 'cheerio'
 import type { Attachment, Auction } from '~/types/auction'
+import { findCatalogEntry, parseCatalogEntry, readCatalogPages } from './catalog'
 import { BASE_URL, UA } from './constants'
+import { applyDiiaDetail } from './diia'
 import { getDgaAgSessionCookie } from './session'
 
 const FETCH_TIMEOUT_MS = 20_000
@@ -36,7 +38,8 @@ async function fetchDetailHtml(url: string, cookie: string | null): Promise<{ ht
  * silently falling back to the public view for the rest of the crawl run.
  */
 async function fetchAuthenticatedDetailHtml(url: string): Promise<string> {
-  const cookie = await getDgaAgSessionCookie()
+  // The session cookie must never leave dga-ag.de (I lots link to diia.de).
+  const cookie = url.startsWith(`${BASE_URL}/`) ? await getDgaAgSessionCookie() : null
   if (!cookie) return (await fetchDetailHtml(url, null)).html
   const first = await fetchDetailHtml(url, cookie)
   if (!first.finalUrl.includes('/login.html')) return first.html
@@ -64,9 +67,10 @@ function extractDescription($: ReturnType<typeof load>): string | null {
   return clean(container.text()) || null
 }
 
+/** The lightbox link holds the original, the <img> only a 370px preview. */
 function extractPhotoUrls($: ReturnType<typeof load>): string[] {
-  const srcs = $('.bs-overlay .zoom-handle img')
-    .map((_i, el) => $(el).attr('src'))
+  const srcs = $('.bs-overlay a.zoom-handle')
+    .map((_i, el) => $(el).attr('href') || $(el).find('img').attr('src'))
     .get()
     .filter((src): src is string => Boolean(src))
     .map(absoluteUrl)
@@ -101,6 +105,10 @@ export async function enrichOne(auction: Auction): Promise<void> {
   const url = auction.detailUrlUpstream ?? auction.detailUrl
   if (!url) return
   const html = await fetchAuthenticatedDetailHtml(url)
+  if (new URL(url).hostname.endsWith('diia.de')) {
+    applyDiiaDetail(auction, html)
+    return
+  }
   const $ = load(html)
 
   const title = clean($('meta[property="og:title"]').attr('content') ?? '')
@@ -158,4 +166,20 @@ export async function enrichOne(auction: Auction): Promise<void> {
   }
 
   if (attachments.length > 0) auction.attachments = attachments
+  if (auction.pdfUrl) await applyCatalogFacts(auction, auction.pdfUrl)
+}
+
+/** A missing or unreadable catalog must not discard the photos of this run. */
+async function applyCatalogFacts(auction: Auction, pdfUrl: string): Promise<void> {
+  try {
+    const text = await readCatalogPages(pdfUrl)
+    const entry = text ? findCatalogEntry(text, auction) : null
+    const facts = entry ? parseCatalogEntry(entry, auction.title) : null
+    if (!facts) return
+    auction.description = facts.description
+    if (facts.landAreaSqm) auction.sourceLandAreaSqm = facts.landAreaSqm
+    if (facts.livingAreaSqm) auction.sourceLivingAreaSqm = facts.livingAreaSqm
+  } catch (err) {
+    console.warn(`[dga-ag] catalog unreadable for ${auction.externalId}:`, err)
+  }
 }

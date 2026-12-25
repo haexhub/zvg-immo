@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { extractVerkehrswert, parseMvDateTime, stripAzPrefix, stripDivHtml } from './text'
+import {
+  extractLivingSqm,
+  extractPlotSqm,
+  extractVerkehrswert,
+  parseMvDateTime,
+  stripAzPrefix,
+  stripDivHtml,
+} from './text'
 
 describe('parseMvDateTime', () => {
   it('combines German date + time into iso + label', () => {
@@ -112,5 +119,30 @@ describe('extractSingleVerkehrswert', () => {
 
   it('returns null when no value is present', () => {
     expect(extractVerkehrswert('Grundstück in Warin, Größe: 618 m²')).toBeNull()
+  })
+})
+
+describe('extractPlotSqm', () => {
+  const block = 'Gemarkung X, Flurstück 1\nGröße: 1.013 m²\n\nGemarkung X, Flurstück 2\nGröße: 207 m²'
+
+  it('adds up the parcels of the register block', () => {
+    expect(extractPlotSqm(block)).toBe(1220)
+  })
+
+  it('returns null when only a share or a unit is sold', () => {
+    expect(extractPlotSqm(`27 / 100 Miteigentumsanteil an dem Grundstück\n${block}`)).toBeNull()
+  })
+})
+
+describe('extractLivingSqm', () => {
+  it('reads both word orders', () => {
+    expect(extractLivingSqm('mit insgesamt ca. 180 m² Wohnfläche (pro Wohnung ca. 42 m²)')).toBe(180)
+    expect(extractLivingSqm('Die Wohnfläche des Wohnhauses beträgt ca. 168 m².')).toBe(168)
+    expect(extractLivingSqm('Wohnfläche insgesamt rund 135 m²; mittlere Ausstattung')).toBe(135)
+  })
+
+  it('ignores mixed areas and several different values', () => {
+    expect(extractLivingSqm('Wohn- und Nutzfläche 143 m²')).toBeNull()
+    expect(extractLivingSqm('rd. 289 m² Wohnfläche. Ein Anbau, Wohnfläche hier rd. 124 m²')).toBeNull()
   })
 })

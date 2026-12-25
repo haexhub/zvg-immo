@@ -139,6 +139,24 @@ function factValue(facts: DetailFact[], keyRe: RegExp): string | null {
   return value == null ? null : String(value)
 }
 
+const ROOM_WORDS: Record<string, number> = { ein: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7 }
+/** "3-Zimmer-Wohnung", "2,5 Zimmerwohnung", "Dreizimmerwohnung" — not "3 bis 4 Zimmer". */
+const FLAT_ROOMS_RE = /(?<!bis )\b(\d(?:,5| ?½)?|ein|zwei|drei|vier|fünf|sechs|sieben)(?:[- ]| )?zimmer[- ]?(?:\p{L}+[- ])?(?:wohnung|appartement|apartment)/iu
+
+/** The rooms fact is rare; for flats the title, summary and the category
+ *  ("Dreizimmerwohnung") carry the count. The category drops half rooms, so
+ *  it comes last. Buildings are skipped: their text counts rooms per unit. */
+function flatRooms(a: DetailPage['props']['auction'], category: string | null): number | null {
+  if (!category || !/wohnung(?: und mehr)?$/i.test(category.trim())) return null
+  for (const text of [a.title, stripHtml(a.summary), category]) {
+    const token = text?.match(FLAT_ROOMS_RE)?.[1]?.toLowerCase()
+    if (!token) continue
+    const value = ROOM_WORDS[token] ?? parseFloat(token.replace(/ ?½/, ',5').replace(',', '.'))
+    if (value > 0) return value
+  }
+  return null
+}
+
 /** Pure mapping from the Inertia auction payload — exported for tests. */
 export function buildDetailInfo(a: DetailPage['props']['auction']): DetailInfo {
   const facts = a.features?.facts ?? []
@@ -184,7 +202,8 @@ export function buildDetailInfo(a: DetailPage['props']['auction']): DetailInfo {
     caseNumber: a.fileNumber || null,
     sourceLivingAreaSqm: parseSqm(factValue(facts, /^wohnfläche/i)),
     sourceLandAreaSqm: parseSqm(factValue(facts, /^grundstücks(fläche|größe)/i)),
-    sourceRooms: Number.isFinite(rooms) && rooms > 0 ? rooms : null,
+    sourceRooms:
+      Number.isFinite(rooms) && rooms > 0 ? rooms : flatRooms(a, factValue(facts, /^objekttyp/i)),
   }
 }
 

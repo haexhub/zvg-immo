@@ -114,6 +114,22 @@ describe('enrichOne', () => {
     expect(auction.photoCount).toBe(2)
   })
 
+  it('keeps every text section, the undescribed facts and the forced-sale data', async () => {
+    const row = (k: string, v: string) =>
+      `<div class="exposeInfoBoxRow"><div class="exposeInfoBoxKey">${k}</div><div class="exposeInfoBoxValue">${v}</div></div>`
+    const html = `<html><body>
+      ${row('Baujahr', '1971')}${row('Versteigerungsdatum', '2027-03-04')}${row('Verkehrswert', '313000')}
+      ${exposeBox('Objektbeschreibung', 'Einfamilienhaus.')}${exposeBox('Lagebeschreibung', 'Ruhig.')}
+    </body></html>`
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(htmlResponse(html)))
+    const auction = makeAuction()
+    await enrichOne(auction)
+
+    expect(auction.description).toBe('Einfamilienhaus.\n\nLagebeschreibung: Ruhig.\n\nBaujahr: 1971')
+    expect(auction.auctionDateIso).toBe('2027-03-04T00:00:00.000Z')
+    expect(auction.marketValueEur).toBe(313000)
+  })
+
   it('keeps the postal-code-only address and existing authority when the exact address is undisclosed', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(htmlResponse(DETAIL_HTML_UNDISCLOSED_ADDRESS)))
     const auction = makeAuction()
