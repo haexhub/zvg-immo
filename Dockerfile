@@ -38,6 +38,10 @@ ENV NODE_ENV=production \
 # runner stage doesn't need node_modules or pnpm.
 COPY --from=builder /app/.output ./.output
 
+# Certificate links that e-arveres.mnv.hu and e-leiloes.pt fail to send.
+COPY --from=builder /app/certs ./certs
+ENV NODE_EXTRA_CA_CERTS=/app/certs/missing-intermediates.pem
+
 # Not part of Nitro's bundle — server/utils/db.ts's runMigrations() reads
 # these at runtime via drizzle-orm's migrator (fs.readFileSync), which
 # Nitro's bundler can't see and won't pull into .output on its own.
