@@ -61,7 +61,7 @@ async function onRemoveClick(id: number): Promise<void> {
         <button
           type="button"
           :aria-label="`${t('map.measureRemove')}: ${measurement.label}`"
-          class="flex size-5 cursor-pointer items-center justify-center rounded-full border border-slate-900/20 bg-white font-bold leading-none text-red-600 hover:bg-red-50"
+          class="haex-dense flex size-5 cursor-pointer items-center justify-center rounded-full border border-slate-900/20 bg-white font-bold leading-none text-red-600 hover:bg-red-50"
           @click="onRemoveClick(measurement.id)"
         >
           ×

@@ -14,35 +14,26 @@ function redirectQuery(): string {
     <ThemeSwitcher />
     <template v-if="user">
       <span class="text-muted-foreground truncate max-w-40" :title="user.email">{{ user.email }}</span>
-      <NuxtLink
-        to="/account"
-        class="h-9 inline-flex items-center rounded-md border bg-card px-3 shadow-xs hover:border-primary hover:text-primary transition-colors"
-      >
-        {{ $t('authStatus.myAccount') }}
-      </NuxtLink>
-      <ShadcnButton
-        variant="plain"
-        size="none"
-        type="button"
-        class="h-9 justify-center rounded-md border bg-card px-3 shadow-xs hover:border-primary hover:text-primary transition-colors"
-        @click="signOut()"
-      >
+      <ShadcnButton as-child variant="outline">
+        <NuxtLink to="/account">
+          {{ $t('authStatus.myAccount') }}
+        </NuxtLink>
+      </ShadcnButton>
+      <ShadcnButton type="button" variant="outline" @click="signOut()">
         {{ $t('authStatus.logout') }}
       </ShadcnButton>
     </template>
     <template v-else>
-      <NuxtLink
-        :to="`/login${redirectQuery()}`"
-        class="h-9 inline-flex items-center rounded-md border bg-card px-3 shadow-xs hover:border-primary hover:text-primary transition-colors"
-      >
-        {{ $t('authStatus.login') }}
-      </NuxtLink>
-      <NuxtLink
-        :to="`/signup${redirectQuery()}`"
-        class="h-9 inline-flex items-center rounded-md bg-primary px-3 text-primary-foreground shadow-xs hover:opacity-90 transition-opacity"
-      >
-        {{ $t('authStatus.signup') }}
-      </NuxtLink>
+      <ShadcnButton as-child variant="outline">
+        <NuxtLink :to="`/login${redirectQuery()}`">
+          {{ $t('authStatus.login') }}
+        </NuxtLink>
+      </ShadcnButton>
+      <ShadcnButton as-child>
+        <NuxtLink :to="`/signup${redirectQuery()}`">
+          {{ $t('authStatus.signup') }}
+        </NuxtLink>
+      </ShadcnButton>
     </template>
   </div>
 </template>

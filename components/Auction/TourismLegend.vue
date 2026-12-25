@@ -28,7 +28,7 @@ function select(next: TourismCategory): void {
   <div class="flex flex-col items-start gap-1">
     <button
       type="button"
-      class="cursor-pointer rounded-md border border-slate-900/15 bg-white/95 px-2.5 py-1 text-xs font-semibold text-gray-900 shadow-sm"
+      class="haex-dense cursor-pointer rounded-md border border-slate-900/15 bg-white/95 px-2.5 py-1 text-xs font-semibold text-gray-900 shadow-sm"
       :aria-expanded="open"
       aria-controls="tourism-legend-panel"
       @click="open = !open"
@@ -44,7 +44,7 @@ function select(next: TourismCategory): void {
         v-for="def in categories"
         :key="def.category"
         type="button"
-        class="flex w-full cursor-pointer items-center gap-1.5 rounded px-1 py-1 text-left hover:bg-slate-900/10"
+        class="haex-dense flex w-full cursor-pointer items-center gap-1.5 rounded px-1 py-1 text-left hover:bg-slate-900/10"
         :class="{ 'bg-slate-900/10 font-semibold': category === def.category }"
         @click="select(def.category)"
       >
@@ -53,7 +53,7 @@ function select(next: TourismCategory): void {
       </button>
       <button
         type="button"
-        class="mt-1 w-full cursor-pointer rounded border-t border-slate-900/10 px-1 pt-1.5 text-left text-gray-500 hover:bg-slate-900/10"
+        class="haex-dense mt-1 w-full cursor-pointer rounded border-t border-slate-900/10 px-1 pt-1.5 text-left text-gray-500 hover:bg-slate-900/10"
         @click="category = null"
       >
         {{ t('map.tourismLayerOff') }}

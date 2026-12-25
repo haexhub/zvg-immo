@@ -10,7 +10,7 @@ const { t } = useI18n()
   <div class="absolute top-2 right-2 z-10 flex overflow-hidden rounded-md border border-slate-900/15 bg-white shadow-sm">
     <button
       type="button"
-      class="cursor-pointer px-2.5 py-1 text-xs font-semibold"
+      class="haex-dense cursor-pointer px-2.5 py-1 text-xs font-semibold"
       :class="model === 'streets' ? 'bg-blue-600 text-white' : 'bg-transparent text-gray-800'"
       @click="model = 'streets'"
     >
@@ -18,7 +18,7 @@ const { t } = useI18n()
     </button>
     <button
       type="button"
-      class="cursor-pointer px-2.5 py-1 text-xs font-semibold"
+      class="haex-dense cursor-pointer px-2.5 py-1 text-xs font-semibold"
       :class="model === 'satellite' ? 'bg-blue-600 text-white' : 'bg-transparent text-gray-800'"
       @click="model = 'satellite'"
     >

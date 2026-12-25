@@ -163,7 +163,7 @@ function formatPrecip(n: number): string {
       <Chart type="bar" :data="chartData" :options="chartOptions" />
     </div>
     <div class="overflow-x-auto">
-      <ShadcnTable>
+      <ShadcnTable class="whitespace-nowrap">
         <ShadcnTableHeader>
           <ShadcnTableRow>
             <ShadcnTableHead class="whitespace-nowrap">{{ $t('objektDetail.climateMonth') }}</ShadcnTableHead>

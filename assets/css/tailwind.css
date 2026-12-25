@@ -145,3 +145,8 @@
     }
   }
 }
+
+/* OpenLayers draws its zoom and attribution buttons itself; the layer's touch height would stretch them. */
+.ol-viewport .ol-control button {
+  min-height: 0;
+}

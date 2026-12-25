@@ -47,7 +47,7 @@ const baseLayer = ref<'streets' | 'satellite'>('streets')
 // into an SVG data URI for both the map marker and the legend swatch below,
 // not a DOM class Tailwind could reach.
 const SUBJECT_PIN_COLOR = '#2563eb'
-const controlToggleClass = 'cursor-pointer rounded-md border border-slate-900/15 bg-white/95 px-2.5 py-1 text-xs font-semibold text-gray-900 shadow-sm'
+const controlToggleClass = 'haex-dense cursor-pointer rounded-md border border-slate-900/15 bg-white/95 px-2.5 py-1 text-xs font-semibold text-gray-900 shadow-sm'
 const controlPanelClass = 'max-h-60 w-60 overflow-y-auto rounded-md border border-slate-900/15 bg-white/95 px-2 py-1.5 text-xs leading-tight text-gray-900 shadow-sm backdrop-blur-sm'
 const layerLabelClass = 'flex min-h-5 cursor-pointer items-center gap-1'
 const layerInputClass = 'shrink-0 accent-blue-600'

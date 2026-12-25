@@ -106,7 +106,7 @@ const swiperModules = [Navigation, Keyboard]
 // Below `sm`, cards are shown two-up in a horizontal-scroll rail — a
 // swipeable gallery there fights the rail's own swipe gesture, so mobile
 // gets a single static photo instead of the Swiper carousel. SSR and the
-// pre-mount client render always use the static image (no ssrWidth guess),
+// pre-mount client render always use the static image (the server cannot know the width),
 // so hydration is consistent regardless of viewport; Swiper only mounts
 // once isMounted flips true and the real viewport comes back desktop.
 const isMounted = ref(false)

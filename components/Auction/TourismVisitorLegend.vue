@@ -59,7 +59,7 @@ const bins = computed(() => TOURISM_NUTS_BIN_COLORS.map((color, index) => {
   <div class="flex flex-col items-start gap-1">
     <button
       type="button"
-      class="cursor-pointer rounded-md border border-slate-900/15 bg-white/95 px-2.5 py-1 text-xs font-semibold text-gray-900 shadow-sm"
+      class="haex-dense cursor-pointer rounded-md border border-slate-900/15 bg-white/95 px-2.5 py-1 text-xs font-semibold text-gray-900 shadow-sm"
       :aria-expanded="open"
       aria-controls="tourism-visitor-legend-panel"
       @click="toggleOpen"
@@ -73,7 +73,7 @@ const bins = computed(() => TOURISM_NUTS_BIN_COLORS.map((color, index) => {
     >
       <button
         type="button"
-        class="mb-1.5 w-full cursor-pointer rounded px-1 py-1 text-left hover:bg-slate-900/10"
+        class="haex-dense mb-1.5 w-full cursor-pointer rounded px-1 py-1 text-left hover:bg-slate-900/10"
         :class="{ 'bg-slate-900/10 font-semibold': active }"
         @click="active = !active"
       >
@@ -91,7 +91,7 @@ const bins = computed(() => TOURISM_NUTS_BIN_COLORS.map((color, index) => {
       </div>
       <button
         type="button"
-        class="mt-1 w-full cursor-pointer rounded border-t border-slate-900/10 px-1 pt-1.5 text-left text-gray-500 hover:bg-slate-900/10"
+        class="haex-dense mt-1 w-full cursor-pointer rounded border-t border-slate-900/10 px-1 pt-1.5 text-left text-gray-500 hover:bg-slate-900/10"
         @click="active = false"
       >
         {{ t('map.tourismLayerOff') }}

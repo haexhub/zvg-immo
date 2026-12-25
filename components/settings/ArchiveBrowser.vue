@@ -168,7 +168,7 @@ onMounted(loadCountries)
     <p v-if="pending" class="text-sm text-muted-foreground">{{ $t('settings.archive.loading') }}</p>
 
     <template v-if="level === 'country'">
-      <ShadcnTable v-if="countries.length" class="min-w-[520px]">
+      <ShadcnTable v-if="countries.length" class="whitespace-nowrap min-w-[520px]">
         <ShadcnTableHeader>
           <ShadcnTableRow>
             <ShadcnTableHead>{{ $t('settings.archive.colCountry') }}</ShadcnTableHead>
@@ -208,7 +208,7 @@ onMounted(loadCountries)
     </template>
 
     <template v-else-if="level === 'region'">
-      <ShadcnTable v-if="regions.length" class="min-w-[520px]">
+      <ShadcnTable v-if="regions.length" class="whitespace-nowrap min-w-[520px]">
         <ShadcnTableHeader>
           <ShadcnTableRow>
             <ShadcnTableHead>{{ $t('settings.archive.colRegion') }}</ShadcnTableHead>
@@ -234,7 +234,7 @@ onMounted(loadCountries)
     </template>
 
     <template v-else-if="level === 'case'">
-      <ShadcnTable v-if="cases.length" class="min-w-[640px]">
+      <ShadcnTable v-if="cases.length" class="whitespace-nowrap min-w-[640px]">
         <ShadcnTableHeader>
           <ShadcnTableRow>
             <ShadcnTableHead>{{ $t('settings.archive.colCase') }}</ShadcnTableHead>
@@ -262,7 +262,7 @@ onMounted(loadCountries)
     </template>
 
     <template v-else-if="level === 'document'">
-      <ShadcnTable v-if="documents.length" class="min-w-[640px]">
+      <ShadcnTable v-if="documents.length" class="whitespace-nowrap min-w-[640px]">
         <ShadcnTableHeader>
           <ShadcnTableRow>
             <ShadcnTableHead>{{ $t('settings.archive.colVersion') }}</ShadcnTableHead>

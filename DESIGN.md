@@ -97,7 +97,7 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 - **Loading and empty**: `Loader2` spinning for an action, `animate-pulse` placeholders for the result list (`components/Auction/ListPane.vue`), a centred muted text for an empty list.
 - **Destructive action**: when data is lost, confirmed in the shared confirmation dialog, never with `window.confirm`. Removing something that can be added back at once (watchlist entry, model assignment) asks nothing.
 - **Delete buttons**: always the `destructive` variant of Button, in list rows too.
-- **Keyboard and focus**: shared components show the `ring` token on keyboard focus.
+- **Keyboard and focus**: buttons show the `ring` token on keyboard focus, fields and select triggers the `primary` token (the layer's choice).
 
 ## 7. Do and don't
 
@@ -113,6 +113,7 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 | Favourite heart (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`) | a red palette class | a recognised symbol, not a state |
 | Logo (`components/site/SiteHeader.vue`, `pages/index.vue`) | an amber palette class | the brand colour |
 | Charts (`components/**/*Chart*.client.vue`) | literal colours | drawn on a canvas; not yet moved to the tokens |
+| Slider arrows of the result cards (`components/Auction/Card.vue`) | literal colours | they sit on photos |
 | Lot popover (`components/LotPopover.vue`) | literal colours for the slider arrows and dots | they sit on photos |
 | Full-screen photo view (`components/Auction/PhotoGallery.vue`) | a dark backdrop and white controls, in both themes | photos are judged against a dark surface |
 | Title of the auction detail page | a larger `CardTitle` | it is the subject of the page |
