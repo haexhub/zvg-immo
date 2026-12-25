@@ -35,7 +35,7 @@ async function onSubmit(): Promise<void> {
   <main class="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4">
     <div v-if="done" class="w-full max-w-sm space-y-4 text-center">
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.signup.title') }}</h1>
-      <p class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('auth.signup.done') }}</p>
+      <p class="text-sm text-success">{{ $t('auth.signup.done') }}</p>
       <NuxtLink to="/login" class="text-sm text-primary hover:underline">{{ $t('auth.signup.loginLink') }}</NuxtLink>
     </div>
     <form v-else class="w-full max-w-sm space-y-4" @submit.prevent="onSubmit">

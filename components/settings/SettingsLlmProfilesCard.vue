@@ -183,7 +183,7 @@ async function deleteLlmProfile(profile: LlmProviderProfileForm): Promise<void> 
   }
   // Irreversible: the server drops the stored API key and strips the profile
   // from every assignment chain.
-  if (!window.confirm(t('settings.llmProvider.deleteConfirm', { name: profile.name }))) return
+  if (!await askConfirmation(t('settings.llmProvider.deleteConfirm', { name: profile.name }))) return
   llmProfilesPending.value = true
   llmProfilesError.value = null
   try {
@@ -255,7 +255,7 @@ onMounted(async () => {
       </p>
 
       <p v-if="llmProfilesError" class="text-sm text-destructive">{{ llmProfilesError }}</p>
-      <p v-if="llmProfilesSaved" class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('settings.llmProvider.saved') }}</p>
+      <p v-if="llmProfilesSaved" class="text-sm text-success">{{ $t('settings.llmProvider.saved') }}</p>
 
       <div class="space-y-4">
         <p v-if="!llmProfiles.length" class="text-sm text-muted-foreground">
@@ -367,7 +367,7 @@ onMounted(async () => {
           </div>
 
           <div class="flex justify-end">
-            <Button type="button" variant="ghost" class="hover:text-destructive" :disabled="llmProfilesPending" @click="deleteLlmProfile(profile)">
+            <Button type="button" variant="destructive" :disabled="llmProfilesPending" @click="deleteLlmProfile(profile)">
               <Trash2 class="h-4 w-4" />
               {{ $t('settings.llmProvider.removeProfile') }}
             </Button>

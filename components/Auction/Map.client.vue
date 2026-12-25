@@ -448,7 +448,7 @@ function onPointerMove(evt: any): void {
         positioning="bottom-center"
         :auto-pan="{ margin: 20 }"
       >
-        <div class="min-w-[280px] max-w-[320px] rounded-lg bg-white p-1 shadow-lg">
+        <div class="min-w-[280px] max-w-[320px] rounded-lg bg-popover p-1 text-popover-foreground shadow-lg">
           <!-- Keyed on the auction: clicking a second marker while a popup is
                open swaps selectedKey without ever unmounting the overlay, so
                without this the instance would keep the previous auction's

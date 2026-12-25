@@ -61,7 +61,7 @@ Headings have three steps:
 | Popover, Sheet | floating panel, side panel | none | closes on Escape and outside click | `components/ui/popover`, `components/ui/sheet` |
 | Tabs, Accordion | switching or folding content | none | keyboard operable | `components/ui/tabs`, `components/ui/accordion` |
 | Table, Progress, Separator | data rows, progress, dividing line | none | none | `components/ui/table`, `components/ui/progress`, `components/ui/separator` |
-| Confirmation dialog | confirming a destructive action | none | closes on Escape, names what is lost | to be added under `components/ui/` |
+| Confirmation dialog | confirming a destructive action | none | closes on Escape, names what is lost | `components/ui/confirm-dialog`, asked through `composables/useConfirm.ts` |
 | DetailSectionCard | a section of the auction detail page | none | none | `components/DetailSectionCard.vue` |
 | TranslationPendingBadge | text whose translation is still running | none | none | `components/TranslationPendingBadge.vue` |
 
@@ -96,7 +96,7 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 - **Announcing errors**: every error message carries `role="alert"`.
 - **Wrong input**: reported on submit: the browser's own checks (`required`, `minlength`), then a message below the field or form. Nothing validates while typing or on leaving a field.
 - **Loading and empty**: `Loader2` spinning for an action, `animate-pulse` placeholders for the result list (`components/Auction/ListPane.vue`), a centred muted text for an empty list.
-- **Destructive action**: confirmed in the shared confirmation dialog, not with `window.confirm`.
+- **Destructive action**: when data is lost, confirmed in the shared confirmation dialog, never with `window.confirm`. Removing something that can be added back at once (watchlist entry, model assignment) asks nothing.
 - **Delete buttons**: always the `destructive` variant of Button, in list rows too.
 - **Keyboard and focus**: shared components show the `ring` token on keyboard focus.
 
@@ -112,6 +112,7 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 | ----- | -------------------------- | --- |
 | Map drawing, layers, legends and controls (`components/Auction/Map.client.vue`, `DetailMap.client.vue`, `DetailMapLegend.vue`, `DetailMapMeasureControl.vue`, `MapBaseLayerToggle.vue`, `TourismLegend.vue`, `TourismVisitorLegend.vue`) | literal colours and raw form elements | colours must match the map drawing; controls sit on the map |
 | Favourite heart (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`) | a red palette class | a recognised symbol, not a state |
+| Logo (`components/site/SiteHeader.vue`, `pages/index.vue`) | an amber palette class | the brand colour |
 | Title of the auction detail page | a larger `CardTitle` | it is the subject of the page |
 | Auction detail page | a content width of `max-w-7xl` | map and sections sit side by side |
 

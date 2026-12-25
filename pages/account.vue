@@ -88,9 +88,9 @@ function formatDate(iso: string): string {
               </div>
               <Button
                 type="button"
-                variant="ghost"
+                variant="destructive"
                 size="icon"
-                class="shrink-0 hover:text-destructive"
+                class="shrink-0"
                 :title="$t('account.watchlist.remove')"
                 @click="removeWatchlistItem(w.id)"
               >

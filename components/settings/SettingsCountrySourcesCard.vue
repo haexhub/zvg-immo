@@ -73,7 +73,7 @@ onMounted(loadCountrySources)
       <p class="mt-1 text-sm text-muted-foreground">{{ $t('settings.sources.description') }}</p>
     </div>
     <p v-if="countrySourcesError" class="text-sm text-destructive">{{ countrySourcesError }}</p>
-    <p v-if="countrySourcesSaved" class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('settings.sources.saved') }}</p>
+    <p v-if="countrySourcesSaved" class="text-sm text-success">{{ $t('settings.sources.saved') }}</p>
     <form class="space-y-3" @submit.prevent="saveCountrySources">
       <div class="max-h-80 overflow-y-auto rounded-md border divide-y">
         <SettingsCountryActionRow v-for="source in countrySources" :key="source.code">

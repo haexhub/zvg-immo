@@ -35,9 +35,9 @@ function isHostReportStale(reportedAt: string | null): boolean {
 }
 
 function migrationBadgeClass(migration: MigrationStatus): string {
-  if (migration === 'ready') return 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300'
+  if (migration === 'ready') return 'bg-success/15 text-success'
   if (migration === 'failed') return 'bg-destructive/15 text-destructive'
-  if (migration === 'running') return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+  if (migration === 'running') return 'bg-warning/15 text-warning'
   return 'bg-muted text-muted-foreground'
 }
 
@@ -45,7 +45,7 @@ function hostBadgeClass(): string {
   if (!isHostHealthy()) {
     return 'bg-destructive/15 text-destructive'
   }
-  return 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300'
+  return 'bg-success/15 text-success'
 }
 
 function isHostHealthy(): boolean {

@@ -19,7 +19,7 @@ const detailText = computed(() => entries.value.join('\n'))
 const colorClass = computed(() => {
   if (props.variant === 'error') return 'text-destructive'
   if (props.variant === 'muted') return 'text-muted-foreground'
-  return 'text-amber-600 dark:text-amber-400'
+  return 'text-warning'
 })
 </script>
 

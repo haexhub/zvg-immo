@@ -36,9 +36,9 @@ function bandLabel(band: ProfileLabel): string {
 }
 
 function bandClass(band: ProfileLabel): string {
-  if (band === 'sehr_gut') return 'border-emerald-200 bg-emerald-50 text-emerald-700'
+  if (band === 'sehr_gut') return 'border-success/30 bg-success/10 text-success'
   if (band === 'gut') return 'border-sky-200 bg-sky-50 text-sky-700'
-  if (band === 'maessig') return 'border-amber-200 bg-amber-50 text-amber-700'
+  if (band === 'maessig') return 'border-warning/30 bg-warning/10 text-warning'
   return 'border-slate-200 bg-slate-50 text-slate-700'
 }
 

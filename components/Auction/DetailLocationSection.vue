@@ -123,15 +123,15 @@ const {
                 <span class="text-sm font-semibold tabular-nums">{{ locationQuality.score }}/100</span>
               </div>
               <div v-if="locationQuality.strengths.length || locationQuality.weaknesses.length" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div v-if="locationQuality.strengths.length" class="rounded-md border bg-emerald-50/60 p-3">
-                  <h3 class="text-xs font-semibold uppercase tracking-wide text-emerald-700">{{ $t('objektDetail.locationStrengths') }}</h3>
-                  <ul class="mt-2 list-disc list-inside space-y-1 text-xs text-emerald-900">
+                <div v-if="locationQuality.strengths.length" class="rounded-md border bg-success/10 p-3">
+                  <h3 class="text-xs font-semibold uppercase tracking-wide text-success">{{ $t('objektDetail.locationStrengths') }}</h3>
+                  <ul class="mt-2 list-disc list-inside space-y-1 text-xs text-success">
                     <li v-for="(item, i) in locationQuality.strengths" :key="i">{{ locationSignalLabel(item) }}</li>
                   </ul>
                 </div>
-                <div v-if="locationQuality.weaknesses.length" class="rounded-md border bg-amber-50/60 p-3">
-                  <h3 class="text-xs font-semibold uppercase tracking-wide text-amber-700">{{ $t('objektDetail.locationWeaknesses') }}</h3>
-                  <ul class="mt-2 list-disc list-inside space-y-1 text-xs text-amber-900">
+                <div v-if="locationQuality.weaknesses.length" class="rounded-md border bg-warning/10 p-3">
+                  <h3 class="text-xs font-semibold uppercase tracking-wide text-warning">{{ $t('objektDetail.locationWeaknesses') }}</h3>
+                  <ul class="mt-2 list-disc list-inside space-y-1 text-xs text-warning">
                     <li v-for="(item, i) in locationQuality.weaknesses" :key="i">{{ locationSignalLabel(item) }}</li>
                   </ul>
                 </div>

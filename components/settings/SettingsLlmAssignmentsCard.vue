@@ -199,7 +199,7 @@ onMounted(loadLlmAssignments)
       </p>
 
       <p v-if="llmAssignmentsError" class="text-sm text-destructive">{{ llmAssignmentsError }}</p>
-      <p v-if="llmAssignmentsSaved" class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('settings.llmAssignment.saved') }}</p>
+      <p v-if="llmAssignmentsSaved" class="text-sm text-success">{{ $t('settings.llmAssignment.saved') }}</p>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div v-for="scope in LLM_PROVIDER_SCOPES" :key="scope" class="space-y-2">
@@ -246,7 +246,7 @@ onMounted(loadLlmAssignments)
                 <ChevronDown class="h-4 w-4" />
               </Button>
               <Button
-                type="button" variant="ghost" size="icon" class="h-7 w-7 shrink-0 hover:text-destructive"
+                type="button" variant="destructive" size="icon" class="h-7 w-7 shrink-0"
                 :aria-label="$t('settings.llmAssignment.remove')"
                 @click="removeAssignment(scope, index)"
               >

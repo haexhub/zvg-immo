@@ -68,7 +68,7 @@ onMounted(loadLlmConfig)
       </p>
 
       <p v-if="llmConfigError" class="text-sm text-destructive">{{ llmConfigError }}</p>
-      <p v-if="llmConfigSaved" class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('settings.llm.saved') }}</p>
+      <p v-if="llmConfigSaved" class="text-sm text-success">{{ $t('settings.llm.saved') }}</p>
 
       <form class="grid grid-cols-1 sm:grid-cols-2 gap-3" @submit.prevent="saveLlmConfig">
         <div v-for="kind in Object.keys(llmConfig)" :key="kind" class="space-y-1">

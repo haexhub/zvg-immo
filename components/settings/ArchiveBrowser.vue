@@ -75,7 +75,7 @@ async function openCountry(row: ArchiveCountryRow): Promise<void> {
 
 async function deleteCountry(row: ArchiveCountryRow): Promise<void> {
   if (pending.value || deleteCountryPending.value) return
-  const ok = window.confirm(t('settings.archive.deleteCountryConfirm', { country: row.label }))
+  const ok = await askConfirmation(t('settings.archive.deleteCountryConfirm', { country: row.label }))
   if (!ok) return
 
   deleteCountryPending.value = row.code
@@ -157,7 +157,7 @@ onMounted(loadCountries)
         {{ $t('settings.archive.retry') }}
       </Button>
     </div>
-    <p v-if="deleteCountryResult" class="text-sm text-emerald-600 dark:text-emerald-500">
+    <p v-if="deleteCountryResult" class="text-sm text-success">
       {{ $t('settings.archive.deleteCountryDone', {
         country: deleteCountryResult.country.toUpperCase(),
         captures: deleteCountryResult.deleted.captures,

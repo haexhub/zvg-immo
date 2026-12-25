@@ -89,7 +89,7 @@ async function onSubmit(): Promise<void> {
     </div>
     <div v-else-if="done" class="w-full max-w-sm space-y-4 text-center">
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.reset.title') }}</h1>
-      <p class="text-sm text-emerald-600 dark:text-emerald-500">{{ $t('auth.reset.done') }}</p>
+      <p class="text-sm text-success">{{ $t('auth.reset.done') }}</p>
     </div>
     <form v-else class="w-full max-w-sm space-y-4" @submit.prevent="onSubmit">
       <h1 class="text-2xl font-bold tracking-tight">{{ $t('auth.reset.title') }}</h1>

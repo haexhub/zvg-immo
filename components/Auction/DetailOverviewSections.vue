@@ -193,8 +193,8 @@ function attachmentHref(att: Attachment): string | undefined {
 }
 
 function marketVerdictClass(verdict: string): string {
-  if (verdict === 'cheaper') return 'border-emerald-200 bg-emerald-50 text-emerald-700'
-  if (verdict === 'more_expensive') return 'border-amber-200 bg-amber-50 text-amber-700'
+  if (verdict === 'cheaper') return 'border-success/30 bg-success/10 text-success'
+  if (verdict === 'more_expensive') return 'border-warning/30 bg-warning/10 text-warning'
   return 'border-slate-200 bg-slate-50 text-slate-700'
 }
 

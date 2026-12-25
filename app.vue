@@ -23,4 +23,5 @@ useHead(() => ({
          and live locale/translation watchers. -->
     <NuxtPage />
   </NuxtLayout>
+  <ConfirmDialog />
 </template>

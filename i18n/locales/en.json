@@ -1,4 +1,9 @@
 {
+  "confirmDialog": {
+    "title": "Really delete?",
+    "cancel": "Cancel",
+    "confirm": "Delete"
+  },
   "site": {
     "title": "ImmoHammer — Foreclosure auctions across Europe",
     "description": "ImmoHammer continuously crawls court and official portals across many European countries and shows every foreclosure auction on a map.",
