@@ -28,10 +28,20 @@ export interface HuDetail {
   areaSqm: number | null
   /** Human-readable area, e.g. "9 643 m2". */
   areaRaw: string | null
+  /** "Ingatlannyilvántartás szerinti megnevezés", e.g. "kivett lakóház, udvar". */
+  registerName: string | null
+  /** True when only a fraction of the property is offered ("Tulajdoni hányad"). */
+  isShare: boolean
   photoUrls: string[]
   /** Coordinates from the static-map link (markers= lat, lng). */
   lat: number | null
   lng: number | null
+}
+
+/** "27/96" is a share, "1/1" the whole property. */
+function isFraction(share: string | null): boolean {
+  const m = (share as string | null)?.match(/(\d+)\s*\/\s*(\d+)/)
+  return m != null && m[1] !== m[2]
 }
 
 export function parseDetailPage(html: string): HuDetail {
@@ -42,12 +52,14 @@ export function parseDetailPage(html: string): HuDetail {
 
   let becsertekRaw: string | null = null
   let kikialtasiRaw: string | null = null
+  let share: string | null = null
   $('th').each((_, th) => {
     const label = clean($(th).text())
     const value = clean($(th).nextAll('td').first().text())
     if (!value) return
     if (label.startsWith('Becsérték')) becsertekRaw ??= value
     if (label === 'Kikiáltási ár:') kikialtasiRaw ??= value
+    if (label.startsWith('Tulajdoni hányad:')) share ??= value
   })
 
   const photoUrls: string[] = []
@@ -76,6 +88,8 @@ export function parseDetailPage(html: string): HuDetail {
     helyrajziSzam: jsFieldValue(html, 'place_num'),
     areaSqm,
     areaRaw: areaSqm != null ? `${areaValue} ${areaUnit ?? 'm2'}` : null,
+    registerName: jsFieldValue(html, 'estate_register_name'),
+    isShare: isFraction(share),
     photoUrls: [...new Set(photoUrls)],
     lat: coords?.[1] != null ? parseFloat(coords[1]) : null,
     lng: coords?.[2] != null ? parseFloat(coords[2]) : null,
@@ -126,11 +140,19 @@ export async function enrichOne(auction: Auction): Promise<void> {
 
   if (lines.length > 0) auction.description = lines.join('\n\n')
 
-  // "Terület" is the parcel area from the land register — structured land
-  // area for plots; for built-up lots it may mix parcel/floor semantics, so
-  // it stays description-only there.
-  if (d.areaSqm != null && areaBucketForPropertyType(titlePropertyType(auction.title)) === 'land') {
-    auction.sourceLandAreaSqm = d.areaSqm
+  // "Terület" is the register area: the floor area of a flat ("lakás"), else
+  // the parcel. A share of a parcel is not the lot's land.
+  if (d.areaSqm != null) {
+    const register = d.registerName?.toLowerCase() ?? ''
+    if (/lakás/.test(register)) {
+      auction.sourceLivingAreaSqm = d.areaSqm
+    } else if (
+      !d.isShare &&
+      (/udvar|beépítetlen|szántó|rét|legelő|erdő|szőlő|gyümölcsös|kert|telek/.test(register) ||
+        areaBucketForPropertyType(titlePropertyType(auction.title)) === 'land')
+    ) {
+      auction.sourceLandAreaSqm = d.areaSqm
+    }
   }
 
   if (d.photoUrls.length > 0) {

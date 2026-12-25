@@ -6,6 +6,9 @@ export const PLATFORM_ID = 'pl-komornik'
  *  /Notice/Filter/* endpoints redirect (302) here since the site migration. */
 export const LIST_PATH = '/wyszukiwarka/obwieszczenia-o-licytacji'
 
+/** Auction search (one entry per lot, with photo thumbnail); same ?limit=. */
+export const SEARCH_PATH = '/wyszukiwarka-licytacji'
+
 /** Cards per page — the SSR page honours ?limit= (UI offers 20/50/100). */
 export const LIST_PAGE_SIZE = 100
 

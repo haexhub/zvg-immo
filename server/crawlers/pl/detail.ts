@@ -3,7 +3,8 @@ import type { Auction } from '~/types/auction'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import type { DocumentIdentity } from '~/server/utils/raw-archive'
 import { UA } from './constants'
-import { parsePlPrice, parseLivingAreaSqm, formatPln, clean } from './text'
+import { parseLandAreaSqm, parseLivingAreaSqm, parseRooms } from './areas'
+import { parsePlPrice, formatPln, clean } from './text'
 
 export interface DetailData {
   beschreibung: string | null
@@ -15,15 +16,17 @@ export interface DetailData {
   /** "Cena wywołania" — the opening bid, in PLN. Fallback when no Suma is given. */
   cenaWywolaniaPln: number | null
   livingAreaSqm: number | null
+  landAreaSqm: number | null
+  rooms: number | null
 }
 
 /**
  * Parse the SSR detail page ("obwieszczenie" template): the free-text lot
  * description lives in .template-item-title, the structured values in
- * .template-item-attribute label/value pairs. Photos are lazy-loaded via a
- * WAF-guarded JSON API and are therefore not extracted here.
+ * .template-item-attribute label/value pairs. The page carries no
+ * photos (they come from the auction search, see search.ts) and no documents.
  */
-export function parseDetailHtml(html: string): DetailData {
+export function parseDetailHtml(html: string, title = ''): DetailData {
   const $ = load(html)
 
   // Lot description: <h4>lokal mieszkalny</h4> followed by free text.
@@ -58,13 +61,17 @@ export function parseDetailHtml(html: string): DetailData {
   // matching the conventional court name ("Sąd Rejonowy w Zgorzelcu").
   const courtMatch = $.text().match(/Sądzie\s+Rejonowym\s+w\s+([\p{Lu}][\p{Ll}]+)/u)
 
+  const lotText = !multiLot && beschreibung ? beschreibung : null
+
   return {
     beschreibung,
     aktenzeichen: sygMatch ? clean(sygMatch[1]!) : null,
     amtsgericht: courtMatch ? `Sąd Rejonowy w ${courtMatch[1]}` : null,
     sumaOszacowaniaPln: !multiLot && suma ? parsePlPrice(suma.split('(')[0]!) : null,
     cenaWywolaniaPln: !multiLot && cena ? parsePlPrice(cena.split('(')[0]!) : null,
-    livingAreaSqm: !multiLot && beschreibung ? parseLivingAreaSqm(beschreibung) : null,
+    livingAreaSqm: lotText ? parseLivingAreaSqm(title, lotText) : null,
+    landAreaSqm: lotText ? parseLandAreaSqm(title, lotText) : null,
+    rooms: lotText ? parseRooms(title, lotText) : null,
   }
 }
 
@@ -96,12 +103,14 @@ export async function enrichOne(auction: Auction): Promise<void> {
   if (!html.includes('notice-template-wrapper')) {
     throw new Error(`PL detail fetch returned unexpected page (WAF/error?): ${auction.detailUrlUpstream}`)
   }
-  const detail = parseDetailHtml(html)
+  const detail = parseDetailHtml(html, auction.title ?? '')
 
   if (detail.beschreibung) auction.description = detail.beschreibung
   if (detail.aktenzeichen) auction.caseNumber = detail.aktenzeichen
   if (detail.amtsgericht) auction.authority = detail.amtsgericht
   if (detail.livingAreaSqm != null) auction.sourceLivingAreaSqm = detail.livingAreaSqm
+  if (detail.landAreaSqm != null) auction.sourceLandAreaSqm = detail.landAreaSqm
+  if (detail.rooms != null) auction.sourceRooms = detail.rooms
   if (detail.cenaWywolaniaPln != null) auction.startingBid = detail.cenaWywolaniaPln
 
   const pln = detail.sumaOszacowaniaPln ?? (auction.marketValue ? null : detail.cenaWywolaniaPln)

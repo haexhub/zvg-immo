@@ -2,6 +2,7 @@ import type { CrawlResult } from '~/types/auction'
 import type { CrawlOptions, PlatformCrawler } from '../types'
 import { PL_BASE, COUNTRY, PLATFORM_ID, LIST_PAGE_SIZE, PL_REGIONS } from './constants'
 import { fetchListPage } from './list'
+import { fetchSearchItems, applySearchItems } from './search'
 import { enrichOne } from './detail'
 
 const MAX_PAGES = 50 // safety cap — 100 listings per page
@@ -13,6 +14,12 @@ async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
   // pagination widget is equally consistent with a genuine one-page result
   // set, so it stays a warning and doesn't mark the crawl incomplete.
   let truncated = false
+  // Photos and prices come from a second view of the same site, read alongside;
+  // the notices stay complete without it.
+  const search = fetchSearchItems().catch((err: Error) => {
+    console.warn(`[pl-komornik] auction search failed: ${err.message}`)
+    return []
+  })
 
   for (let pages = 1; ; pages++) {
     const result = await fetchListPage(offset, PLATFORM_ID)
@@ -51,6 +58,8 @@ async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
     seen.add(a.externalId)
     return true
   })
+
+  applySearchItems(unique, await search)
 
   return {
     platform: PLATFORM_ID,
