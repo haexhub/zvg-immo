@@ -1,9 +1,9 @@
-import type { Auction } from '~/types/auction'
+import type { Attachment, Auction } from '~/types/auction'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import type { DocumentIdentity } from '~/server/utils/raw-archive'
 import { BOE_BASE } from './constants'
 import { boeFetch, looksLikeCaptcha, markBoeCaptcha } from './fetch'
-import { clean, parseEuroEs } from './text'
+import { clean, decodeEntities, parseEuroEs } from './text'
 
 /**
  * Subset of fields we extract from /detalleSubasta.php.
@@ -17,6 +17,19 @@ export interface DetailInfo {
   valorSubastaText: string | null
   /** From ver=1 "Anuncio BOE" — BOE-B-yyyy-... id. */
   anuncioBoeId: string | null
+  /** From ver=1 "Fecha de conclusión", local wall-clock time. */
+  conclusionText: string | null
+  /** From ver=1 "Importe del depósito". */
+  depositEur: number | null
+  /** From ver=1 "Lotes"; 1 when the auction has no separate lots. */
+  lotCount: number
+  /** Documents linked on the detail tabs (public PDF downloads). */
+  attachments: Attachment[]
+  /** From ver=3, only when the source states them. */
+  possession: string | null
+  charges: string | null
+  /** From ver=3 "Bien N - Inmueble (Vivienda)". */
+  assetType: string | null
   /** Long descripción from ver=3. Falls back to null. */
   description: string | null
   /** From ver=3 "Referencia catastral" — the cadastral parcel reference. */
@@ -52,35 +65,81 @@ function extractTablePairs(html: string): Map<string, string> {
   return pairs
 }
 
-function parseVer1(html: string): Pick<DetailInfo, 'tasacionEur' | 'tasacionText' | 'valorSubastaText' | 'anuncioBoeId'> {
+const positive = (n: number | null): number | null => (n != null && n > 0 ? n : null)
+
+/** Skips "no consta" placeholders. */
+const stated = (s: string | null | undefined): string | null =>
+  s && !/no consta/i.test(s) ? s : null
+
+export function parseDocuments(html: string): Attachment[] {
+  const out = new Map<string, Attachment>()
+  const re = /<a[^>]+href="(verDocumento\.php\?[^"]+)"[^>]*>([\s\S]*?)<\/a>/g
+  for (const m of html.matchAll(re)) {
+    const url = `${BOE_BASE}/${decodeEntities(m[1] ?? '')}`
+    const fileId = url.match(/idDoc=([\w-]+)/)?.[1]
+    if (!fileId) continue
+    const label = clean((m[2] ?? '').replace(/<[^>]+>/g, '')) || 'Documento'
+    const kind = /tasaci|aval[uú]o/i.test(label)
+      ? 'appraisal'
+      : /edicto|decreto|anuncio/i.test(label)
+        ? 'announcement'
+        : 'other'
+    out.set(fileId, {
+      kind,
+      label,
+      filename: `${fileId}.pdf`,
+      sizeBytes: null,
+      fileId,
+      proxyUrl: url,
+    })
+  }
+  return [...out.values()]
+}
+
+export function parseVer1(html: string) {
   const p = extractTablePairs(html)
-  const tasacion = p.get('tasación') ?? p.get('tasacion') ?? null
+  const tasacion = p.get('tasación') ?? p.get('tasacion') ?? ''
+  // "0,00 €" and "see each lot" are not an appraisal.
+  const tasacionEur = positive(parseEuroEs(tasacion))
+  const valorSubasta = p.get('valor subasta') ?? ''
+  const end = (p.get('fecha de conclusión') ?? '').match(
+    /(\d{2})-(\d{2})-(\d{4})(?: (\d{2}:\d{2}:\d{2}))?/,
+  )
   return {
-    tasacionEur: tasacion ? parseEuroEs(tasacion) : null,
-    tasacionText: tasacion,
-    valorSubastaText: p.get('valor subasta') ?? null,
+    tasacionEur,
+    tasacionText: tasacionEur != null ? tasacion : null,
+    valorSubastaText: positive(parseEuroEs(valorSubasta)) != null ? valorSubasta : null,
     anuncioBoeId: p.get('anuncio boe') ?? null,
+    conclusionText: end ? `${end[1]}/${end[2]}/${end[3]}${end[4] ? ` a las ${end[4]}` : ''}` : null,
+    depositEur: positive(parseEuroEs(p.get('importe del depósito') ?? '')),
+    lotCount: Number(p.get('lotes')) || 1,
   }
 }
 
-function parseVer3(html: string): Pick<DetailInfo, 'description' | 'referenciaCatastral' | 'address'> {
+export function parseVer3(html: string) {
   const p = extractTablePairs(html)
   const description = p.get('descripción') ?? p.get('descripcion') ?? null
-  // Skip "no consta" placeholders per-field BEFORE composing — otherwise a
-  // valid CP would be dropped together with a "no consta" localidad.
-  const drop = (s: string | null | undefined): string | null =>
-    s && !/no consta/i.test(s) ? s : null
-  const referenciaCatastral = drop(p.get('referencia catastral'))
-  const street = drop(p.get('dirección') ?? p.get('direccion'))
-  const cp = drop(p.get('código postal') ?? p.get('codigo postal'))
-  const localidad = drop(p.get('localidad'))
-  const provincia = drop(p.get('provincia'))
+  // Filter per field BEFORE composing — otherwise a valid CP would be dropped
+  // together with a "no consta" localidad.
+  const referenciaCatastral = stated(p.get('referencia catastral'))
+  const street = stated(p.get('dirección') ?? p.get('direccion'))
+  const cp = stated(p.get('código postal') ?? p.get('codigo postal'))
+  const localidad = stated(p.get('localidad'))
+  const provincia = stated(p.get('provincia'))
   const cpLocalidad = [cp, localidad].filter(Boolean).join(' ').trim() || null
   const parts = [street, cpLocalidad, provincia, 'España'].filter(
     (s): s is string => Boolean(s),
   )
   const address = parts.length >= 2 ? parts.join(', ') : null
-  return { description, referenciaCatastral, address }
+  const assetType = html.match(/<h4>\s*Bien\s+\d+\s*-\s*Inmueble\s*\(([^)<]+)\)/)?.[1]
+  return {
+    description,
+    referenciaCatastral,
+    address,
+    possession: stated(p.get('situación posesoria')),
+    charges: stated(p.get('cargas')),
+    assetType: assetType ? clean(assetType) : null,
+  }
 }
 
 /** Fetches both relevant detail tabs for one subasta and merges them. */
@@ -100,16 +159,16 @@ export async function fetchDetail(auction: Auction): Promise<DetailInfo> {
     fetchTab(auction.externalId, 1),
     fetchTab(auction.externalId, 3),
   ])
-  // BOE never attaches a PDF/DOCX (auction.attachments stays empty, see
-  // list.ts) — this HTML is the only record of tasación/descripción/
-  // dirección/referencia catastral, so it's the G1 archive target here.
+  // This HTML is the only record of tasación/descripción/dirección/referencia
+  // catastral, so it's the G1 archive target here.
   // Both tabs are archived as one capture: recordCapture dedups on
   // (kind, platform, externalId), so archiving them separately would make
   // the two distinct docs ping-pong and mint a capture row every run.
   const url = `${BOE_BASE}/detalleSubasta.php?idSub=${encodeURIComponent(auction.externalId)}`
   const combined = Buffer.from(`${v1}\n<!-- boe:ver=3 -->\n${v3}`, 'utf8')
   await archiveDetailCapture(combined, identity, url, capturedAt)
-  return { ...parseVer1(v1), ...parseVer3(v3) }
+  const attachments = parseDocuments(`${v1}\n${v3}`)
+  return { ...parseVer1(v1), ...parseVer3(v3), attachments }
 }
 
 /**

@@ -14,6 +14,10 @@ interface PtEvento {
   capa: string | null
   titulo: string | null
   valorBase: number | null
+  /** Lowest amount at which the sale goes through. */
+  valorMinimo?: number | null
+  /** Current highest bid, 0 before the first one. */
+  lanceAtual?: number | null
   moradaDistrito: string | null
   moradaConcelho: string | null
   moradaFreguesia: string | null
@@ -130,6 +134,8 @@ function mapEvento(evento: PtEvento, mapa: PtMapaItem | undefined, platformId: s
     address: buildAddress(evento, mapa),
     marketValueEur: price,
     marketValueText: formatPtPrice(price),
+    startingBid: parsePtPrice(evento.valorMinimo),
+    currentBid: parsePtPrice(evento.lanceAtual),
     auctionDateIso,
     auctionDateText,
     cancelled: evento.cancelado,

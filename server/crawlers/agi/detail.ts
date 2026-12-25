@@ -19,6 +19,10 @@ interface DetailInfo {
    *  structured field, so the extraction pipeline can still classify it. */
   unclassifiedAreaSqm: number | null
   rooms: number | null
+  /** "Offerta minima": the lowest admissible bid. */
+  startingBid: number | null
+  /** Full text of the lot's beni; the listing API often cuts it off. */
+  beneDescription: string | null
 }
 
 /** Bene categories (p.titoloBene, e.g. "Appartamento", "Terreno") that map the
@@ -100,6 +104,31 @@ export function parseDetailHtml(html: string): DetailInfo {
     }
   })
 
+  // Floor plans are published as images next to the PDFs.
+  $('a[href^="/allegato/planimetria-"], img[src^="/allegato/planimetria-"]').each((_, el) => {
+    const path = $(el).attr('href') ?? $(el).attr('src') ?? ''
+    if (seenPaths.has(path)) return
+    const filename = path.split('/').find((seg) => seg.includes('.')) ?? path
+    if (!/\.(jpe?g|png)$/i.test(filename)) return
+    seenPaths.add(path)
+    attachments.push({
+      kind: 'other',
+      label: 'Planimetria',
+      filename,
+      sizeBytes: null,
+      fileId: path,
+      proxyUrl: `${AGI_BASE}${path}`,
+    })
+  })
+
+  const minimumBid = html.match(/Offerta minima\s*(?:<[^>]+>\s*)*€\s*([\d.]+,\d{2})/)?.[1]
+  const beneDescription =
+    $('[data-pvp-bene-descrizioneIT]')
+      .map((_, el) => $(el).text().replace(/\s+/g, ' ').trim())
+      .get()
+      .filter(Boolean)
+      .join('\n') || null
+
   // "Dati dei beni": one div[data-pvp-bene-area] block per bene, each with
   // .dettagliLotto__item cells of the form <strong>Label</strong><br><span>value</span>.
   // Only a single bene is unambiguous — with several beni per lot the values
@@ -122,6 +151,8 @@ export function parseDetailHtml(html: string): DetailInfo {
         rooms ??= parseItNumber(value)
       }
     })
+    // Under 8 mq per vano the figure belongs to an annex (cellar, garage).
+    if (areaSqm != null && rooms != null && areaSqm / rooms < 8) areaSqm = null
     if (areaSqm != null) {
       const bucket = areaBucketForPropertyType(categoriaPropertyType(categoria))
       if (bucket === 'land') landAreaSqm = areaSqm
@@ -141,6 +172,8 @@ export function parseDetailHtml(html: string): DetailInfo {
     landAreaSqm,
     unclassifiedAreaSqm,
     rooms,
+    startingBid: parseItNumber(minimumBid),
+    beneDescription,
   }
 }
 
@@ -161,6 +194,13 @@ export function applyDetailInfo(auction: Auction, info: DetailInfo): void {
   if (info.livingAreaSqm != null) auction.sourceLivingAreaSqm = info.livingAreaSqm
   if (info.landAreaSqm != null) auction.sourceLandAreaSqm = info.landAreaSqm
   if (info.rooms != null) auction.sourceRooms = info.rooms
+  if (info.startingBid != null) auction.startingBid = info.startingBid
+  // Appended rather than replaced, so a later list crawl keeps the longer text.
+  const bene = info.beneDescription
+  const flat = (text: string) => text.replace(/\s+/g, ' ')
+  if (bene && !flat(auction.description ?? '').includes(flat(bene))) {
+    auction.description = auction.description ? `${auction.description}\n${bene}` : bene
+  }
   if (info.unclassifiedAreaSqm != null) {
     // Not confidently living or land area: surface it as a labeled note so the
     // extraction pipeline (LLM pass) can classify it with full context.

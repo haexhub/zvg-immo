@@ -26,7 +26,40 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+const RICH_DETAIL = `<div class="AdContent"><p class="Number">12345</p>
+  <section class="AddressBlock"><div class="Lot">
+    <div class="FirstSousLot SousLot"><h2>Une maison d'habitation</h2>
+      <p>de 118,28 m², de cinq pièces, comprenant :<br />deux chambres<br />sur un terrain de 7.325 m²</p></div>
+    <h3>Mise à prix : 50 000 €</h3></div>
+    <div class="Pictures"><a rel="lightbox[001]" href="/data/pub/pic/a/1.jpg"></a></div>
+    <div class="Location"><p class="City">Rennes</p>
+      <p class="Map"><a href="https://maps.google.fr/maps?q=48.11,-1.67&amp;z=13">plan</a></p></div>
+  </section>
+  <a href="https://www.licitor.com/data/pub/media/annonce/11/1.pdf">PV descriptif</a>
+  <a href="/data/pub/doc/2.pdf">Autre</a></div>`
+
 describe('licitor crawl', () => {
+  it('reads sizes, position, photos and documents from the ad', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('12345.html')) return new Response(RICH_DETAIL)
+      return new Response(url.includes('bretagne-grand-ouest') ? LIST_WITH_ONE_ITEM : EMPTY_LIST)
+    }))
+    const { licitorCrawler } = await import('./index')
+    const [auction] = (await licitorCrawler.crawl({ region: 'all' })).auctions
+    expect(auction).toMatchObject({
+      sourceLivingAreaSqm: 118.28,
+      sourceLandAreaSqm: 7325,
+      sourceRooms: 5,
+      lat: 48.11,
+      lng: -1.67,
+      photoCount: 1,
+    })
+    expect(auction?.attachments).toEqual([
+      expect.objectContaining({ kind: 'appraisal', label: 'PV descriptif', filename: '1.pdf' }),
+    ])
+  })
+
+
   it('reports success when every grande région was fetched', async () => {
     stubLicitor(null)
     const { licitorCrawler } = await import('./index')

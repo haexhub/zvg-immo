@@ -4,6 +4,7 @@ import type { PropertyType } from '~/lib/property-type'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import { AV_BASE, UA, COUNTRY } from './constants'
 import { areaBucketForPropertyType } from '~/server/utils/extract/rules'
+import { isDwellingTitle, parseFrLandArea, parseFrLivingArea, parseFrRooms } from '../fr/areas'
 
 /** Maps the "Type de bien" badge to a representative PropertyType for
  *  areaBucketForPropertyType (its French vocabulary isn't covered by
@@ -169,6 +170,26 @@ interface DetailInfo {
   rooms: number | null
   livingAreaSqm: number | null
   landAreaSqm: number | null
+  attachments: Attachment[]
+  lat: number | null
+  lng: number | null
+}
+
+/** Sale documents the law firm uploaded (notice, conditions, bailiff report). */
+function parseAttachments($: ReturnType<typeof load>): Attachment[] {
+  const out = new Map<string, Attachment>()
+  $(`a[href^="${AV_BASE}/public/uploads/"][href$=".pdf"]`).each((_i, el) => {
+    const url = $(el).attr('href')!
+    const fileId = url.split('/').pop()!
+    const label = clean($(el).text()) || fileId
+    const kind = /descriptif|\bpvd?\b/i.test(label)
+      ? 'appraisal'
+      : /cahier|\bccv\b|affiche|avis/i.test(label)
+        ? 'announcement'
+        : 'other'
+    out.set(url, { kind, label, filename: fileId, sizeBytes: null, fileId, proxyUrl: url })
+  })
+  return [...out.values()]
 }
 
 export function parseDetailPage(html: string): DetailInfo {
@@ -197,14 +218,31 @@ export function parseDetailPage(html: string): DetailInfo {
     else if (label.includes('superficie')) superficie = value
   })
   const bucket = areaBucketForPropertyType(typeDeBienPropertyType(typeDeBien))
+  let livingAreaSqm = bucket === 'living' ? superficie : null
+  let landAreaSqm = bucket === 'land' ? superficie : null
+  // Fill what the tiles leave out from the notice text. A flat's "contenance"
+  // is the whole building's plot.
+  const text = description ?? ''
+  const dwelling = isDwellingTitle(typeDeBien)
+  if (dwelling) {
+    livingAreaSqm ??= parseFrLivingArea(text)
+    rooms ??= parseFrRooms(text)
+  }
+  if (/maison|villa|pavillon|terrain|propriété/i.test(typeDeBien ?? '')) {
+    landAreaSqm ??= parseFrLandArea(text)
+  }
+  const point = html.match(/setView\(\[\s*(-?\d+\.\d+),\s*(-?\d+\.\d+)\s*\]/)
 
   return {
     description,
     photos,
     typeDeBien,
     rooms,
-    livingAreaSqm: bucket === 'living' ? superficie : null,
-    landAreaSqm: bucket === 'land' ? superficie : null,
+    livingAreaSqm,
+    landAreaSqm,
+    attachments: parseAttachments($),
+    lat: point ? Number(point[1]) : null,
+    lng: point ? Number(point[2]) : null,
   }
 }
 
@@ -246,7 +284,7 @@ function idFromHref(href: string): string {
 
 function mapItem(item: ListItem, detail: DetailInfo | null, platformId: string): Auction {
   const photos = detail?.photos ?? []
-  const attachments: Attachment[] = []
+  const attachments = detail?.attachments ?? []
 
   // Surface the structured detail facts as labelled lines ahead of the
   // free-text description.
@@ -292,6 +330,7 @@ function mapItem(item: ListItem, detail: DetailInfo | null, platformId: string):
     ...(detail?.rooms != null ? { sourceRooms: detail.rooms } : {}),
     ...(detail?.livingAreaSqm != null ? { sourceLivingAreaSqm: detail.livingAreaSqm } : {}),
     ...(detail?.landAreaSqm != null ? { sourceLandAreaSqm: detail.landAreaSqm } : {}),
+    ...(detail?.lat != null ? { lat: detail.lat, lng: detail.lng } : {}),
   }
 }
 
