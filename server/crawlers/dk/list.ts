@@ -122,11 +122,25 @@ function extractPdfUrl(html: string): string | null {
   return m?.[1] ?? null
 }
 
-function extractPhotos(html: string): string[] {
-  const wrapperM = html.match(/swiper-wrapper">([\s\S]*?)<div class="swiper-button/i)
-  const scope = wrapperM?.[1] ?? ''
-  const urls = scope.match(/src="(https:\/\/www\.tvangsauktioner\.dk\/wp-content\/uploads\/[^"]+\.(?:jpe?g|png))"/gi) ?? []
-  return [...new Set(urls.map((u) => u.match(/src="([^"]+)"/)![1]!))]
+/** The listing's own gallery: a slider, or one bare image wrapper when there is
+ *  a single picture. Cards of other auctions further down the page are outside it. */
+export function extractPhotos(html: string): string[] {
+  const gallery = html.match(/class="gallery-block[\s\S]*?<\/section>/i)?.[0] ?? ''
+  const urls = (gallery.match(/<img\b[^>]*>/gi) ?? []).map(largestImageUrl)
+  return [...new Set(urls.filter((u): u is string => u != null))]
+}
+
+function largestImageUrl(img: string): string | null {
+  // Slides past the first few are lazy-loaded: a placeholder in `src`, the
+  // real file in `data-src`/`data-srcset`.
+  const attr = (name: string) =>
+    img.match(new RegExp(`\\sdata-${name}="([^"]+)"`, 'i'))?.[1] ?? img.match(new RegExp(`\\s${name}="([^"]+)"`, 'i'))?.[1]
+  const candidates = [...(attr('srcset') ?? '').matchAll(/(\S+)\s+(\d+)w/g)]
+    .sort((a, b) => Number(b[2]) - Number(a[2]))
+  const url = candidates[0]?.[1] ?? attr('src')
+  return url && /^https:\/\/www\.tvangsauktioner\.dk\/wp-content\/uploads\/.+\.(?:jpe?g|png|webp)$/i.test(url)
+    ? url
+    : null
 }
 
 async function fetchDetail(url: string): Promise<DetailInfo> {
@@ -153,7 +167,26 @@ function extractId(propertyLink: string): string {
   return propertyLink.match(/\/tvangsauktion\/(\d+)\//)?.[1] ?? propertyLink
 }
 
-function mapItem(item: ListItem, detail: DetailInfo, platformId: string): Auction {
+/** "1.000 m²" → 1000; the feed writes "0 m²" for "none". */
+function parseSqm(text: string | null | undefined): number | null {
+  const n = Number(text?.match(/^\s*(\d[\d.]*)\s*m²/)?.[1]?.replace(/\./g, ''))
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/** For flats "Grund" is the plot of the whole owners' or co-op association. */
+const SHARED_PLOT_TYPES = new Set(['Ejerlejlighed', 'Andelslejlighed'])
+
+/** Room count only where the text states it for the whole dwelling ("boligen
+ *  indeholder 2 værelser"); other figures may describe a single floor. */
+export function parseStatedRooms(description: string | null): number | null {
+  const m = description?.match(
+    /(?:\bBBR\b|\bboligen indeholder|\blejligheden indeholder)[^.\n]{0,80}?(?<![\d,.])(\d{1,2})\s*værelser/i,
+  )
+  const n = Number(m?.[1])
+  return n > 0 ? n : null
+}
+
+export function mapItem(item: ListItem, detail: DetailInfo, platformId: string): Auction {
   const id = extractId(item.property_link)
   const content = item.content ?? {}
   const { iso: auctionDateIso, label: auctionDateText } = parseAuctionDate(content.start_date)
@@ -209,6 +242,9 @@ function mapItem(item: ListItem, detail: DetailInfo, platformId: string): Auctio
     detailUrlUpstream: item.property_link,
     attachments,
     description,
+    sourceLivingAreaSqm: parseSqm(content.residence),
+    sourceLandAreaSqm: SHARED_PLOT_TYPES.has(item.type?.[0]?.name ?? '') ? null : parseSqm(content.reason),
+    sourceRooms: parseStatedRooms(detail.description),
     photoCount: detail.photos.length,
     thumbnailUrl: detail.photos[0] ?? content.image ?? null,
     photoUrls: detail.photos.length > 0 ? detail.photos : undefined,
