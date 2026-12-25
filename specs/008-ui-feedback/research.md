@@ -9,7 +9,7 @@
 
 ## Farben
 
-- **Decision**: je ein Token `--success`, `--warning`; hell die 700er-, dunkel die 400er-Stufe von emerald bzw. amber. Flächen und Ränder über Deckkraft (`bg-success/10`, `border-success/30`).
+- **Decision**: je ein Token `--success`, `--warning`; hell die 800er-, dunkel die 400er-Stufe von emerald bzw. amber (mit 700 läge Text auf getönten Flächen unter 4,5:1). Flächen und Ränder über Deckkraft (`bg-success/10`, `border-success/30`).
 - **Rationale**: Ein Wert je Rolle und Modus genügt für Text, Fläche und Rand.
 - **Alternatives**: eigene `-foreground`- und `-muted`-Tokens; heute von keiner Stelle gebraucht.
 
