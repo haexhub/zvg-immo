@@ -37,6 +37,21 @@ describe('/api/data/v1/observations', () => {
     expect(selectStatement).toContain('2026-08-01T00:00:00.000Z')
   })
 
+  it('includes the whole day of a date-only "to"', async () => {
+    vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    vi.stubGlobal('getQuery', () => ({ from: '2026-08-31', to: '2026-08-31' }))
+    const execute = vi.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] })
+    const { getDb } = await import('../../../utils/db')
+    vi.mocked(getDb).mockReturnValue({ execute } as never)
+    const handler = (await import('./observations.get')).default as unknown as (event: unknown) => Promise<unknown>
+
+    await handler({})
+
+    const statement = JSON.stringify(execute.mock.calls[1]![0])
+    expect(statement).toContain('2026-08-31T00:00:00.000Z')
+    expect(statement).toContain('2026-08-31T23:59:59.999Z')
+  })
+
   it('keeps existing 503 and invalid-date 400 status codes', async () => {
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('createError', (input: object) => Object.assign(new Error('api error'), input))

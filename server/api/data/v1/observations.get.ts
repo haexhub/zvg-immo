@@ -34,6 +34,8 @@ function parseDateParam(raw: unknown, name: 'from' | 'to'): string | undefined {
   if (!ISO_DATE.test(raw) || Number.isNaN(date.getTime()) || !isRealDay()) {
     throw createError({ statusCode: 400, statusMessage: `Ungültiges "${name}"-Datum.` })
   }
+  // `to` is inclusive, so a bare day means up to its end, not its first instant.
+  if (name === 'to' && raw === day) return `${day}T23:59:59.999Z`
   return date.toISOString()
 }
 

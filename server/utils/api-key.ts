@@ -37,7 +37,8 @@ export interface ApiKeyRecord {
  *  api_keys.key_hash (active keys only), touches last_used_at, and returns
  *  the (id, user_id) pair. Returns null when the header is missing/malformed,
  *  the key is unknown/inactive, or Supabase isn't configured — callers 401 on
- *  null (see server/middleware/data-api-auth.ts). */
+ *  null (see server/middleware/data-api-auth.ts). Throws a 503 when the lookup
+ *  itself fails. */
 export async function getApiKeyRecord(event: H3Event): Promise<ApiKeyRecord | null> {
   const auth = getRequestHeader(event, 'authorization') ?? ''
   const match = /^Bearer\s+(.+)$/i.exec(auth)
@@ -53,7 +54,13 @@ export async function getApiKeyRecord(event: H3Event): Promise<ApiKeyRecord | nu
     .eq('key_hash', hash)
     .eq('active', true)
     .maybeSingle()
-  if (error || !data) return null
+  // A failed lookup says nothing about the key: a 401 would tell the caller
+  // that a valid key was revoked.
+  if (error) {
+    console.warn(`[api-key] lookup failed: ${error.message}`)
+    throw createError({ statusCode: 503, statusMessage: 'API-Key-Prüfung ist derzeit nicht verfügbar.', cause: error })
+  }
+  if (!data) return null
 
   const record: ApiKeyRecord = { id: data.id as string, user_id: data.user_id as string }
   // Best-effort, fire-and-forget — a failed or slow last_used_at touch
