@@ -4,12 +4,14 @@ import { useSettingsError } from './useSettingsError'
 import type { StatusListItem } from './useSettingsStatusOverview'
 import { useSettingsTaskOverview } from './useSettingsTaskOverview'
 
+const RUN_OF_STAGE = { crawl: 'enrich', llm: 'reprocess', osm: 'externalEnrichment' } as const
+
 /**
- * Starts work for one country. Every run is detached on the server, so
+ * Starts work for one country; a getter lets one list serve several. Every run is detached on the server, so
  * `refresh` is called right after the start and again while work is expected
  * to show up.
  */
-export function useCountryStatusActions(country: string, refresh: () => Promise<void>, osmImportRequested: () => boolean) {
+export function useCountryStatusActions(country: MaybeRefOrGetter<string>, refresh: () => Promise<void>, osmImportRequested: () => boolean) {
   const { t } = useI18n()
   const { normalizeSettingsError } = useSettingsError()
   const { startProgressPolling } = useSettingsTaskOverview()
@@ -47,7 +49,7 @@ export function useCountryStatusActions(country: string, refresh: () => Promise<
   const post = (url: string, body?: Record<string, unknown>) => $fetch<{ started?: boolean }>(url, { method: 'POST', body })
 
   function retryBucket({ stage, lang }: StageSelection, bucket: 'open' | 'error'): Promise<void> {
-    const base = `/api/settings/countries/${country}`
+    const base = `/api/settings/countries/${toValue(country)}`
     const open = bucket === 'open'
     const osmImport = stage === 'osm' && !open
     return run('bulk', async () => {
@@ -56,11 +58,11 @@ export function useCountryStatusActions(country: string, refresh: () => Promise<
         startTranslationPolling()
         return result
       }
-      if (osmImport) return post(`/api/settings/osm-import/${country}`)
-      startProgressPolling()
+      if (osmImport) return post(`/api/settings/osm-import/${toValue(country)}`)
+      startProgressPolling(RUN_OF_STAGE[stage])
       if (stage === 'crawl') return post(`${base}/${open ? 'enrich-backlog' : 'enrich-retry-failed'}`)
       if (stage === 'llm') return post(`${base}/${open ? 'reprocess-backlog' : 'reprocess-retry-failed'}`)
-      return post(`/api/settings/osm-enrichment/${country}`)
+      return post(`/api/settings/osm-enrichment/${toValue(country)}`)
     }, t(osmImport ? 'settings.country.osmImportRequested' : 'settings.country.started'))
       // Only after the refresh is the request visible as `requestedAt`.
       .then(() => { if (osmImport) startOsmPolling() })
@@ -68,11 +70,11 @@ export function useCountryStatusActions(country: string, refresh: () => Promise<
 
   function forceStage(stage: 'crawl' | 'llm'): Promise<void> {
     return run('force', async () => {
-      startProgressPolling()
+      startProgressPolling(RUN_OF_STAGE[stage])
       // Crawling and extraction are separate actions here. The country endpoint
       // defaults to the combined behavior, so opt out of its reprocess follow-up.
-      if (stage === 'crawl') return post(`/api/settings/countries/${country}/enrich`, { runExtraction: false })
-      return post(`/api/settings/countries/${country}/reprocess-force`)
+      if (stage === 'crawl') return post(`/api/settings/countries/${toValue(country)}/enrich`, { runExtraction: false })
+      return post(`/api/settings/countries/${toValue(country)}/reprocess-force`)
     }, t('settings.country.started'))
   }
 
@@ -84,10 +86,10 @@ export function useCountryStatusActions(country: string, refresh: () => Promise<
         startTranslationPolling()
         return result
       }
-      startProgressPolling()
+      startProgressPolling(RUN_OF_STAGE[stage])
       if (stage === 'crawl') return post(`${base}/enrich-retry`)
       if (stage === 'llm') return post(`${base}/reprocess-retry`)
-      return post(`/api/settings/osm-enrichment/${country}`, { platform: item.platform, externalId: item.externalId })
+      return post(`/api/settings/osm-enrichment/${toValue(country)}`, { platform: item.platform, externalId: item.externalId })
     }, t('settings.country.started'))
   }
 

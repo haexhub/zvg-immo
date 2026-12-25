@@ -777,7 +777,8 @@
         "running": "Läuft",
         "failed": "Fehlgeschlagen",
         "finished": "Fertig",
-        "never": "Noch nie gelaufen"
+        "never": "Noch nie gelaufen",
+        "warning": "Mit Hinweis"
       },
       "names": {
         "enrich": "Crawling",
@@ -865,7 +866,9 @@
         "llmStop": "KI-Not-Aus",
         "operations": "System",
         "outbound": "Nachrichten"
-      }
+      },
+      "extractionBusy": "Eine KI-Extraktion läuft. Ein weiterer Versuch würde sie abbrechen und ist erst danach möglich.",
+      "llmFailing": "Alle KI-Aufrufe der letzten KI-Extraktion sind gescheitert"
     }
   },
   "localeSwitcher": {

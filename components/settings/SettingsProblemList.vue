@@ -2,10 +2,14 @@
 // What needs attention, on top of the overview. A source that cannot be read
 // is named: silence would look like "no problem".
 import { CircleCheck, Loader2, TriangleAlert } from 'lucide-vue-next'
+import { useCountryStatusActions } from '~/composables/settings/useCountryStatusActions'
 import { useLlmStop } from '~/composables/settings/useLlmStop'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 import { collectProblems, problemKey, type ProblemSources, type SettingsProblem } from '~/lib/settings-problems'
+import { countrySelectionQuery } from '~/lib/settings-status'
+
+type AuctionProblem = Extract<SettingsProblem, { kind: 'auctions' }>
 
 const VISIBLE_AUCTION_PROBLEMS = 5
 
@@ -17,13 +21,28 @@ const props = defineProps<{
 
 const { t, locale } = useI18n()
 const countryLabel = useCountryLabel()
-const { llmBatchJobs, llmBatchJobsError, loadLlmBatchJobs } = useSettingsTaskOverview()
-const { stopped, pending: stopPending, error: stopError, load: loadStop, setStopped } = useLlmStop()
+const { llmBatchJobs, llmBatchJobsError, loadLlmBatchJobs, isRunBusy } = useSettingsTaskOverview()
+const { stopped, pending: stopPending, error: stopError, saveError: stopSaveError, load: loadStop, setStopped } = useLlmStop()
 const { error: operationsError, run: runOperations } = useSettingsAction()
 const { error: outboundError, run: runOutbound } = useSettingsAction()
 const operations = ref<ProblemSources['operations']>(null)
 const outbound = ref<ProblemSources['outbound']>(null)
 const showAll = ref(false)
+// Kept here instead of per row: a row disappears as soon as its failures are
+// being retried, and its message and polling would go with it.
+const retried = ref<{ key: string; country: string; text: string }>({ key: '', country: '', text: '' })
+const { actionPending, actionError, actionStarted, retryBucket } = useCountryStatusActions(() => retried.value.country, props.refreshCountries, () => false)
+
+async function retry(problem: AuctionProblem): Promise<void> {
+  if (actionPending.value) return
+  retried.value = { key: problemKey(problem), country: problem.country, text: text(problem) }
+  await retryBucket(problem.selection, 'error')
+}
+
+/** A second extraction would abort the first one, whatever its country. */
+function retryBlocked(problem: AuctionProblem): boolean {
+  return problem.selection.stage === 'llm' && isRunBusy('reprocess')
+}
 
 const problems = computed(() => collectProblems({
   llmStopped: stopped.value,
@@ -33,7 +52,7 @@ const problems = computed(() => collectProblems({
   countries: props.countries,
 }))
 const general = computed(() => problems.value.filter((problem) => problem.kind !== 'auctions'))
-const auctions = computed(() => problems.value.filter((problem) => problem.kind === 'auctions'))
+const auctions = computed(() => problems.value.filter((problem): problem is AuctionProblem => problem.kind === 'auctions'))
 const visibleAuctions = computed(() => (showAll.value ? auctions.value : auctions.value.slice(0, VISIBLE_AUCTION_PROBLEMS)))
 
 const unavailable = computed(() => ([
@@ -46,7 +65,7 @@ const unavailable = computed(() => ([
 const loading = computed(() => unavailable.value.length === 0
   && [props.countries, llmBatchJobs.value, stopped.value, operations.value, outbound.value].some((source) => source === null))
 
-const TARGETS = { migration: '/settings/system', host: '/settings/system', run: '/settings/runs', messages: '/settings/messages' } as const
+const TARGETS = { migration: '/settings/system', host: '/settings/system', run: '/settings/runs', llmFailing: '/settings/ai?view=access', messages: '/settings/messages' } as const
 
 function text(problem: SettingsProblem): string {
   switch (problem.kind) {
@@ -94,6 +113,11 @@ defineExpose({ reload: load })
       <CircleCheck class="h-4 w-4" /> {{ $t('settings.problems.none') }}
     </p>
 
+    <p v-if="stopSaveError" role="alert" class="text-sm text-destructive">{{ stopSaveError }}</p>
+    <p v-if="actionError" role="alert" class="text-sm text-destructive">{{ retried.text }}: {{ actionError }}</p>
+    <p v-else-if="actionStarted" role="status" class="text-sm text-success">{{ retried.text }}: {{ actionStarted }}</p>
+    <p v-if="visibleAuctions.some(retryBlocked)" class="text-xs text-muted-foreground">{{ $t('settings.problems.extractionBusy') }}</p>
+
     <ul v-if="problems.length > 0" class="divide-y rounded-lg border">
       <li v-for="problem in general" :key="problemKey(problem)" class="flex gap-3 p-4">
         <TriangleAlert class="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
@@ -112,7 +136,27 @@ defineExpose({ reload: load })
       </li>
       <li v-for="problem in visibleAuctions" :key="problemKey(problem)" class="flex gap-3 p-4">
         <TriangleAlert class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-        <SettingsProblemRow v-if="problem.kind === 'auctions'" class="min-w-0 flex-1" :problem="problem" :text="text(problem)" :refresh="refreshCountries" />
+        <div class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
+          <p class="min-w-0 flex-1 basis-56 text-sm">{{ text(problem) }}</p>
+          <div class="flex flex-wrap gap-2">
+            <!-- Missing OSM data needs an import for the whole country, not a retry. -->
+            <Button
+              v-if="problem.selection.stage !== 'osm'"
+              type="button"
+              variant="outline"
+              size="sm"
+              :disabled="actionPending !== null || retryBlocked(problem)"
+              :title="retryBlocked(problem) ? $t('settings.problems.extractionBusy') : undefined"
+              @click="retry(problem)"
+            >
+              <Loader2 v-if="actionPending !== null && retried.key === problemKey(problem)" class="h-4 w-4 animate-spin" />
+              {{ $t('settings.problems.retry') }}
+            </Button>
+            <Button as-child variant="outline" size="sm">
+              <NuxtLink :to="{ path: `/settings/countries/${problem.country}`, query: countrySelectionQuery({ ...problem.selection, bucket: 'error' }) }">{{ $t('settings.problems.show') }}</NuxtLink>
+            </Button>
+          </div>
+        </div>
       </li>
     </ul>
     <Button v-if="auctions.length > VISIBLE_AUCTION_PROBLEMS" type="button" variant="ghost" size="sm" @click="showAll = !showAll">

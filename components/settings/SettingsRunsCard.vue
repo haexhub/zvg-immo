@@ -5,14 +5,14 @@ import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskO
 import { runProgress, SETTINGS_RUNS, type SettingsRunKey } from '~/lib/settings-runs'
 
 const { t, locale } = useI18n()
-const { llmBatchJobs, llmBatchJobsPending, llmBatchJobsError, formatBatchDate, loadLlmBatchJobs, startProgressPolling } = useSettingsTaskOverview()
+const { llmBatchJobs, llmBatchJobsPending, llmBatchJobsError, formatBatchDate, loadLlmBatchJobs, startProgressPolling, isRunBusy } = useSettingsTaskOverview()
 const { pending: startPending, error: startError, run: runStart } = useSettingsAction()
 const starting = ref<SettingsRunKey | null>(null)
 
 const rows = computed(() => SETTINGS_RUNS.map((run) => {
   const status = llmBatchJobs.value?.[run.status] ?? null
   const running = status?.status === 'running'
-  const state = !status ? 'unknown' : running ? 'running' : status.lastError ? 'failed' : status.finishedAt ? 'finished' : 'never'
+  const state = !status ? 'unknown' : running ? 'running' : status.lastError ? 'failed' : status.lastWarning || status.lastLlmError ? 'warning' : status.finishedAt ? 'finished' : 'never'
   return {
     key: run.key,
     start: 'start' in run ? run.start : null,
@@ -24,6 +24,11 @@ const rows = computed(() => SETTINGS_RUNS.map((run) => {
   }
 }))
 
+// A skipped import stores an empty result.
+function hasResult(status: { lastResult: Record<string, any> | null }): boolean {
+  return Object.keys(status.lastResult ?? {}).length > 0
+}
+
 function resultText(key: SettingsRunKey, result: Record<string, any>): string {
   const params = Object.fromEntries(Object.entries(result).map(([name, value]) => [name, Number(value).toLocaleString(locale.value)]))
   return t(`settings.runs.result.${key}`, params)
@@ -33,7 +38,7 @@ async function start(key: SettingsRunKey, endpoint: string): Promise<void> {
   starting.value = key
   await runStart(async () => {
     await $fetch(endpoint, { method: 'POST', body: {} })
-    startProgressPolling()
+    startProgressPolling(key)
     await loadLlmBatchJobs()
   }, 'settings.runs.startError')
   starting.value = null
@@ -42,6 +47,7 @@ async function start(key: SettingsRunKey, endpoint: string): Promise<void> {
 const STATE_CLASS: Record<string, string> = {
   running: 'text-info border-info/40',
   failed: 'text-destructive border-destructive/40',
+  warning: 'text-warning border-warning/40',
   finished: 'text-success border-success/40',
 }
 </script>
@@ -83,7 +89,7 @@ const STATE_CLASS: Record<string, string> = {
             <template v-else-if="row.status?.finishedAt">
               <p class="text-muted-foreground">{{ $t('settings.runs.finishedAt', { at: formatBatchDate(row.status.finishedAt) }) }}</p>
               <!-- After a failure the stored result still belongs to the run before it. -->
-              <p v-if="row.status.lastResult && !row.status.lastError">{{ resultText(row.key, row.status.lastResult) }}</p>
+              <p v-if="hasResult(row.status) && !row.status.lastError">{{ resultText(row.key, row.status.lastResult!) }}</p>
             </template>
             <SettingsMessageDetails v-if="row.status?.lastError" :text="row.status.lastError" variant="error" />
             <SettingsMessageDetails v-if="row.status?.lastWarning" :text="row.status.lastWarning" variant="warning" />
@@ -91,7 +97,7 @@ const STATE_CLASS: Record<string, string> = {
           </div>
 
           <div class="md:text-right">
-            <Button v-if="row.start" type="button" variant="outline" size="sm" :disabled="startPending || row.running" @click="start(row.key, row.start)">
+            <Button v-if="row.start" type="button" variant="outline" size="sm" :disabled="startPending || !row.status || isRunBusy(row.key)" @click="start(row.key, row.start)">
               <Loader2 v-if="starting === row.key" class="h-4 w-4 animate-spin" />
               <Play v-else class="h-4 w-4" />
               {{ $t('settings.runs.start') }}

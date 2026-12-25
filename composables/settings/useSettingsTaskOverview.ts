@@ -1,5 +1,5 @@
 import type { LlmProvider } from '~/server/utils/app-settings'
-import { SETTINGS_RUNS } from '~/lib/settings-runs'
+import { SETTINGS_RUNS, type SettingsRunKey } from '~/lib/settings-runs'
 import { useSettingsError } from './useSettingsError'
 
 export interface LlmBatchJobOverviewItem {
@@ -121,6 +121,27 @@ export function useSettingsTaskOverview() {
     return SETTINGS_RUNS.filter((run) => overview[run.status]?.status === 'running').length
   })
 
+  /** Runs started here that the server has not reported yet, with the start
+   *  time it reported before. The endpoint caches for a few seconds, so its
+   *  first answer after a start still shows the old state. */
+  const startingRuns = useState<Partial<Record<SettingsRunKey, string | null>>>('settings-starting-runs', () => ({}))
+
+  function startedAtOf(key: SettingsRunKey): string | null {
+    const run = SETTINGS_RUNS.find((item) => item.key === key)!
+    return llmBatchJobs.value?.[run.status]?.startedAt ?? null
+  }
+
+  /** Running or just started: a second manual start would abort the first. */
+  function isRunBusy(key: SettingsRunKey): boolean {
+    const run = SETTINGS_RUNS.find((item) => item.key === key)!
+    return key in startingRuns.value || llmBatchJobs.value?.[run.status]?.status === 'running'
+  }
+
+  function settleStartingRuns(): void {
+    startingRuns.value = Object.fromEntries(Object.entries(startingRuns.value)
+      .filter(([key, before]) => startedAtOf(key as SettingsRunKey) === before))
+  }
+
   function anyTrackedTaskRunning(): boolean {
     return runningTaskCount.value > 0
   }
@@ -183,6 +204,7 @@ export function useSettingsTaskOverview() {
       try {
         llmBatchJobs.value = await $fetch<LlmBatchJobsOverview>('/api/settings/llm-batch-jobs', { cache: 'no-store' })
         llmBatchJobsError.value = null
+        settleStartingRuns()
         if (!progressPollTimer && anyTrackedTaskRunning()) {
           startProgressPolling()
           // Running was already observed here, so no grace window is needed.
@@ -199,7 +221,8 @@ export function useSettingsTaskOverview() {
     return loadLlmBatchJobsInFlight
   }
 
-  function startProgressPolling(): void {
+  function startProgressPolling(started?: SettingsRunKey): void {
+    if (started) startingRuns.value = { ...startingRuns.value, [started]: startedAtOf(started) }
     // Every call announces a freshly-triggered task, so the grace window
     // restarts even while the timer already polls an earlier run — otherwise
     // observedRunning left over from that run stops polling on the first idle
@@ -215,6 +238,7 @@ export function useSettingsTaskOverview() {
         return
       }
       progressPollFailures = 0
+      if (Date.now() - progressPollStartedAt >= PROGRESS_POLL_GRACE_MS) startingRuns.value = {}
       if (anyTrackedTaskRunning()) {
         progressPollObservedRunning = true
         return
@@ -230,6 +254,7 @@ export function useSettingsTaskOverview() {
       progressPollTimer = null
     }
     progressPollObservedRunning = false
+    startingRuns.value = {}
   }
 
   return {
@@ -246,5 +271,6 @@ export function useSettingsTaskOverview() {
     runningTaskCount,
     anyTrackedTaskRunning,
     onRunsFinished,
+    isRunBusy,
   }
 }

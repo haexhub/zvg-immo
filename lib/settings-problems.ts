@@ -10,6 +10,7 @@ export type SettingsProblem =
   | { kind: 'migration'; message: string | null }
   | { kind: 'host' }
   | { kind: 'run'; run: SettingsRunKey; message: string }
+  | { kind: 'llmFailing'; message: string }
   | { kind: 'messages'; count: number }
   | { kind: 'auctions'; country: string; selection: StageSelection; count: number }
 
@@ -19,7 +20,7 @@ export interface ProblemSources {
   llmStopped: boolean | null
   operations: { app: AppRuntimeStatus; host: HostOperationsStatus } | null
   runs: LlmBatchJobsOverview | null
-  outbound: { failed: number } | null
+  outbound: { failedRecently: number } | null
   countries: { codes: string[]; counts: (country: string, selection: StageSelection) => StatusCounts } | null
 }
 
@@ -29,7 +30,8 @@ export function collectProblems(sources: ProblemSources, now = Date.now()): Sett
   if (sources.operations?.app.migration.status === 'failed') {
     problems.push({ kind: 'migration', message: sources.operations.app.migration.error })
   }
-  if (sources.operations && !isHostHealthy(sources.operations.host, now)) problems.push({ kind: 'host' })
+  // The host reporter is optional; only a report that exists can turn bad.
+  if (sources.operations?.host.available && !isHostHealthy(sources.operations.host, now)) problems.push({ kind: 'host' })
   if (sources.llmStopped) problems.push({ kind: 'llmStopped' })
   for (const run of SETTINGS_RUNS) {
     const status = sources.runs?.[run.status]
@@ -37,7 +39,14 @@ export function collectProblems(sources: ProblemSources, now = Date.now()): Sett
       problems.push({ kind: 'run', run: run.key, message: status.lastError })
     }
   }
-  if (sources.outbound && sources.outbound.failed > 0) problems.push({ kind: 'messages', count: sources.outbound.failed })
+  // A rejected key ends the run normally, so it never counts as a failed run.
+  const extraction = sources.runs?.reprocessStatus
+  const llmErrors = Number(extraction?.lastResult?.llmErrors ?? 0)
+  if (extraction?.status !== 'running' && !extraction?.lastError && extraction?.lastLlmError
+    && llmErrors > 0 && llmErrors >= Number(extraction.lastResult?.llmCalls ?? 0)) {
+    problems.push({ kind: 'llmFailing', message: extraction.lastLlmError })
+  }
+  if (sources.outbound && sources.outbound.failedRecently > 0) problems.push({ kind: 'messages', count: sources.outbound.failedRecently })
   const { codes, counts } = sources.countries ?? { codes: [], counts: undefined }
   const auctions = codes.flatMap((country) => countryStages(country)
     .map((selection) => ({ kind: 'auctions' as const, country, selection, count: counts!(country, selection).error }))

@@ -116,8 +116,8 @@ async function triggerEnrichment(): Promise<void> {
   enrichmentTriggerError.value = null
   try {
     await $fetch('/api/settings/external-data/enrichment', { method: 'POST' })
+    startProgressPolling('externalEnrichment')
     await loadLlmBatchJobs()
-    startProgressPolling()
   } catch (err) {
     enrichmentTriggerError.value = normalizeSettingsError(err, t('settings.externalData.triggerError'))
   } finally {
@@ -384,6 +384,7 @@ onMounted(async () => {
           <p v-if="copernicusEffisImportStatus.status === 'running'" class="text-muted-foreground">
             {{ $t('settings.sources.copernicusEffisStatusRunning', { at: formatBatchDate(copernicusEffisImportStatus.startedAt) }) }}
           </p>
+          <p v-else-if="copernicusEffisImportStatus.lastWarning" class="text-warning">{{ copernicusEffisImportStatus.lastWarning }}</p>
           <p v-else-if="copernicusEffisImportStatus.finishedAt" class="text-muted-foreground">
             {{ $t('settings.sources.copernicusEffisStatusLastRun', {
               at: formatBatchDate(copernicusEffisImportStatus.finishedAt),
@@ -401,6 +402,7 @@ onMounted(async () => {
           <p v-if="euFloodRiskImportStatus.status === 'running'" class="text-muted-foreground">
             {{ $t('settings.sources.euFloodRiskStatusRunning', { at: formatBatchDate(euFloodRiskImportStatus.startedAt) }) }}
           </p>
+          <p v-else-if="euFloodRiskImportStatus.lastWarning" class="text-warning">{{ euFloodRiskImportStatus.lastWarning }}</p>
           <p v-else-if="euFloodRiskImportStatus.finishedAt" class="text-muted-foreground">
             {{ $t('settings.sources.euFloodRiskStatusLastRun', {
               at: formatBatchDate(euFloodRiskImportStatus.finishedAt),
@@ -418,6 +420,7 @@ onMounted(async () => {
           <p v-if="eurostatTourismNutsImportStatus.status === 'running'" class="text-muted-foreground">
             {{ $t('settings.sources.eurostatTourismNutsStatusRunning', { at: formatBatchDate(eurostatTourismNutsImportStatus.startedAt) }) }}
           </p>
+          <p v-else-if="eurostatTourismNutsImportStatus.lastWarning" class="text-warning">{{ eurostatTourismNutsImportStatus.lastWarning }}</p>
           <p v-else-if="eurostatTourismNutsImportStatus.finishedAt" class="text-muted-foreground">
             {{ $t('settings.sources.eurostatTourismNutsStatusLastRun', {
               at: formatBatchDate(eurostatTourismNutsImportStatus.finishedAt),

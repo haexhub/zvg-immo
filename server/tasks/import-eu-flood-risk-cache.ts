@@ -75,7 +75,8 @@ export default defineTask({
       // unconfigured source left euFloodRiskImportStatus untouched, so the
       // card's "Import gestartet" message never got contradicted by anything.
       await recordTaskRunStart('import-eu-flood-risk-cache')
-      await recordTaskRunEnd('import-eu-flood-risk-cache', { error: skipped })
+      // A warning, not an error: an unconfigured source is a choice, not a failure.
+      await recordTaskRunEnd('import-eu-flood-risk-cache', { result: {}, warning: skipped })
       return { result: { skipped } }
     }
     return await runExclusiveTask('import-eu-flood-risk-cache', async (signal) => {

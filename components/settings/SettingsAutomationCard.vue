@@ -3,7 +3,7 @@ import { useAutomationSettings } from '~/composables/settings/useAutomationSetti
 import { useLlmStop } from '~/composables/settings/useLlmStop'
 
 const { settings, pending, error, load, save } = useAutomationSettings()
-const { stopped: llmStopped, pending: stopPending, error: stopError, load: loadStop, setStopped } = useLlmStop()
+const { stopped: llmStopped, pending: stopPending, error: stopError, saveError: stopSaveError, load: loadStop, setStopped } = useLlmStop()
 
 const switches = [
   { key: 'crawlersEnabled', label: 'settings.automation.crawlersLabel', help: 'settings.automation.crawlersHelp' },
@@ -53,8 +53,8 @@ onMounted(reload)
         </Button>
       </div>
     </div>
-    <div v-if="error || stopError" class="flex flex-wrap items-center gap-2">
-      <p role="alert" class="text-sm text-destructive">{{ [error, stopError].filter(Boolean).join(' ') }}</p>
+    <div v-if="error || stopError || stopSaveError" class="flex flex-wrap items-center gap-2">
+      <p role="alert" class="text-sm text-destructive">{{ [error, stopError, stopSaveError].filter(Boolean).join(' ') }}</p>
       <Button type="button" variant="outline" size="sm" :disabled="pending || stopPending" @click="reload">{{ $t('settings.automation.retry') }}</Button>
     </div>
     <p class="text-xs text-muted-foreground">{{ $t('settings.automation.manualHint') }}</p>
