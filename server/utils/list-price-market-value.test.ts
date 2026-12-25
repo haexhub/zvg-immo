@@ -55,4 +55,19 @@ describe('applyAppraisalValue', () => {
     applyAppraisalValue(a, extraction({ marketValueEur: 460.8, marketValueText: '460,80 EUR' }))
     expect(a.marketValueEur).toBeNull()
   })
+
+  it('converts a leva appraisal only once across a store and re-read', () => {
+    const a = empty()
+    const e = extraction({ marketValueEur: 1955.83, marketValueText: '1 955,83 лева' })
+    applyAppraisalValue(a, e)
+    sanitizeStoredMarketValue(a, e)
+    applyAppraisalValue(a, e)
+    expect(a.marketValueEur).toBe(1000)
+  })
+
+  it('keeps a value the model already converted from leva', () => {
+    const a = empty()
+    applyAppraisalValue(a, extraction({ marketValueEur: 1000, marketValueText: '1.955,83 лв.' }))
+    expect(a.marketValueEur).toBe(1000)
+  })
 })

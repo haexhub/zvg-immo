@@ -18,6 +18,17 @@ function isListPriceText(text: string | null | undefined, startingBid: number): 
   return !!text && text.replace(/\D/g, '') === String(Math.round(startingBid))
 }
 
+/** True when `value` is one of the amounts written in a leva-only text. A value
+ *  that is not has been converted already (by the model, or by an earlier apply
+ *  whose result was stored next to the unchanged text). */
+function isLevaAmount(value: number, text: string): boolean {
+  if (!/лв|лев|BGN/i.test(text) || /€|EUR|евро/i.test(text)) return false
+  return (text.match(/\d(?:[\d\s.,]*\d)?/g) ?? []).some((raw) => {
+    const [, whole, cents = '0'] = raw.replace(/\s/g, '').match(/^(.*?)(?:[.,](\d{1,2}))?$/)!
+    return Math.abs(Number(`${whole!.replace(/[.,]/g, '')}.${cents}`) - value) < 1
+  })
+}
+
 /** Removes a starting price that older rows stored as market value. Mutates
  *  the auction and extraction freshly read from the database, and hands the
  *  stored appraisal value back to the extraction so a later write without an
@@ -45,7 +56,7 @@ export function applyAppraisalValue(auction: Auction, extraction: AuctionExtract
   let value = extraction.marketValueEur
   const text = extraction.marketValueText ?? null
   // Appraisals from before the euro changeover state leva.
-  if (value != null && text && /лв|BGN/i.test(text) && !/€|EUR|евро/i.test(text)) {
+  if (value != null && text && isLevaAmount(value, text)) {
     value = Math.round((value / BGN_PER_EUR) * 100) / 100
   }
   if (isStartingPrice(value, auction.startingBid)) value = null
