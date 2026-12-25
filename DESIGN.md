@@ -115,6 +115,7 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 | Logo (`components/site/SiteHeader.vue`, `pages/index.vue`) | an amber palette class | the brand colour |
 | Full-screen photo view (`components/Auction/PhotoGallery.vue`) | a dark backdrop and white controls, in both themes | photos are judged against a dark surface |
 | Title of the auction detail page | a larger `CardTitle` | it is the subject of the page |
+| "Location" section heading of the auction detail page (`components/Auction/DetailLocationSection.vue`) | `text-2xl` instead of the section step | it must rank above the card titles under it, which are larger on this page |
 | Auction detail page | a content width of `max-w-7xl` | map and sections sit side by side |
 
 ## 9. Checks
