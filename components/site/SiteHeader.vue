@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
             <Menu class="h-5 w-5" />
           </ShadcnButton>
         </ShadcnSheetTrigger>
-        <ShadcnSheetContent side="right" class="w-72">
+        <ShadcnSheetContent :close-label="$t('common.close')" side="right" class="w-72">
           <ShadcnSheetHeader>
             <ShadcnSheetTitle>{{ $t('nav.brand') }}</ShadcnSheetTitle>
           </ShadcnSheetHeader>

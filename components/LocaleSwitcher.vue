@@ -4,20 +4,23 @@
 // into vue-i18n's own Composer interface, so useI18n()'s return type is
 // missing it here.
 const { locale, locales } = useI18n() as unknown as ReturnType<typeof useI18n> & {
-  locales: Array<string | { code: string; name?: string }>
+  locales: Ref<Array<string | { code: string; name?: string }>>
 }
 const { setPreferredLocale } = useLocalePreference()
+
+const options = computed(() => locales.value.map(l => (
+  typeof l === 'string' ? { code: l, name: l } : { code: l.code, name: l.name ?? l.code }
+)))
+const currentName = computed(() => options.value.find(o => o.code === locale.value)?.name ?? locale.value)
 </script>
 
 <template>
-  <select
-    :value="locale"
-    class="h-9 rounded-md border bg-card px-2 text-sm shadow-xs hover:border-primary transition-colors"
-    :aria-label="$t('localeSwitcher.label')"
-    @change="setPreferredLocale(($event.target as HTMLSelectElement).value as 'de' | 'en')"
-  >
-    <option v-for="l in locales" :key="typeof l === 'string' ? l : l.code" :value="typeof l === 'string' ? l : l.code">
-      {{ typeof l === 'string' ? l : (l.name ?? l.code) }}
-    </option>
-  </select>
+  <ShadcnSelect :model-value="locale" @update:model-value="setPreferredLocale($event as 'de' | 'en')">
+    <ShadcnSelectTrigger class="w-auto gap-2 bg-card" :aria-label="$t('localeSwitcher.label')">
+      <ShadcnSelectValue>{{ currentName }}</ShadcnSelectValue>
+    </ShadcnSelectTrigger>
+    <ShadcnSelectContent>
+      <ShadcnSelectItem v-for="o in options" :key="o.code" :value="o.code">{{ o.name }}</ShadcnSelectItem>
+    </ShadcnSelectContent>
+  </ShadcnSelect>
 </template>

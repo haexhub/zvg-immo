@@ -3,12 +3,12 @@ const { currency, setPreferredCurrency, availableCurrencies } = useCurrencyDispl
 </script>
 
 <template>
-  <select
-    :value="currency"
-    class="h-9 rounded-md border bg-card px-2 text-sm shadow-xs hover:border-primary transition-colors"
-    :aria-label="$t('currencySwitcher.label')"
-    @change="setPreferredCurrency(($event.target as HTMLSelectElement).value)"
-  >
-    <option v-for="c in availableCurrencies" :key="c" :value="c">{{ c }}</option>
-  </select>
+  <ShadcnSelect :model-value="currency" @update:model-value="setPreferredCurrency(String($event))">
+    <ShadcnSelectTrigger class="w-auto gap-2 bg-card" :aria-label="$t('currencySwitcher.label')">
+      <ShadcnSelectValue>{{ currency }}</ShadcnSelectValue>
+    </ShadcnSelectTrigger>
+    <ShadcnSelectContent>
+      <ShadcnSelectItem v-for="c in availableCurrencies" :key="c" :value="c">{{ c }}</ShadcnSelectItem>
+    </ShadcnSelectContent>
+  </ShadcnSelect>
 </template>

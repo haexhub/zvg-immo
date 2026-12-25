@@ -31,7 +31,7 @@ onBeforeRouteUpdate(close)
 
 <template>
   <ShadcnSheet :open="open" @update:open="(value) => { if (!value) void close() }">
-    <ShadcnSheetContent class="w-full gap-0 sm:max-w-lg">
+    <ShadcnSheetContent :close-label="$t('common.close')" class="w-full gap-0 sm:max-w-lg">
       <ShadcnSheetHeader class="border-b pr-12">
         <ShadcnSheetTitle>{{ title }}</ShadcnSheetTitle>
         <ShadcnSheetDescription :class="{ 'sr-only': !description }">{{ description || title }}</ShadcnSheetDescription>

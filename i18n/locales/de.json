@@ -1,4 +1,7 @@
 {
+  "common": {
+    "close": "Schließen"
+  },
   "confirmDialog": {
     "title": "Wirklich löschen?",
     "cancel": "Abbrechen",

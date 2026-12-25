@@ -6,12 +6,12 @@ const options: ThemePreference[] = ['system', 'light', 'dark']
 </script>
 
 <template>
-  <select
-    :value="theme"
-    class="h-9 rounded-md border bg-card px-2 text-sm shadow-xs hover:border-primary transition-colors"
-    :aria-label="$t('themeSwitcher.label')"
-    @change="setPreferredTheme(($event.target as HTMLSelectElement).value as ThemePreference)"
-  >
-    <option v-for="o in options" :key="o" :value="o">{{ $t(`themeSwitcher.options.${o}`) }}</option>
-  </select>
+  <ShadcnSelect :model-value="theme" @update:model-value="setPreferredTheme($event as ThemePreference)">
+    <ShadcnSelectTrigger class="w-auto gap-2 bg-card" :aria-label="$t('themeSwitcher.label')">
+      <ShadcnSelectValue>{{ $t(`themeSwitcher.options.${theme}`) }}</ShadcnSelectValue>
+    </ShadcnSelectTrigger>
+    <ShadcnSelectContent>
+      <ShadcnSelectItem v-for="o in options" :key="o" :value="o">{{ $t(`themeSwitcher.options.${o}`) }}</ShadcnSelectItem>
+    </ShadcnSelectContent>
+  </ShadcnSelect>
 </template>

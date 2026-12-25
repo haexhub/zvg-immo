@@ -108,7 +108,7 @@ onMounted(probeSession)
                   <Menu class="h-4 w-4" /> {{ $t('settings.menu') }}
                 </ShadcnButton>
               </ShadcnSheetTrigger>
-              <ShadcnSheetContent side="left" class="w-72 overflow-y-auto">
+              <ShadcnSheetContent :close-label="$t('common.close')" side="left" class="w-72 overflow-y-auto">
                 <ShadcnSheetHeader>
                   <ShadcnSheetTitle>{{ $t('settings.heading') }}</ShadcnSheetTitle>
                   <ShadcnSheetDescription class="sr-only">{{ $t('settings.menuDescription') }}</ShadcnSheetDescription>
