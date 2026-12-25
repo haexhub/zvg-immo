@@ -7,6 +7,8 @@ describe('Bulgarian property types', () => {
   it('classifies the portals category titles', () => {
     expect(id('Двустаен апартамент')).toBe('eigentumswohnung')
     expect(id('Етаж от къща')).toBe('eigentumswohnung')
+    expect(id('Четиристаен Кючук Париж')).toBe('eigentumswohnung')
+    expect(id('💥 КЪЩА ГОТОВА ЗА ЖИВЕЕНЕ! 💥')).toBe('einfamilienhaus')
     expect(id('Парцел с къща')).toBe('einfamilienhaus')
     expect(id('Земеделска земя')).toBe('land-forst')
     expect(id('Парцел')).toBe('unbebaut')
