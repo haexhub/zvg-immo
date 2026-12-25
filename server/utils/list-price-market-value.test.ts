@@ -70,4 +70,14 @@ describe('applyAppraisalValue', () => {
     applyAppraisalValue(a, extraction({ marketValueEur: 1000, marketValueText: '1.955,83 лв.' }))
     expect(a.marketValueEur).toBe(1000)
   })
+
+  it('converts a leva total the text only states in parts', () => {
+    const a = empty()
+    const e = extraction({ marketValueEur: 86000, marketValueText: '78.000 + 8.000 BGN' })
+    applyAppraisalValue(a, e)
+    expect(a.marketValueEur).toBe(43971.1)
+    sanitizeStoredMarketValue(a, e)
+    applyAppraisalValue(a, e)
+    expect(a.marketValueEur).toBe(43971.1)
+  })
 })
