@@ -375,6 +375,25 @@ describe('prepareEnrichWork needsDocumentSetCheck', () => {
     expect(await check([attachment], 1)).toBe(false)
     expect(await check([], 0)).toBe(false)
   })
+
+  it('archives documents the refetch after a parser change found, once', async () => {
+    const a = auction({ platform: 'dga-ag', externalId: '42' })
+    const key = 'dga-ag:42'
+    const check = async (detailFetchedAt: string, found: number) => {
+      const { needsDocumentSetCheck } = await prepareEnrichWork({
+        opts: {},
+        auctions: [a],
+        fetchStates: new Map([[key, fetchState({ platform: 'dga-ag', externalId: '42', attachments: [attachment], photoPipelineVersion: 7, detailFetchedAt })]]),
+        artifactVersions: new Map([[key, artifactVersion('dga-ag', '42', 1)]]),
+        stored: new Map([[key, summarizeRecord(recordWithPhotos(a, ['0.jpg']))]]),
+      })
+      return needsDocumentSetCheck({ ...a, attachments: Array.from({ length: found }, () => attachment) })
+    }
+
+    expect(await check('2026-01-01T00:00:00.000Z', 2)).toBe(true)
+    expect(await check('2026-01-01T00:00:00.000Z', 1)).toBe(false)
+    expect(await check('2027-01-10T00:00:00.000Z', 2)).toBe(false)
+  })
 })
 
 describe('prepareEnrichWork upstream updates', () => {

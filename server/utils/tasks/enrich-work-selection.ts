@@ -129,6 +129,11 @@ export async function prepareEnrichWork({
       // archived the list shape after a failed detail fetch. Only a complete
       // download replaces it, so a dead link keeps retrying, like a missing set.
       (latestArtifact?.documentCount === 0 && attachmentCount > 0) ||
+      // The refetch after a parser change found documents the archive lacks.
+      // Compared with the run-start state, so this holds for that one run only.
+      (latestArtifact != null && prev?.detailFetchedAt != null &&
+        detailParserOutdated(a.platform, prev.detailFetchedAt) &&
+        attachmentCount > latestArtifact.documentCount) ||
       upstreamUpdatedSinceDetail(a, prev)
     )
   }
