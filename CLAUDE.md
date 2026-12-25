@@ -96,11 +96,11 @@ Einrichtung und Tool-Liste: `tools/admin-mcp/README.md`.
 
 ## Parser-Änderungen an bestehenden Auktionen
 
-Liest ein Detail-Parser (`enrichOne`) mehr als bisher, bekommt die Plattform in `server/utils/tasks/detail-parser-epochs.ts` den Zeitpunkt der Änderung: Enrich ruft ältere Details dann genau einmal neu ab. Der Wert darf nicht in der Zukunft liegen, sonst wiederholt jeder Lauf den Abruf. `PHOTO_PIPELINE_VERSION` (`enrich-work-selection.ts`) baut entsprechend alle Fotosätze einmal neu auf. Nennt die Liste denselben Wert gröber als die Detailseite, gehört das Feld in `keepDetailFacts` (`auction-merge.ts`), sonst überschreibt ihn der nächste Listen-Crawl. `refreshExtractionSizes` füllt danach fehlende Flächen, Zimmer und Baujahre, ohne LLM-Werte zu überschreiben.
+Liest ein Detail-Parser (`enrichOne`) mehr als bisher, bekommt die Plattform in `server/utils/tasks/detail-parser-epochs.ts` den Zeitpunkt des Ausrollens (UTC): Enrich ruft ältere Details dann genau einmal neu ab. Liegt der Wert zu früh, bleiben Details, die die alte Version danach noch geholt hat, unvollständig; liegt er in der Zukunft, wiederholt bis dahin jeder Lauf den Abruf. Verzögert sich der Merge, den Wert nachziehen. `PHOTO_PIPELINE_VERSION` (`enrich-work-selection.ts`) baut entsprechend alle Fotosätze einmal neu auf. Nennt die Liste denselben Wert gröber als die Detailseite, gehört das Feld in `keepDetailFacts` (`auction-merge.ts`), sonst überschreibt ihn der nächste Listen-Crawl. Nach dem Abruf füllt `refreshExtractionSizes` fehlende Flächen, Zimmer und Baujahre. Vorhandene Werte ersetzt es nur, wenn sie aus einem inzwischen geänderten `source*`-Feld stammen.
 
 Fotos, die eine Quelle als `data:`-URL einbettet (`pl-komornik`), dienen nur der Foto-Pipeline und dürfen nicht in Datenbank oder Roharchiv landen (`lib/inline-photos.ts`).
 
-`certs/missing-intermediates.pem` (`NODE_EXTRA_CA_CERTS` im Dockerfile) ergänzt Zertifikate, die `e-arveres.mnv.hu` und `e-leiloes.pt` nicht mitsenden. Lokal ohne diese Variable scheitern Abrufe von `hu-mnv`.
+`certs/missing-intermediates.pem` (`NODE_EXTRA_CA_CERTS` im Dockerfile) ergänzt Zertifikate, die `e-arveres.mnv.hu` und `e-leiloes.pt` nicht mitsenden. Lokal ohne diese Variable scheitern Abrufe von `hu-mnv` und `pt-eleiloes`.
 
 ## Marktwert bei Startpreis-Plattformen
 
