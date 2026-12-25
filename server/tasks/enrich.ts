@@ -1,6 +1,7 @@
 import { recordTaskRunEnd, recordTaskRunStart } from '~/server/utils/task-runs'
 import { isTaskActive, runExclusiveTask } from '~/server/utils/exclusive-task'
 import { isAutomaticCrawlingEnabled } from '~/server/utils/automatic-task-gate'
+import { markEnrichRunEnded, markEnrichRunStarted, nextEnrichResume } from '~/server/utils/enrich-resume'
 import { runEnrich, type EnrichOptions } from '../utils/tasks/enrich-worker'
 
 export { runEnrich, type EnrichOptions } from '../utils/tasks/enrich-worker'
@@ -13,7 +14,9 @@ export { runEnrich, type EnrichOptions } from '../utils/tasks/enrich-worker'
  * enrich loses its crawl and the whole finalize phase (list-data persistence,
  * current-auction mirror, observations, relationships) until the next cron
  * run — far too costly for a single-auction retry or another country's click.
- * A scheduled/boot run skips while one is active or queued.
+ * A scheduled/boot run skips while one is active or queued. A resume of an
+ * interrupted run queues like a manual one and only then checks whether there
+ * is still something to resume: a cron run ahead of it may have done the work.
  * ponytail: queued payloads are not coalesced — repeated identical clicks run
  * back to back; dedupe would need a payload-keyed queue in runExclusiveTask.
  */
@@ -22,11 +25,18 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     console.log('[enrich] automatic crawling disabled — skipping scheduled/boot run')
     return {}
   }
-  if (options.trigger !== 'manual' && isTaskActive('enrich')) {
+  if (options.trigger !== 'manual' && !options.resumeInterrupted && isTaskActive('enrich')) {
     console.log('[enrich] a run is already active — skipping scheduled/boot run')
     return {}
   }
   return await runExclusiveTask('enrich', async (signal) => {
+    const resume = options.resumeInterrupted ? await nextEnrichResume() : 0
+    if (resume === null) return {}
+    if (resume > 0) console.log(`[enrich] resuming the run a restart interrupted (attempt ${resume})`)
+    // Manual runs carry their own scope and leave the marker of an interrupted
+    // automatic run alone.
+    const resumable = options.trigger !== 'manual'
+    if (resumable) await markEnrichRunStarted(resume)
     await recordTaskRunStart('enrich')
     try {
       const outcome = await runEnrich(options, signal)
@@ -35,6 +45,8 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     } catch (err) {
       await recordTaskRunEnd('enrich', { error: (err as Error).message })
       throw err
+    } finally {
+      if (resumable) await markEnrichRunEnded()
     }
   }, { queue: true })
 }

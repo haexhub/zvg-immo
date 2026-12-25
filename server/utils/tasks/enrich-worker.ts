@@ -40,6 +40,8 @@ const WARNING_PREVIEW_LIMIT = 50
 export interface EnrichOptions {
   /** Distinguishes explicit admin requests from scheduled/boot work. */
   trigger?: 'cron' | 'manual'
+  /** Boot only: run if a restart cut off the last automatic run (enrich-resume.ts). */
+  resumeInterrupted?: boolean
   /** ISO-3166-1 alpha-2, lowercase. Omit to crawl every enabled country. */
   country?: string
   /** Revisit every crawled listing in scope, regardless of existing cache markers. */

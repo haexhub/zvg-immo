@@ -4,7 +4,10 @@ const mocks = vi.hoisted(() => ({
   shouldSkipBootCrawl: vi.fn(),
   taskStartedWithin: vi.fn(),
   runTask: vi.fn(),
+  runEnrichTask: vi.fn(async () => ({})),
 }))
+
+vi.mock('../tasks/enrich', () => ({ runEnrichTask: mocks.runEnrichTask }))
 
 vi.mock('../utils/boot-crawl-gate', () => ({
   shouldSkipBootCrawl: mocks.shouldSkipBootCrawl,
@@ -53,5 +56,15 @@ describe('enrich bootstrap', () => {
     await bootAndWait()
 
     expect(mocks.runTask).not.toHaveBeenCalled()
+  })
+
+  it('resumes an interrupted run only once the process stayed up for five minutes', async () => {
+    mocks.taskStartedWithin.mockResolvedValue(true)
+
+    await bootAndWait()
+    expect(mocks.runEnrichTask).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(4 * 60_000)
+    expect(mocks.runEnrichTask).toHaveBeenCalledExactlyOnceWith({ resumeInterrupted: true })
   })
 })
