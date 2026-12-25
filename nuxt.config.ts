@@ -4,7 +4,12 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-04-01',
   devtools: { enabled: true },
   ssr: true,
-  modules: ['@nuxtjs/i18n', 'shadcn-nuxt', '@nuxt/eslint'],
+  modules: [
+    '@nuxtjs/i18n',
+    // Options inline: Nuxt 4.7's config type no longer knows a top-level `shadcn` key.
+    ['shadcn-nuxt', { prefix: '', componentDir: '~/components/ui' }],
+    '@nuxt/eslint',
+  ],
   css: ['~/assets/css/tailwind.css'],
   vite: {
     plugins: [tailwindcss()],
@@ -14,10 +19,6 @@ export default defineNuxtConfig({
   // watcher recurses into every one of them and can exhaust the system's
   // inotify watch limit before the dev server even starts.
   ignore: ['.claude/', '.worktrees/'],
-  shadcn: {
-    prefix: '',
-    componentDir: '~/components/ui',
-  },
   i18n: {
     baseUrl: 'https://zvg.haex.cloud',
     langDir: 'locales',
