@@ -14,7 +14,7 @@ Jeder Bereich hat eine eigene Seite unter `pages/settings/`; Navigation und Reih
 
 | Seite | Inhalt |
 |---|---|
-| `/settings` | SettingsProblemList (Problemliste, `lib/settings-problems.ts`; nicht ladbare Quellen werden genannt), SettingsAutomationCard (Automatik-Schalter, KI-Not-Aus), Gesamtstand |
+| `/settings` | SettingsProblemList (Problemliste, `lib/settings-problems.ts`; nicht ladbare Quellen werden genannt; häufigster Grund je Land aus GET `/api/settings/status-error-reasons`, `server/utils/status-error-reasons.ts`, fehlt ohne Hinweis), SettingsAutomationCard (Automatik-Schalter, KI-Not-Aus), Gesamtstand |
 | `/settings/countries` | Ländertabelle mit Aktiv-Schalter und Filter „Nur Länder mit Fehlern“ |
 | `/settings/countries/[country]` | Schritte, Zustände, Auktionen, Aktionen, Verlauf; Auswahl in `?stage=&lang=&status=` (`lib/settings-status.ts`) |
 | `/settings/runs` | SettingsRunsCard (alle verfolgten Läufe, Liste in `lib/settings-runs.ts`; neue Tasks dort eintragen), SettingsReprocessCard, SettingsLlmBatchCard |
@@ -32,26 +32,26 @@ Manuelle Reprocess-/Enrich-/External-Enrichment-Trigger rufen `runReprocessTask`
 | Aktiv-Schalter der Ländertabelle (`useCountrySources.ts`) | GET/PUT `/api/settings/countries` | sync |
 | SettingsOperationsCard | GET `/api/settings/operations` | sync |
 | SettingsGeoMetricsCard | GET/POST `/api/settings/geo-metrics` | detached, **nur ganz Europa** (kein Pro-Land-Scoping) |
-| SettingsExternalDataCard | GET `/api/settings/external-data/{sources,coverage}`, PUT `.../sources/[id]`, POST `.../enrichment`, POST `.../{eu-flood-risk,copernicus-effis,eurostat-tourism-nuts,fr-dvf}-cache` | Enrichment detached; die Cache-Importe `eu-flood-risk-cache`, `copernicus-effis-cache` und `eurostat-tourism-nuts-cache` laufen detached mit Status über `/api/settings/llm-batch-jobs`, nur `fr-dvf-cache` ist sync/awaited |
+| SettingsExternalDataCard (Liste), SettingsExternalDataPanel | GET `/api/settings/external-data/{sources,coverage}`, PUT `.../sources/[id]`, POST `.../{eu-flood-risk,copernicus-effis,eurostat-tourism-nuts,fr-dvf}-cache` | die Lagebewertung (POST `.../enrichment`, detached) startet nur unter `/settings/runs`; die Cache-Importe `eu-flood-risk-cache`, `copernicus-effis-cache` und `eurostat-tourism-nuts-cache` laufen detached mit Status über `/api/settings/llm-batch-jobs`, nur `fr-dvf-cache` ist sync/awaited |
 | SettingsReprocessCard | POST `/api/settings/reprocess` | detached, Ergebnis über `reprocessStatus`; `retryFailed: true` versucht nur gesperrte Auktionen (`llm_failures >= MAX_LLM_FAILURES`, ohne erfolgreiche Extraktion) erneut — begrenzt durch `limit`, älteste Versuche zuerst (SQL-seitig in `reprocess-locked-candidates.ts`), nie `force` |
 | KI-Not-Aus in SettingsAutomationCard und SettingsProblemList (`useLlmStop.ts`) | GET/PUT `/api/settings/llm-kill-switch` | sync, wirkt sofort ohne Redeploy; blockt extraction/translation/admin-trial-run, indem die geteilten Config-Resolver (`readExtractionLlmConfigChain`, `resolveActiveLlmConfigChain`, `resolveLlmConfigForProfile`) auf "nicht konfiguriert" zurückfallen und `auction-admin-trial.ts` den Schalter direkt prüft — bereits eingereichte Batch-Jobs werden weiter abgerufen |
 | SettingsLlmConfigCard | GET/PUT `/api/settings/llm-config` | sync |
-| SettingsLlmProfilesCard | GET/PUT `/api/settings/llm-profiles`, DELETE `.../llm-profiles/[id]`, POST `/api/settings/llm-provider/models` | sync |
+| SettingsLlmProfilesCard (Liste), SettingsLlmProfilePanel | GET/PUT `/api/settings/llm-profiles`, DELETE `.../llm-profiles/[id]`, POST `/api/settings/llm-provider/models` | sync; PUT ersetzt die ganze Liste, das Panel ändert genau einen Zugang. Ein weggelassener `apiKey` heißt „behalten“, gilt aber nur für denselben Anbieter und Host (`keepsStoredKey` in `lib/llm-profile-form.ts`) |
 | SettingsLlmAssignmentsCard | GET `/api/settings/llm-profiles`, PUT `/api/settings/llm-assignments` | sync |
 | SettingsLlmBatchCard | GET `/api/settings/llm-batch-jobs` (geteiltes Status-Overview für Reprocess/Enrich/External-Enrichment/Offload; Task-Status 4 s gecacht, der Backlog-Vollscan 60 s) | sync |
 | SettingsLlmCostCard | GET `/api/settings/llm-costs` (aggregiert `llm_usage_events`) | sync |
-| SettingsLawyersCard | GET/POST/PUT/DELETE `/api/settings/lawyers[/id]` | sync |
+| SettingsLawyersCard (Liste), SettingsLawyerPanel | GET/POST/PUT/DELETE `/api/settings/lawyers[/id]` | sync |
 | SettingsOutboundDeliveriesCard | GET `/api/settings/outbound-deliveries` | sync |
 | SettingsDisplayCard | GET/PUT `/api/settings/display` | sync |
 | ArchiveBrowser | GET `/api/settings/archive/{countries,regions,cases,documents}`, GET `.../archive/download/[id]`, DELETE `.../archive/countries/[code]` | sync |
-| SettingsClaudeFlow (nur in SettingsLlmProfilesCard, immer sichtbar — erst Account verknüpfen, dann Profil anlegen) | `/api/settings/claude/{status,login,code,reset,logout}` | sync, self-polling via `usePollWhileActive` solange ein Login-Flow aktiv ist |
-| SettingsAbacusFlow (nur in SettingsLlmProfilesCard, immer sichtbar; zeigt ohne Proxy-URL oder Setup-Token einen neutralen, nicht eingerichteten Status) | GET `/api/settings/abacus/status`, POST `/api/settings/abacus/{login,reset,logout}` (→ `/setup/*` des Sidecars `haex-abacus-proxy`, `server/utils/abacus-proxy.ts`) | sync, self-polling solange der Device-Code-Login wartet; kein Code-Einfügen: E-Mail eingeben, URL + Code im Browser bestätigen |
+| SettingsClaudeFlow (in SettingsLlmProfilePanel bei Anbieter Claude, auch vor dem Anlegen des Zugangs) | `/api/settings/claude/{status,login,code,reset,logout}` | sync, self-polling via `usePollWhileActive` solange ein Login-Flow aktiv ist |
+| SettingsAbacusFlow (in SettingsLlmProfilePanel bei Anbieter Abacus, auch vor dem Anlegen; zeigt ohne Proxy-URL oder Setup-Token einen neutralen, nicht eingerichteten Status) | GET `/api/settings/abacus/status`, POST `/api/settings/abacus/{login,reset,logout}` (→ `/setup/*` des Sidecars `haex-abacus-proxy`, `server/utils/abacus-proxy.ts`) | sync, self-polling solange der Device-Code-Login wartet; kein Code-Einfügen: E-Mail eingeben, URL + Code im Browser bestätigen |
 
 Provider `abacus-proxy` (Abo statt API-Key): der Sidecar `haex-abacus-proxy` (eigenes Repo, Compose-Service, Volume `abacus-creds`) startet pro Anfrage `abacusai -p` mit `CODELLM_DEVICE_CODE` und spricht OpenAI-Chat-Completions (`NUXT_ABACUS_PROXY_URL`, `NUXT_ABACUS_PROXY_SETUP_TOKEN`; Profil-Base-URL `http://haex-abacus-proxy:8080/v1`, Modell-IDs der CLI wie `ROUTE_LLM_LOW`). Nur sync, **keine Bilder** (Foto-/Scan-Teile werden verworfen), jede Anfrage verbraucht Plan-Credits.
 
 Außerhalb der Settings-Seite nutzt `pages/admin/auktion/[platform]/[id].vue` die Routen unter `/api/settings/auction/[platform]/[id]/` (technical, versions, reprocess). Ohne UI-Aufrufer, nur per API: POST `/api/settings/countries/[code]/rebuild` (sync).
 
-Geteilte Composables: `useSettingsError` (401 → Session-Expiry), `useSettingsAction` (pending/error/run-Boilerplate), `useSettingsTaskOverview` (llm-batch-jobs, gebündeltes Polling), `usePollWhileActive` (generisches Intervall-Polling mit Abbruchbedingung), `useLlmProfileOptions` (geteilte Profil-Liste zwischen LlmProfiles/LlmAssignments).
+Geteilte Composables: `useSettingsError` (401 → Session-Expiry), `useSettingsAction` (pending/error/run-Boilerplate), `useSettingsTaskOverview` (llm-batch-jobs, gebündeltes Polling), `usePollWhileActive` (generisches Intervall-Polling mit Abbruchbedingung), `useLlmProfileOptions` (geteilte Profil-Liste zwischen LlmProfiles/LlmAssignments), `useEditForm` (Eingaben eines `SettingsEditPanel` samt „ungespeichert“).
 
 ## Ausgehende Nachrichten
 
