@@ -134,6 +134,13 @@ describe('fetchDetail', () => {
     expect(info?.sourceLandAreaSqm).toBe(888)
   })
 
+  it('takes no plot size from an apartment', async () => {
+    const fixture = detailFixture()
+    ;(fixture.properties as Record<string, unknown>[])[0]!.propertyType = 'APARTMENT'
+    stubDetail(fixture)
+    expect((await fetchDetail('297841'))?.sourceLandAreaSqm).toBeNull()
+  })
+
   it('treats the 0/0 geoLocation sentinel as absent coordinates', async () => {
     const fixture = detailFixture()
     ;(fixture.properties as Record<string, unknown>[])[0]!.geoLocation = { lat: 0, lng: 0 }

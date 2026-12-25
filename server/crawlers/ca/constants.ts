@@ -5,10 +5,10 @@ export const COUNTRY = 'ca'
 export const PLATFORM_ID = 'ca-ontariotaxsales'
 export const UA = 'Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/130.0'
 
-/** Index of all upcoming Ontario municipal tax sales. Each links to one
- *  municipality's dated sale page (/tax-sales/{municipality}-{YYYY-MM-DD}/),
- *  which lists one or more properties offered by public tender. */
-export const INDEX_URL = `${CA_BASE}/upcoming-ontario-tax-sales/`
+/** Public JSON behind the site's own map of upcoming sales; one entry per
+ *  property. Members-only values arrive masked and stay unused. */
+export const MAP_URL = `${CA_BASE}/wp-json/ots/v1/map-view`
+export const PAGE_SIZE = 500
 
 /** Ontario is the only Canadian province where municipal tax sales are
  *  published as a public, structured, server-rendered feed — it holds
