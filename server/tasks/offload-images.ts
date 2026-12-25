@@ -22,7 +22,7 @@ const IMAGES_DIR = join(process.cwd(), '.cache_zvg', 'images')
 // Recently ended auctions keep their fast local copy: a bidder looking at last
 // week's result should not pay a redirect per photo. Purely a latency trade —
 // correctness-wise any uploaded file is safe to drop immediately.
-const OFFLOAD_AFTER_DAYS = 30
+const OFFLOAD_AFTER_DAYS = 7
 
 export interface OffloadImagesResult {
   /** `<platform>/<externalId>` directories considered ended. */
