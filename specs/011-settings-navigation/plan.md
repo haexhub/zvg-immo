@@ -21,8 +21,11 @@ Vue 3 / Nuxt 4, Tailwind 4, reka-ui, vue-i18n ohne Adress-Präfix. Vitest ohne K
 - **New**:
   - `composables/settings/useCountryStatus.ts`: geteilter Länderstand, aus `SettingsCountryStatusOverview.vue` herausgezogen.
   - `composables/settings/useCountryStatusActions.ts`: Sammel-, Einzel- und Komplettläufe, ebenfalls herausgezogen.
-  - `lib/settings-status.ts`: Balkenanteile, dringendster Zustand, Adress-Parameter lesen, Problemliste. Kein Kandidat vorhanden; die Logik steckt heute in der Komponente.
+  - `lib/settings-status.ts`: Balkenanteile, dringendster Zustand, Adress-Parameter lesen. Kein Kandidat vorhanden; die Logik steckt heute in der Komponente.
   - `composables/settings/useCountrySources.ts` und `useAutomationSettings.ts`: aus den ersetzten Karten herausgezogen, weil je zwei Seiten sie brauchen.
+  - `lib/settings-problems.ts` (Problemliste), `lib/settings-runs.ts` (Liste der Hintergrundläufe), `lib/operations-health.ts` (Host-Prüfung, aus `SettingsOperationsCard.vue` herausgezogen).
+  - `composables/settings/useLlmStop.ts`: Not-Aus, geteilt zwischen Schalter und Problemliste.
+  - `components/settings/`: `SettingsProblemList`, `SettingsProblemRow`, `SettingsRunsCard`.
   - `lib/settings-nav.ts`: Bereiche und aktiver Eintrag der Navigation.
   - `components/settings/`: `SettingsStatusSummary`, `SettingsStatusTable`, `SettingsRunIndicator`, `SettingsAutomationCard`, `SettingsLlmBudgetCard`.
   - `server/api/settings/status-error-reasons.get.ts` mit `server/utils/llm-error-reasons.ts`: KI-Gründe aus `llm_usage_events`. Kein Kandidat; `lastErrorMessages` im Länder-Endpunkt gilt nur für eine Tabellenseite.

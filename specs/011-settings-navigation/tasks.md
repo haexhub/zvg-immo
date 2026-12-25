@@ -15,9 +15,9 @@
 
 ## PR 2: Übersicht und Läufe (Story 3, 4)
 
-- [ ] T011 [US3] Problemliste in `lib/settings-status.ts` mit Tests, Anzeige auf `/settings`
-- [ ] T012 [US4] Tabelle aller Läufe auf `/settings/runs`
-- [ ] T013 Prüfung wie T010
+- [x] T011 [US3] Problemliste in `lib/settings-problems.ts` mit Tests, Anzeige auf `/settings`
+- [x] T012 [US4] Tabelle aller Läufe auf `/settings/runs`
+- [x] T013 Prüfung wie T010
 
 ## PR 3: KI, Datenquellen, Gründe (Story 5, 6)
 
