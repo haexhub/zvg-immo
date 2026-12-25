@@ -120,6 +120,10 @@ export async function setLlmProviderProfileSettings(db: Pool, inputProfiles: rea
       provider: input.provider, baseUrl: input.baseUrl, model: input.model, executionMode, apiKey })
     seen.add(input.id)
   }
+  return writeLlmProviderProfileSettings(db, profiles, inputAssignments)
+}
+
+async function writeLlmProviderProfileSettings(db: Pool, profiles: LlmProviderProfile[], inputAssignments: LlmProviderAssignments) {
   const assignments = coerceAssignments(inputAssignments, new Set(profiles.map((profile) => profile.id)))
   await drizzle(db).transaction(async (tx) => {
     await upsertSetting(tx, LLM_PROVIDER_PROFILES_KEY, profiles)
@@ -153,7 +157,9 @@ export async function deleteLlmProviderProfile(db: Pool, id: string) {
     if (chain?.length) prunedAssignments[scope] = chain
     else delete prunedAssignments[scope]
   }
-  return setLlmProviderProfileSettings(db, profiles.filter((profile) => profile.id !== id), prunedAssignments)
+  // Written as stored: a remaining profile that lacks its API key must not
+  // block deleting another one.
+  return writeLlmProviderProfileSettings(db, profiles.filter((profile) => profile.id !== id), prunedAssignments)
 }
 
 async function resolveAssignedProfileChain(db: Pool, scope: LlmProviderScope): Promise<LlmProviderOverride[]> {
