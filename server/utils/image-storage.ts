@@ -56,7 +56,7 @@ export function imagePublicUrl(key: string): string | null {
 /**
  * Reads `key` back out of the images bucket. Needed because the local cache is
  * no longer guaranteed to hold a photo: server/tasks/offload-images.ts drops the
- * local copy of ended auctions once it is in the bucket, and vision extraction
+ * local copy of ended or no longer listed auctions once it is in the bucket, and vision extraction
  * must still be able to see those pictures. Null when the bucket isn't
  * configured or the object isn't there; never throws.
  */

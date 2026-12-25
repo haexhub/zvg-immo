@@ -1,5 +1,5 @@
-// Moves the photos of ended auctions out of the local image cache and into the
-// images bucket, so the server volume stops growing with every past auction.
+// Moves the photos of ended or no longer listed auctions out of the local image
+// cache and into the images bucket, so the server volume stops growing with them.
 // Nothing is lost: /api/auction-image/[platform]/[id]/[name] already falls back
 // to a redirect at the bucket's public URL once the local file is gone.
 //
@@ -11,7 +11,7 @@
 import { readdir, readFile, rm, rmdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getPool } from '~/server/utils/db'
-import { imagesBucketConfigured, uploadImage } from '~/server/utils/image-storage'
+import { imagePublicUrl, imagesBucketConfigured, uploadImage } from '~/server/utils/image-storage'
 import { isSafePathSegment } from '~/server/utils/path-segment'
 import { runExclusiveTask, throwIfTaskAborted } from '~/server/utils/exclusive-task'
 import { recordTaskRunEnd, recordTaskRunStart } from '~/server/utils/task-runs'
@@ -24,11 +24,13 @@ const IMAGES_DIR = join(process.cwd(), '.cache_zvg', 'images')
 // correctness-wise any uploaded file is safe to drop immediately.
 const OFFLOAD_AFTER_DAYS = 7
 // An auction without a date never "ends". Once no crawl has returned it for
-// this long, it is treated the same way.
+// this long, it is treated the same way. Deliberately plain age instead of
+// CURRENT_AUCTION_CONDITIONS: a portal that stays unreachable keeps its listings
+// current, and a redirect per photo is a fair price for the space.
 const OFFLOAD_UNSEEN_AFTER_DAYS = 14
 
 export interface OffloadImagesResult {
-  /** `<platform>/<externalId>` directories considered ended. */
+  /** `<platform>/<externalId>` directories considered ended or no longer listed. */
   auctionsOffloaded: number
   uploaded: number
   /** Local files removed after a confirmed upload. */
@@ -42,7 +44,7 @@ export interface OffloadImagesResult {
 export default defineTask({
   meta: {
     name: 'offload-images',
-    description: 'Upload ended auctions\' cached photos to the images bucket and drop the local copies.',
+    description: 'Upload cached photos of ended or no longer listed auctions to the images bucket and drop the local copies.',
   },
   async run() {
     return await runExclusiveTask('offload-images', async (signal) => {
@@ -72,13 +74,17 @@ export default defineTask({
 
 /**
  * Why this task cannot move anything right now, or null when it is ready.
- * Both conditions would otherwise make it destroy the only copy of a photo, so
+ * Each condition would otherwise make it destroy the only reachable copy of a photo, so
  * they are hard stops rather than degraded modes — and they are reported, since
  * "0 files offloaded" is indistinguishable from a healthy idle run.
  */
 export function offloadInactiveReason(): string | null {
   if (!imagesBucketConfigured()) {
     return 'Foto-Auslagerung inaktiv: kein Images-Bucket konfiguriert (NUXT_IMAGES_BUCKET). Fotos bleiben lokal.'
+  }
+  // Without the public URL the image route has nowhere to redirect to.
+  if (!imagePublicUrl('probe')) {
+    return 'Foto-Auslagerung inaktiv: keine öffentliche Supabase-URL konfiguriert (NUXT_PUBLIC_SUPABASE_URL). Fotos bleiben lokal.'
   }
   if (!getPool()) {
     return 'Foto-Auslagerung inaktiv: keine Datenbank konfiguriert. Fotos bleiben lokal.'
