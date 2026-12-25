@@ -112,9 +112,12 @@ export async function buildAuctionSearchFilter(
   ]
   for (const [raw, column, operator] of ranges) {
     const value = finiteNumber(raw)
-    // The cast keeps Postgres from reading the parameter as the column's type:
-    // the year columns are integers, and 2000.5 would fail the whole request.
-    if (value != null) where.push(`${column} ${operator} ${add(value)}::numeric`)
+    if (value == null) continue
+    // Postgres reads a bare parameter as the column's type. The year columns are
+    // integers, so 2000.5 or 1e12 would fail the whole request; the cast avoids
+    // that but bypasses the column's index, so only such values get it.
+    const fitsInteger = Number.isInteger(value) && Math.abs(value) < 2 ** 31
+    where.push(`${column} ${operator} ${add(value)}${fitsInteger ? '' : '::numeric'}`)
   }
 
   // Umgebung ("environment") proximity filters — GIS WP-5: a plain column
