@@ -82,8 +82,9 @@ function buildDescription(p: SiPublication): string | null {
 }
 
 export function mapPublication(p: SiPublication, platformId: string): Auction {
-  const { iso: auctionDateIso, label: auctionDateText } = parseSiDateTime(p.saleEndAt)
-  const price = parseSiPrice(p.estimatedPrice ?? p.startingPrice)
+  // A sale that has not opened yet has a start but no end.
+  const { iso: auctionDateIso, label: auctionDateText } = parseSiDateTime(p.saleEndAt ?? p.saleStartAt)
+  const price = parseSiPrice(p.estimatedPrice)
   const detailUrl = `${SI_BASE}/single/${p.id}`
   const thumbnailUrl =
     p.pictureFileId && p.pictureFileIdRelation
