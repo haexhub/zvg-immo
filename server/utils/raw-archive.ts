@@ -388,8 +388,15 @@ export async function archiveDocumentSet(
       .where(identityMatch())
     const existingRow = existing[0]
     if (existingRow) {
-      await db.update(artifactVersions).set({ lastSeenAt: new Date(capturedAt) }).where(eq(artifactVersions.id, existingRow.id))
-      return { setHash, version: existingRow.version, changed: false }
+      // "Latest" is the highest version everywhere. A set that comes back after
+      // another one replaced it (A, B, A) has to move up again, or readers keep
+      // using the withdrawn set B. Its id stays, so references remain valid.
+      const [row] = await db.update(artifactVersions).set({
+        lastSeenAt: new Date(capturedAt),
+        version: sql`(select case when max(latest.version) > ${artifactVersions.version} then max(latest.version) + 1 else ${artifactVersions.version} end from ${artifactVersions} latest where latest.platform = ${identity.platform} and latest.external_id = ${identity.externalId})`,
+      }).where(eq(artifactVersions.id, existingRow.id)).returning({ version: artifactVersions.version })
+      const version = row?.version ?? existingRow.version
+      return { setHash, version, changed: version !== existingRow.version }
     }
 
     for (let attempt = 0; attempt < 3; attempt++) {

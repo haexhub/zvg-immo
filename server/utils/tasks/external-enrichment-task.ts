@@ -132,8 +132,9 @@ const DEFAULT_BATCH_LIMIT = 40
 // Auctions without a usable point never get a checkedAt, so they stay at the
 // front of orderByStaleness forever. Slicing the batch to exactly the limit
 // let ~40 of them fill every run (processed 0, skippedMissingCoordinates 40);
-// looking a bounded stretch further keeps the scan cheap while the rest of
-// the backlog still moves.
+// looking a bounded stretch further keeps the scan cheap. Once more than that
+// stretch cannot be located, the batch is topped up with auctions that have
+// stored coordinates, so the rest of the backlog still moves.
 const MISSING_POINT_SCAN_FACTOR = 4
 
 /**
@@ -192,11 +193,11 @@ export async function runExternalEnrichment(
   // batch. Sliced up front to a bounded multiple of the limit: resolvePoint
   // below skips (not counts) auctions without coordinates, so looping the
   // unsliced scope could still scan arbitrarily far past the batch size.
-  const candidates: Array<{ platform: string; externalId: string; country: string }> = []
+  const candidates: Array<{ platform: string; externalId: string; country: string; located: boolean }> = []
   if (platform && externalId) {
     const record = await readAuctionRecord(platform, externalId)
     if (record && inScope(record.auction, options) && wantsLocationContext(record.auction)) {
-      candidates.push({ platform, externalId, country: record.auction.country })
+      candidates.push({ platform, externalId, country: record.auction.country, located: true })
     }
   } else {
     for await (const record of iterateAuctionRecords(options.country, { includePhotos: false })) {
@@ -204,13 +205,19 @@ export async function runExternalEnrichment(
       // Neither a usable source point nor an address to look up in the
       // geocode cache: resolvePoint can never succeed, so don't let it take a
       // batch slot.
-      if (!hasUsableCoordinates(auction.lat, auction.lng) && !auction.address?.trim()) continue
+      const located = hasUsableCoordinates(auction.lat, auction.lng)
+      if (!located && !auction.address?.trim()) continue
       if (inScope(auction, options) && wantsLocationContext(auction)) {
-        candidates.push({ platform: auction.platform, externalId: auction.externalId, country: auction.country })
+        candidates.push({ platform: auction.platform, externalId: auction.externalId, country: auction.country, located })
       }
     }
   }
-  const batchKeys = orderByStaleness(candidates, staleness).slice(0, effectiveLimit * MISSING_POINT_SCAN_FACTOR)
+  const ordered = orderByStaleness(candidates, staleness)
+  const scanSize = effectiveLimit * MISSING_POINT_SCAN_FACTOR
+  const batchKeys = [
+    ...ordered.slice(0, scanSize),
+    ...ordered.slice(scanSize).filter((candidate) => candidate.located).slice(0, effectiveLimit),
+  ]
   const batchRecords = await readAuctionRecordsByKeys(batchKeys, { includePhotos: false })
   const batch = batchKeys.flatMap((candidate) => {
     const record = batchRecords.get(cacheKey(candidate.platform, candidate.externalId))
