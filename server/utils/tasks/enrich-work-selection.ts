@@ -14,13 +14,9 @@ import type { EnrichOptions } from './enrich-worker'
 
 const MAX_PHOTO_FAILURES = 3
 const PHOTO_FAILURE_RETRY_COOLDOWN_HOURS = 24
-const PHOTO_PIPELINE_VERSION = 4
-const KRONOFOGDEN_GALLERY_PHOTO_PIPELINE_VERSION = 5
-/** Forces a one-time rebuild of dga-ag photo sets after fixing the shared
- *  multi-lot catalog PDF bleeding every other lot's images into each
- *  auction's gallery (see excludeFromDocumentMining), and again since the
- *  crawler links the full-size photos instead of 370px previews. */
-const DGA_AG_PHOTO_PIPELINE_VERSION = 7
+// Bumping this re-mines every current auction's photos once. 7: cover-page
+// photos, pictures stored as strips, no more scan layers.
+const PHOTO_PIPELINE_VERSION = 7
 
 /** What the run-start eligibility check (and the EUR-conversion fallback) needs
  *  from a stored auction. The full record — extraction, photos, description —
@@ -146,12 +142,7 @@ export async function prepareEnrichWork({
       .map((att) => att.proxyUrl),
     ...(a.photoUrls ?? []),
   ]
-  const targetPhotoPipelineVersion = (a: Auction): number =>
-    a.platform === 'se-kronofogden' && (a.photoUrls?.length ?? 0) > 0
-      ? KRONOFOGDEN_GALLERY_PHOTO_PIPELINE_VERSION
-      : a.platform === 'dga-ag'
-        ? DGA_AG_PHOTO_PIPELINE_VERSION
-        : PHOTO_PIPELINE_VERSION
+  const targetPhotoPipelineVersion = (_a: Auction): number => PHOTO_PIPELINE_VERSION
   // Whether a locked-out listing (photoFailures >= MAX_PHOTO_FAILURES) or an
   // empty gallery (galleryMissing below) is past its cooldown and can retry
   // again — see PHOTO_FAILURE_RETRY_COOLDOWN_HOURS. A never-attempted timestamp (older

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Auction } from '~/types/auction'
 import { zvgPortalCrawler } from './index'
-import { parseGrundbuchLandAreaSqm } from './detail'
+import { parseGrundbuchLandAreaSqm } from './land-area'
 
 vi.mock('~/server/utils/fetch-archive', () => ({ archiveDetailCapture: vi.fn() }))
 

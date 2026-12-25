@@ -87,12 +87,16 @@ export function parseAuctionsHtml(html: string, landAbk: string, platformId: str
     const lageMatch = chunk.match(/<(?:b|strong)>([^<]+?)<!--Lage--->\s*:?\s*<\/(?:b|strong)>\s*([^<\n]+)/)
     if (lageMatch?.[1] && lageMatch[2]) {
       title = clean(lageMatch[1])
-      address = clean(lageMatch[2])
+      // Courts that don't know the postcode enter "00000", which misleads geocoding.
+      address = clean(lageMatch[2]).replace(/\b00000\s+/, '')
     }
 
     let marketValueEur: number | null = null
     let marketValueText: string | null = null
-    const vwMatch = chunk.match(/Verkehrswert in[\s\S]*?<(?:b|strong)>([\s\S]*?)<\/(?:b|strong)>/)
+    // The value cell runs up to the Termin row. Courts paste Word markup with
+    // nested <strong> and tables into it, so its first closing tag is not the end.
+    const vwMatch = chunk.match(/Verkehrswert in[\s\S]*?<(?:b|strong)>([\s\S]*?)(?=<TR[^>]*>\s*<TD[^>]*>\s*Termin\b)/i)
+      ?? chunk.match(/Verkehrswert in[\s\S]*?<(?:b|strong)>([\s\S]*?)<\/(?:b|strong)>/)
     if (vwMatch?.[1]) {
       const inner = vwMatch[1].replace(/<[^>]+>/g, ' ')
       marketValueText = clean(inner) || null

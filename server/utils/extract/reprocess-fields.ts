@@ -17,7 +17,8 @@ export function priorLlmFields(priorEntry: AuctionExtraction | undefined): LlmOw
     bathroomHasTub: priorEntry?.bathroomHasTub,
     bathroomHasShower: priorEntry?.bathroomHasShower,
     heating: priorEntry?.heating,
-    yearBuilt: priorEntry?.yearBuilt,
+    // Only when known: the text rules find a construction year as well.
+    ...(priorEntry?.yearBuilt != null ? { yearBuilt: priorEntry.yearBuilt } : {}),
     lastRenovationYear: priorEntry?.lastRenovationYear,
     renovationNotes: priorEntry?.renovationNotes,
     insights: priorEntry?.insights,
@@ -45,6 +46,7 @@ export function buildReprocessFields(
     rooms: auction.sourceRooms ?? rules.rooms,
     units: rules.units,
     securityDeposit: auction.sourceSecurityDeposit ?? rules.securityDeposit,
+    yearBuilt: rules.yearBuilt,
     ...priorLlmFields(documentSetChanged ? undefined : priorEntry),
   }
 }
@@ -56,7 +58,7 @@ const SOURCE_FIELDS = {
   rooms: 'sourceRooms',
 } as const satisfies Record<SizeField, keyof Auction>
 
-/** Brings areas and rooms of an existing extraction up to date with what the
+/** Brings areas, rooms and year built of an existing extraction up to date with what the
  *  crawler and the text rules find now, so a parser fix also reaches auctions
  *  the LLM has already analyzed. Only fills missing values, or replaces one
  *  that was copied from `previous`' source field when that field has changed.
@@ -75,18 +77,20 @@ export function refreshExtractionSizes(
   }
   const land = kept('landAreaSqm')
   const living = kept('livingAreaSqm')
-  const rules = land == null || living == null
+  const rules = land == null || living == null || extraction.yearBuilt == null
     ? extractByRules({ title: auction.title, description: auction.description })
     : null
   const landAreaSqm = land ?? auction.sourceLandAreaSqm ?? rules?.landAreaSqm ?? null
   const livingAreaSqm = living ?? auction.sourceLivingAreaSqm ?? rules?.livingAreaSqm ?? null
   const rooms = kept('rooms') ?? auction.sourceRooms ?? null
+  const yearBuilt = extraction.yearBuilt ?? rules?.yearBuilt ?? null
   if (
     landAreaSqm === (extraction.landAreaSqm ?? null) &&
     livingAreaSqm === (extraction.livingAreaSqm ?? null) &&
-    rooms === (extraction.rooms ?? null)
+    rooms === (extraction.rooms ?? null) &&
+    yearBuilt === (extraction.yearBuilt ?? null)
   ) return extraction
   const hasType = extraction.propertyType != null && extraction.propertyType !== 'sonstiges'
   const hasArea = landAreaSqm != null || livingAreaSqm != null
-  return { ...extraction, landAreaSqm, livingAreaSqm, rooms, confidence: hasType && hasArea ? 'high' : 'low' }
+  return { ...extraction, landAreaSqm, livingAreaSqm, rooms, yearBuilt, confidence: hasType && hasArea ? 'high' : 'low' }
 }

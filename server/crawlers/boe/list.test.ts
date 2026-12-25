@@ -35,6 +35,13 @@ function info(overrides: Partial<DetailInfo>): DetailInfo {
     tasacionText: null,
     valorSubastaText: null,
     anuncioBoeId: null,
+    conclusionText: null,
+    depositEur: null,
+    lotCount: 1,
+    attachments: [],
+    possession: null,
+    charges: null,
+    assetType: null,
     description: null,
     referenciaCatastral: null,
     address: null,
@@ -51,6 +58,9 @@ function auctionFields() {
     pdfUrl: null,
     pdfUrlUpstream: null,
     startingBid: null,
+    attachments: [],
+    auctionDateIso: null,
+    auctionDateText: null,
   }
 }
 

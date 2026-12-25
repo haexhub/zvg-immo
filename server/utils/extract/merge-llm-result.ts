@@ -6,9 +6,10 @@
 // falsified it via ruleCheck — see llm-schema.ts, which shows the LLM the
 // rules value and asks it to verify or falsify rather than guess blind, so a
 // plain independent LLM guess never silently overrides a value rules already
-// resolved. condition/features/yearBuilt/lastRenovationYear/renovationNotes/
+// resolved. condition/features/lastRenovationYear/renovationNotes/
 // insights/marketValueEur/marketValueText/biddingNotes are LLM-only and
-// always take the latest call's result. Pure function, no I/O — easy to
+// always take the latest call's result (yearBuilt too, but a null there keeps
+// the rules value). Pure function, no I/O — easy to
 // unit-test independently of any provider or cache.
 
 import type { PropertyType } from '~/lib/property-type'
@@ -230,7 +231,7 @@ export function mergeLlmResult(
     biddingNotes = llm.biddingNotes
     condition = llm.condition
     features = llm.features
-    yearBuilt = llm.yearBuilt
+    yearBuilt = llm.yearBuilt ?? yearBuilt
     lastRenovationYear = llm.lastRenovationYear
     renovationNotes = llm.renovationNotes
     insights = llm.insights

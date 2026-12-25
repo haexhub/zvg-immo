@@ -1,7 +1,30 @@
+const PARSER_OVERHAUL = '2026-12-25T11:12:00Z'
+
 /** Detail pages parsed before a platform's entry here miss fields the parser
  *  has learned since, so enrich fetches them once more. Set the entry to the
  *  time of the change when a detail parser starts returning more. */
-export const DETAIL_PARSER_EPOCHS: Readonly<Record<string, string>> = {}
+export const DETAIL_PARSER_EPOCHS: Readonly<Record<string, string>> = {
+  agi: PARSER_OVERHAUL,
+  'at-edikte': PARSER_OVERHAUL,
+  'ba-pravosudje': PARSER_OVERHAUL,
+  'bg-bcpea': PARSER_OVERHAUL,
+  'bg-zapori': PARSER_OVERHAUL,
+  boe: PARSER_OVERHAUL,
+  'ca-ontariotaxsales': PARSER_OVERHAUL,
+  'dga-ag': PARSER_OVERHAUL,
+  'gb-auctionhouse': PARSER_OVERHAUL,
+  'hu-mnv': PARSER_OVERHAUL,
+  kip: PARSER_OVERHAUL,
+  'lt-eaukcionai': PARSER_OVERHAUL,
+  'lv-eizsoles': PARSER_OVERHAUL,
+  'mv-zvgcom': PARSER_OVERHAUL,
+  'pl-komornik': PARSER_OVERHAUL,
+  'pt-eleiloes': PARSER_OVERHAUL,
+  'si-sodnedrazbe': PARSER_OVERHAUL,
+  'us-bid4assets': PARSER_OVERHAUL,
+  zvbawu: PARSER_OVERHAUL,
+  'zvg-portal': PARSER_OVERHAUL,
+}
 
 /** Whether a stored detail fetch predates the platform's last parser change. */
 export function detailParserOutdated(

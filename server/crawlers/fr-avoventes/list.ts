@@ -204,8 +204,8 @@ export function parseDetailPage(html: string): DetailInfo {
   // carries the type de bien ("Appartement", "Maison", …).
   const typeDeBien = clean($('.badge.badge-secondary').first().text()) || null
 
-  let rooms: number | null = null
-  let superficie: number | null = null
+  let rooms = null as number | null
+  let superficie = null as number | null
   $('span.font-weight-bold.h4').each((_i, el) => {
     const $el = $(el)
     // Values may group thousands with spaces ("1 200" m² plots) — strip them

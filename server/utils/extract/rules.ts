@@ -1,5 +1,5 @@
 import { classifyPropertyType, type PropertyType } from '~/lib/property-type'
-import { findLandAreaSqm, findLivingAreaSqm, findRooms, findUnits, parseAreaValue, parseLocaleNumber } from './sizes'
+import { findLandAreaSqm, findLivingAreaSqm, findRooms, findUnits, findYearBuilt, parseAreaValue, parseLocaleNumber } from './sizes'
 
 // Which area bucket an unlabeled "153.80 m²" in the title string belongs to,
 // by property type. Commercial/garage/sonstiges stay unassigned — their bare
@@ -45,6 +45,7 @@ export interface RulesExtraction {
   landAreaSqm: number | null
   rooms: number | null
   units: number | null
+  yearBuilt: number | null
   /** Explicit security-deposit amount, only when the announcement states an
    *  absolute figure next to the label (see findSecurityDepositEur). */
   securityDeposit: number | null
@@ -88,6 +89,7 @@ export function extractByRules(input: ExtractionInput): RulesExtraction {
   let landAreaSqm = findLandAreaSqm(text)
   const rooms = findRooms(text)
   const units = findUnits(text)
+  const yearBuilt = findYearBuilt(text)
 
   // Unlabeled fallback: many platforms put a bare area into the short title
   // string ("Stanovanje 13,50 m2", "Κατάστημα 153.80 τ.μ."). Without a label
@@ -111,6 +113,7 @@ export function extractByRules(input: ExtractionInput): RulesExtraction {
     landAreaSqm,
     rooms,
     units,
+    yearBuilt,
     securityDeposit,
   }
 }

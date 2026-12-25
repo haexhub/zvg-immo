@@ -25,6 +25,11 @@ export function parseGermanTimestamp(text: string): string | null {
   return `${y}-${mo}-${d}T${hh}:${mm}:00`
 }
 
+const EXPLANATION_RE =
+  /sicherheitsleistung|bietsicherheit|kassenzeichen|überweis|grundschuld|der wert eines|einzelwerte|hinweis/gi
+const LOT_START_RE = /(?=(?:\blfd\.?\s*Nr|\bObjekt\s*\d|\bNr\.\s*\d))/i
+const PART_OF_VALUE_RE = /\bdavon\b|\bbeinhaltet\b/i
+
 export function parseEuro(text: string): number | null {
   // Preserve portal block boundaries: they separate the individual lots from
   // an optional Gesamtwert. Removing whitespace here previously joined a
@@ -63,7 +68,18 @@ export function parseEuro(text: string): number | null {
   const proseTotal = lines.find((line) => /\bwobei\b.*\b(?:entfallen|aufgeteilt)\b/i.test(line))
   if (proseTotal) return aggregateMarketValue([], valuesIn(proseTotal)[0])
 
-  return aggregateMarketValue(lines.flatMap(valuesIn))
+  // What follows the values explains them (deposit, encumbrances, per-share
+  // breakdown), and "davon …" breaks one lot's value down: neither is added on top.
+  const joined = lines.join('\n')
+  const cut = [...joined.matchAll(EXPLANATION_RE)].find((m) => valuesIn(joined.slice(0, m.index)).length > 0)
+  const valueLines = joined
+    .slice(0, cut?.index)
+    .split(LOT_START_RE)
+    .flatMap((lot) => lot.split(PART_OF_VALUE_RE)[0]!.split('\n'))
+  const sum = valueLines.join(' ').match(/\bzusammen\s*:?\s*(\d{1,3}(?:\.\d{3})*,\d{2})/i)
+  if (sum) return aggregateMarketValue([], valuesIn(`${sum[1]} €`)[0])
+
+  return aggregateMarketValue(valueLines.flatMap(valuesIn))
 }
 
 export function parseFileSize(text: string): number | null {

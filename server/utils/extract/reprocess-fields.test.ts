@@ -35,6 +35,13 @@ describe('refreshExtractionSizes', () => {
     expect(refreshExtractionSizes(auction({ sourceLandAreaSqm: 422, sourceLivingAreaSqm: 130, sourceRooms: 5 }), prior)).toBe(prior)
   })
 
+  it('adds a year built the text states, but keeps a known one', () => {
+    const text = auction({ description: 'Baujahr 1965' })
+    expect(refreshExtractionSizes(text, extraction()).yearBuilt).toBe(1965)
+    const prior = extraction({ yearBuilt: 1970 })
+    expect(refreshExtractionSizes(text, prior)).toBe(prior)
+  })
+
   it('does not bring back a room count that exists only in the text', () => {
     const prior = extraction()
     expect(refreshExtractionSizes(auction({ description: '4 Zimmer' }), prior)).toBe(prior)
