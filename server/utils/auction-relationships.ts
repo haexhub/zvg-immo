@@ -4,6 +4,7 @@
 
 import type { Pool, PoolClient } from 'pg'
 import { getPool } from './db'
+import { redactAffectedPersonNames } from './public-auction-redaction'
 
 export type AuctionRelationshipKind = 'same_proceeding' | 'same_address'
 export type AuctionRelationshipConfidence = 'high' | 'medium'
@@ -295,8 +296,8 @@ export async function readAuctionRelationships(platform: string, externalId: str
       region: row.region,
       authority: row.authority,
       caseNumber: row.case_number,
-      title: row.title,
-      address: row.address,
+      title: redactAffectedPersonNames(row.title) ?? null,
+      address: redactAffectedPersonNames(row.address) ?? null,
       auctionDateIso: iso(row.auction_date_iso),
       auctionDateText: row.auction_date_text,
       marketValueEur: number(row.market_value_eur),
