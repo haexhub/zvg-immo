@@ -8,7 +8,7 @@
 
 1. **Given** das dunkle Design, **Then** nutzen Achsen, Gitter, Legende und Tooltip der drei Diagramme (Klima, Tagesstatus, KI-Kosten) dunkle Flächen- und helle Textfarben.
 2. **Given** ein offenes Diagramm, **When** das Design wechselt, **Then** zeichnet es sich ohne Neuladen um.
-3. **Given** der Tagesstatus, **Then** hat jeder Zustand dieselbe Farbe wie im Statusbalken der Länderseiten.
+3. **Given** der Tagesstatus, **Then** nutzt jeder Zustand denselben Token wie der Statusbalken der Länderseiten („open“ als Linie voll deckend).
 
 ## Requirements
 

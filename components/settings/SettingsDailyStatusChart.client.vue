@@ -23,7 +23,7 @@ const { locale, t } = useI18n()
 ChartJS.register(CategoryScale, LineController, LineElement, LinearScale, PointElement, Tooltip, Legend)
 
 const colors = useChartColors()
-// The same colour per state as SettingsStatusBar.
+// Same token per state as SettingsStatusBar; its half-transparent "open" stays solid here so the line is visible.
 const series = ['done', 'pending', 'open', 'error'] as const
 
 const visibleSeries = computed(() => props.status === 'all'
