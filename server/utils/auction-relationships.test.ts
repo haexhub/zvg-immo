@@ -115,6 +115,20 @@ describe('auction relationships', () => {
     expect(release).toHaveBeenCalledOnce()
   })
 
+  it('redacts affected persons in the title and address of a related auction', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{
+      platform: 'kip', external_id: '1', title: 'Haus, Schuldner Hans Müller', address: 'Eigentümer: Hans Müller, Ort 1',
+      auction_date_iso: null, market_value_eur: null,
+    }] })
+    dbMock.pool = { connect: vi.fn() }
+    Object.assign(dbMock.pool, { query })
+
+    const [related] = await readAuctionRelationships('zvg-portal', '7265')
+
+    expect(JSON.stringify(related)).not.toContain('Müller')
+    expect(related!.title).toContain('Haus, Schuldner')
+  })
+
   it('returns no related auctions when the relationship read fails', async () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const query = vi.fn().mockRejectedValue(new Error('database unavailable'))

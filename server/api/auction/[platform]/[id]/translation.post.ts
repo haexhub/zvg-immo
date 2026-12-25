@@ -13,6 +13,7 @@ import { readAuctionRecord } from '~/server/utils/auction-record'
 import { isSafePathSegment } from '~/server/utils/path-segment'
 import { getPool } from '~/server/utils/db'
 import { publicError } from '~/server/utils/public-error'
+import { redactTranslationForPublication } from '~/server/utils/public-auction-redaction'
 import {
   claimAuctionTranslation,
   completeAuctionTranslation,
@@ -46,6 +47,10 @@ const inflight = new Map<string, Promise<TranslationResult>>()
 const MAX_INFLIGHT = 4
 const TRANSLATION_RATE_LIMIT = { max: 30, windowMs: 60 * 60 * 1000, maxKeys: 10_000 }
 const translationRateLimit = createInMemoryRateLimitState()
+
+function publishTranslation(translation: TranslationResult) {
+  return { ...redactTranslationForPublication(translation), translated: true }
+}
 
 export default defineEventHandler(async (event) => {
   const platform = String(event.context.params?.platform ?? '')
@@ -100,14 +105,13 @@ export default defineEventHandler(async (event) => {
   const stored = await readAuctionTranslation(db, platform, id, detailsVersion, targetLang)
   if (stored?.status === 'completed' && stored.contentHash === contentHash) {
     setResponseHeader(event, 'x-zvg-translation-cache', 'hit')
-    return {
+    return publishTranslation({
       title: stored.title,
       address: stored.address,
       description: stored.description,
       documentSummary: stored.documentSummary,
       extractionTexts: stored.extractionTexts,
-      translated: true,
-    }
+    })
   }
   // A failed attempt is served as its error until the retry window opens; a
   // pending claim blocks until its lease expires. Both then fall through to
@@ -140,7 +144,7 @@ export default defineEventHandler(async (event) => {
       return null
     }
     if (existing) {
-      return { ...(await existing), translated: true }
+      return publishTranslation(await existing)
     }
     throw createError({ statusCode: 409, statusMessage: 'Übersetzung läuft bereits' })
   }
@@ -152,7 +156,7 @@ export default defineEventHandler(async (event) => {
   }
   if (existing) {
     setResponseHeader(event, 'x-zvg-translation-cache', 'inflight')
-    return { ...(await existing), translated: true }
+    return publishTranslation(await existing)
   }
   if (inflight.size >= MAX_INFLIGHT) {
     throw createError({ statusCode: 429, statusMessage: 'translation generation busy, retry shortly' })
@@ -244,7 +248,7 @@ export default defineEventHandler(async (event) => {
 
   inflight.set(inflightKey, gen)
   try {
-    return { ...(await gen), translated: true }
+    return publishTranslation(await gen)
   } finally {
     inflight.delete(inflightKey)
   }

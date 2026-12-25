@@ -6,6 +6,7 @@
 // extractions and cached translations.
 
 import type { Auction, AuctionExtraction, AuctionInsights, PlanningNotes } from '~/types/auction'
+import type { TranslationResult } from './extract/text-llm'
 
 const REDACTED_PERSON = '[anonymisiert]'
 
@@ -113,6 +114,17 @@ export function redactAuctionForPublication(auction: Auction): PublicAuctionReda
   }
 
   return { auction: publicAuction, redacted }
+}
+
+/**
+ * Same guard for a translation. The source text is redacted before the LLM sees
+ * it, but only for roles named in German or English; a Polish "dłużnik Jan
+ * Kowalski" passes and becomes recognizable once it reads "Schuldner …".
+ */
+export function redactTranslationForPublication(translation: TranslationResult): TranslationResult {
+  return JSON.parse(JSON.stringify(translation), (_key, value: unknown) =>
+    typeof value === 'string' ? redactAffectedPersonNames(value) : value,
+  ) as TranslationResult
 }
 
 function redactInsights(
