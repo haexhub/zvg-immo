@@ -104,7 +104,7 @@ Fotos, die eine Quelle als `data:`-URL einbettet (`pl-komornik`), dienen nur der
 
 ## Marktwert bei Startpreis-Plattformen
 
-`bg-bcpea`, `bg-zapori`, `ee-oksjonikeskus`, `fi-huutokaupat`, `gr-eauction24` und `lt-eaukcionai` (`LIST_PRICE_ONLY_PLATFORMS`) veröffentlichen nur den Startpreis: der Crawler setzt `startingBid`, nie einen Marktwert. Der Marktwert kommt allein aus dem Gutachten (LLM, `list-price-market-value.ts`); ohne Verkehrswert bleibt er leer. Ältere Zeilen mit Startpreis als Marktwert werden beim Lesen bereinigt; die direkten SQL-Lesepfade (Suche, Liste der Daten-API) zeigen sie korrekt erst nach dem nächsten Crawl.
+`agi`, `bg-bcpea`, `bg-zapori`, `dga-ag`, `ee-oksjonikeskus`, `fi-huutokaupat`, `fr-avoventes`, `fr-licitor`, `gr-eauction24` und `lt-eaukcionai` (`LIST_PRICE_ONLY_PLATFORMS`) veröffentlichen nur den Startpreis: der Crawler setzt `startingBid`, nie einen Marktwert. Der Marktwert kommt allein aus dem Gutachten (LLM, `list-price-market-value.ts`); ohne Verkehrswert bleibt er leer. Ältere Zeilen mit Startpreis als Marktwert werden beim Lesen bereinigt; die direkten SQL-Lesepfade (Suche, Liste der Daten-API) zeigen sie korrekt erst nach dem nächsten Crawl.
 
 ## Gescannte Gutachten (kein Textlayer)
 
@@ -153,7 +153,9 @@ Portal echte Zeitpunkte liefert, rechnen mit `toAuctionWallClock` um, Anzeige im
 gilt bis zum Ende seines Tages. Liefert ein Scope nach mindestens 20 Listings plötzlich 0,
 zählt der Crawl nicht als erfolgreich (`IMPLAUSIBLE_DROP_TO_ZERO`, `crawl-state.ts`): die
 Zeilen bleiben sichtbar. Geglaubt wird die 0 erst bei einem weiteren 0-Crawl mehr als 7 Tage
-nach dem letzten Erfolg; datierte Auktionen laufen unabhängig davon mit ihrem Termin ab. Zeilen ohne `crawl_region`
+nach dem letzten Erfolg; datierte Auktionen laufen unabhängig davon mit ihrem Termin ab. `bg-alo` (private
+Anzeigen ohne Termin) verschwindet zusätzlich, wenn 14 Tage lang kein Crawl die Anzeige bestätigt
+hat, auch bei nicht erreichbarem Portal. Zeilen ohne `crawl_region`
 laufen ab, sobald jeder Scope ihrer Plattform im Land danach erfolgreich lief.
 `pages/search.vue` pollt nur den Cache-Fortschritt und bricht einen laufenden
 Poll beim Stoppen ab. Detail-Reads für `location_enrichment` sind per

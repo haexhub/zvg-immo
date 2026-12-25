@@ -102,7 +102,6 @@ interface ListItem {
   title: string | null
   address: string | null
   priceEur: number | null
-  priceText: string | null
   auctionDateIso: string | null
   auctionDateText: string | null
 }
@@ -147,7 +146,6 @@ function parseListPage(html: string): { items: ListItem[]; rawCount: number; tot
       // Drop the trailing ", France" — every row is French, it's just noise.
       address: address ? address.replace(/,?\s*France\.?\s*$/i, '') : null,
       priceEur: priceText ? parseEurAmount(`${priceText} €`) : null,
-      priceText: priceText ? `${priceText} €` : null,
       auctionDateIso: parseFrDateTime(auctionDateText),
       auctionDateText,
     })
@@ -312,8 +310,10 @@ function mapItem(item: ListItem, detail: DetailInfo | null, platformId: string):
     authority: '',
     title: item.title,
     address: item.address,
-    marketValueEur: item.priceEur,
-    marketValueText: item.priceText,
+    // "Mise à prix" is the starting price, not a valuation.
+    marketValueEur: null,
+    marketValueText: null,
+    startingBid: item.priceEur,
     auctionDateIso: item.auctionDateIso,
     auctionDateText: item.auctionDateText,
     cancelled: false,

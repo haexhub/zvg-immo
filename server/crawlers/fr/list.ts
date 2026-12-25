@@ -37,7 +37,6 @@ interface ListItem {
   title: string | null
   descSnippet: string | null
   priceEur: number | null
-  priceText: string | null
 }
 
 interface ListPage {
@@ -87,7 +86,6 @@ function parseListPage(html: string): ListPage {
       title: clean($a.find('.Description .Name').first().text()) || null,
       descSnippet: clean($a.find('.Description .Text').first().text()) || null,
       priceEur: parseEurAmount(priceText),
-      priceText,
     })
   })
 
@@ -141,8 +139,7 @@ interface DetailInfo {
   auctionDateText: string | null
   title: string | null
   description: string | null
-  marketValueEur: number | null
-  marketValueText: string | null
+  startingBid: number | null
   address: string | null
   photos: string[]
   attachments: Attachment[]
@@ -215,16 +212,14 @@ function parseDetailPage(html: string, href: string): DetailInfo {
     sizeInput.push({ title, text: desc })
   })
 
-  const priceTexts: string[] = []
   const lotValues: number[] = []
   $('.AddressBlock .Lot h3').each((_i, el) => {
     const text = clean($(el).text())
     if (!text) return
-    priceTexts.push(text)
     const amount = parseEurAmount(text)
     if (amount != null) lotValues.push(amount)
   })
-  const marketValueEur = aggregateMarketValue(lotValues)
+  const startingBid = aggregateMarketValue(lotValues)
 
   const visits = clean($('.AddressBlock .Visits').first().text()) || null
   const description = [...lotTexts, visits].filter(Boolean).join('\n') || null
@@ -254,8 +249,7 @@ function parseDetailPage(html: string, href: string): DetailInfo {
     auctionDateText,
     title: titles.join('; ') || null,
     description,
-    marketValueEur,
-    marketValueText: priceTexts.join('; ') || null,
+    startingBid,
     address,
     photos,
     attachments: parseAttachments($),
@@ -312,8 +306,10 @@ function mapItem(item: ListItem, detail: DetailInfo | null, platformId: string):
     authority: detail?.authority ?? 'Licitor',
     title: detail?.title ?? item.title,
     address: detail?.address ?? item.city,
-    marketValueEur: detail?.marketValueEur ?? item.priceEur,
-    marketValueText: detail?.marketValueText ?? item.priceText,
+    // "Mise à prix" is the starting price, not a valuation.
+    marketValueEur: null,
+    marketValueText: null,
+    startingBid: detail?.startingBid ?? item.priceEur,
     auctionDateIso: detail?.auctionDateIso ?? null,
     auctionDateText: detail?.auctionDateText ?? null,
     cancelled: false,

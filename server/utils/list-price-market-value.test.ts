@@ -31,7 +31,7 @@ describe('sanitizeStoredMarketValue', () => {
   })
 
   it('leaves other platforms alone', () => {
-    const a = auction({ platform: 'dga-ag' })
+    const a = auction({ platform: 'zvg-portal' })
     sanitizeStoredMarketValue(a, null)
     expect(a.marketValueEur).toBe(460.8)
   })
