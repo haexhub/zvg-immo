@@ -144,7 +144,8 @@ Portal echte Zeitpunkte liefert, rechnen mit `toAuctionWallClock` um, Anzeige im
 `formatAuctionDate`. Verglichen wird mit der Ortszeit des Landes; ein Termin ohne Uhrzeit
 gilt bis zum Ende seines Tages. Liefert ein Scope nach mindestens 20 Listings plötzlich 0,
 zählt der Crawl nicht als erfolgreich (`IMPLAUSIBLE_DROP_TO_ZERO`, `crawl-state.ts`): die
-Zeilen bleiben sichtbar, bis der Scope 7 Tage ohne Erfolg ist. Zeilen ohne `crawl_region`
+Zeilen bleiben sichtbar. Geglaubt wird die 0 erst bei einem weiteren 0-Crawl mehr als 7 Tage
+nach dem letzten Erfolg; datierte Auktionen laufen unabhängig davon mit ihrem Termin ab. Zeilen ohne `crawl_region`
 laufen ab, sobald jeder Scope ihrer Plattform im Land danach erfolgreich lief.
 `pages/search.vue` pollt nur den Cache-Fortschritt und bricht einen laufenden
 Poll beim Stoppen ab. Detail-Reads für `location_enrichment` sind per
