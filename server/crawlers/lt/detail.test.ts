@@ -3,28 +3,59 @@ import type { Auction } from '~/types/auction'
 import { parseDetailPage, enrichOne } from './detail'
 import { parseLtArea } from './text'
 
-/** Trimmed-down auction.do markup (verified against live ids 333292/331902). */
-const PLOT_FIXTURE = `
-<ul class="info">
-  <li><span class="left">Parduodamo turto vieta:</span><span class="right">
-    <a href="https://www.eaukcionai.lt/evs/pages/map/photo.jpg?mapObjectId=1261636&amp;mapScale=1000"
-       rel="galleryMapPhotos" class="url fancybox-map fancybox.image hidden">Žemėlapis</a>
-  </span></li>
-  <li><span class="left">Bendras turto plotas:</span><span class="right">13&#32; a.&#32; (0,13 &#32;ha.)</span></li>
-  <li><span class="left">Turto potipis:</span><span class="right">Sklypai</span></li>
-  <li><span class="left">Aprašymas:</span><span class="right">Parduodamas 0.13 ha žemės sklypas, esantis Ignalinos r.sav., Rimšė.
-Daikto pagrindinė naudojimo paskirtis:Žemės ūkio</span></li>
-</ul>`
+/** Trimmed-down auction.do markup (live ids 343408, 342470, 342917). */
+const li = (label: string, value: string) =>
+  `<li><span class="left">\n\t${label}:</span><span class="right">${value}</span></li>`
 
-const FLAT_FIXTURE = `
-<ul class="info">
-  <li><span class="left">Bendras turto plotas:</span><span class="right">10,68&#32; kv. m</span></li>
-  <li><span class="left">Turto potipis:</span><span class="right">Patalpos/Butai</span></li>
-  <li><span class="left">Aprašymas:</span><span class="right">Parduodamos sandėliavimo patalpos.</span></li>
-</ul>
-<a href="/evap-image/image/331902/889118/hd" class="fancybox-gallery fancybox.image" rel="gallery422440">1</a>
-<a href="/evap-image/image/331902/889119/hd" class="fancybox-gallery fancybox.image" rel="gallery422440">2</a>
-<a href="/evap-image/image/331902/889118/hd" class="fancybox-gallery fancybox.image" rel="gallery422440">dup</a>`
+function asset(kind: string, rows: [string, string][], images: number[] = []): string {
+  return `<div class="product_desc"><h2>\n Parduodamas turtas: ${kind}\n</h2>
+    <div class="gallery">
+      <a href="/evs/pages/map/photo.jpg?mapObjectId=1" class="url fancybox-map fancybox.image hidden">Žemėlapis</a>
+      ${images.map((i) => `<a href="/evap-image/image/331902/${i}/hd" class="fancybox-gallery fancybox.image">1</a>`).join('')}
+    </div><ul class="list">${rows.map(([l, v]) => li(l, v)).join('')}</ul></div>`
+}
+
+const HOUSE_FIXTURE = `
+<ul class="list">${li('Garantinis įnašas', '17 733 Eur')}${li('Apie objektą', '<p>Parduodamas namas su sklypu.</p><p>Namo statybos metai – 1951 m.</p>')}</ul>
+${asset(
+  'Gyvenamas namas',
+  [
+    ['Parduodama turto dalis', '1/1'],
+    ['Kambarių/patalpų skaičius', '4'],
+    ['Bendras turto plotas', '145,77&#32;\n kv. m'],
+    ['Parduodamo turto dalies plotas', '145,77&#32; kv. m'],
+    ['Turto potipis', 'Pastatai'],
+    ['Aprašymas', '<p>Gyvenamasis namas.</p>'],
+    ['Adresas', 'Kauno r. sav. Tauralaukio k. Kaimynų g. 15'],
+  ],
+  [889118, 889119, 889118],
+)}
+${asset('Žemės sklypas', [
+  ['Parduodama turto dalis', '1/1'],
+  ['Bendras turto plotas', '6,69&#32; a.&#32; (0,07 &#32;ha.)'],
+  ['Parduodamo turto dalies plotas', '6,69&#32; a.&#32; (0,07 &#32;ha.)'],
+  ['Turto potipis', 'Sklypai'],
+])}
+<a class="margin-right-sm file-viewer-link" href="/evs/pages/auctionFiles/21914" title="NT Registras.pdf"> NT Registras.pdf</a>`
+
+const SHARE_FIXTURE = `
+${asset('Žemės sklypas', [
+  ['Parduodama turto dalis', '1/3'],
+  ['Bendras turto plotas', '6 a. (0,06 ha.)'],
+  ['Parduodamo turto dalies plotas', '2 a. (0,02 ha.)'],
+  ['Turto potipis', 'Sklypai'],
+])}
+${asset('Sodo pastatas', [
+  ['Parduodama turto dalis', '1/3'],
+  ['Bendras turto plotas', '72,97 kv. m'],
+  ['Parduodamo turto dalies plotas', '24,32 kv. m'],
+  ['Turto potipis', 'Pastatai'],
+])}
+${asset('Šiltnamis', [
+  ['Parduodama turto dalis', '1/3'],
+  ['Užstatytas plotas', '36 kv. m'],
+  ['Turto potipis', 'Pastatai'],
+])}`
 
 function makeAuction(overrides: Partial<Auction> = {}): Auction {
   return {
@@ -82,47 +113,44 @@ describe('parseLtArea', () => {
 })
 
 describe('parseDetailPage', () => {
-  it('extracts description, area, subtype and skips the map placeholder gallery', () => {
-    const d = parseDetailPage(PLOT_FIXTURE)
-    expect(d.beschreibung).toBe(
-      'Parduodamas 0.13 ha žemės sklypas, esantis Ignalinos r.sav., Rimšė.\nDaikto pagrindinė naudojimo paskirtis:Žemės ūkio',
-    )
-    expect(d.areaRaw).toBe('13 a. (0,13 ha.)')
-    expect(d.areaSqm).toBe(1300)
-    expect(d.potipis).toBe('Sklypai')
-    expect(d.photoUrls).toEqual([])
-  })
-
-  it('collects deduped absolute gallery photo urls', () => {
-    const d = parseDetailPage(FLAT_FIXTURE)
+  it('reads every asset of the lot, the deposit, documents and gallery', () => {
+    const d = parseDetailPage(HOUSE_FIXTURE)
+    expect(d.assets.map((a) => a.kind)).toEqual(['Gyvenamas namas', 'Žemės sklypas'])
+    expect(d.deposit).toBe(17733)
+    expect(d.about).toBe('Parduodamas namas su sklypu.\nNamo statybos metai – 1951 m.')
+    expect(d.documents).toEqual([
+      { fileId: '21914', filename: 'NT Registras.pdf', url: 'https://www.eaukcionai.lt/evs/pages/auctionFiles/21914' },
+    ])
     expect(d.photoUrls).toEqual([
       'https://www.eaukcionai.lt/evap-image/image/331902/889118/hd',
       'https://www.eaukcionai.lt/evap-image/image/331902/889119/hd',
     ])
-    expect(d.areaSqm).toBe(10.68)
   })
 })
 
 describe('enrichOne', () => {
-  it('fills beschreibung and land area for a plot', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(PLOT_FIXTURE)))
+  it('takes living area, rooms and land from the matching assets', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(HOUSE_FIXTURE)))
     const a = makeAuction()
     await enrichOne(a)
-    expect(a.description).toContain('Parduodamas 0.13 ha žemės sklypas')
-    expect(a.sourceLandAreaSqm).toBe(1300)
-    expect(a.sourceLivingAreaSqm).toBeUndefined()
-    expect(a.photoUrls).toBeUndefined()
-    expect(a.photoCount).toBe(0)
+    expect(a.sourceLivingAreaSqm).toBe(145.77)
+    expect(a.sourceRooms).toBe(4)
+    expect(a.sourceLandAreaSqm).toBe(669)
+    expect(a.sourceSecurityDeposit).toBe(17733)
+    expect(a.address).toBe('Kauno r. sav. Tauralaukio k. Kaimynų g. 15')
+    expect(a.description).toContain('Namo statybos metai – 1951 m.')
+    expect(a.description).toContain('Gyvenamasis namas.')
+    expect(a.attachments).toHaveLength(1)
+    expect(a.photoCount).toBe(2)
   })
 
-  it('fills living area and photos for a flat/premises lot', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(FLAT_FIXTURE)))
-    const a = makeAuction({ title: 'Sandėliavimo patalpos' })
+  it('uses the share area for a plot share and leaves floor area empty', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(SHARE_FIXTURE)))
+    const a = makeAuction()
     await enrichOne(a)
-    expect(a.sourceLivingAreaSqm).toBe(10.68)
-    expect(a.sourceLandAreaSqm).toBeUndefined()
-    expect(a.photoUrls).toHaveLength(2)
-    expect(a.photoCount).toBe(2)
+    expect(a.sourceLandAreaSqm).toBe(200)
+    expect(a.sourceLivingAreaSqm).toBeNull()
+    expect(a.photoUrls).toBeUndefined()
   })
 
   it('throws on upstream errors so the enrich task retries', async () => {

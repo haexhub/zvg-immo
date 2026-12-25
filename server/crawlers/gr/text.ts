@@ -20,7 +20,3 @@ export function parseGrDateTime(
 export function parseGrPrice(raw: number | null | undefined): number | null {
   return raw != null && raw > 0 ? raw : null
 }
-
-export function formatGrPrice(value: number | null): string | null {
-  return value != null ? `${value.toLocaleString('de-DE', { maximumFractionDigits: 0 })} €` : null
-}

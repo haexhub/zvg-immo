@@ -2,6 +2,7 @@ import { load } from 'cheerio'
 import type { Auction } from '~/types/auction'
 import { LV_BASE, COUNTRY, UA, FILTER_BODY, MAX_LIST_PAGES } from './constants'
 import { clean, parseLvPrice, cellText, parseLvDateTime, htmlToText } from './text'
+import { parseLvNotice } from './facts'
 
 function mergeCookies(existing: string, setCookieHeaders: string[]): string {
   const jar = new Map<string, string>(
@@ -83,6 +84,8 @@ function parseListPage(html: string, platformId: string): Auction[] {
           .join('\n\n') || null
       : null
 
+    const facts = parseLvNotice(description)
+
     auctions.push({
       platform: platformId,
       country: COUNTRY,
@@ -90,10 +93,16 @@ function parseListPage(html: string, platformId: string): Auction[] {
       externalId: uuid,
       caseNumber: '',
       authority: bailiff ?? '',
-      title: null,
+      // The portal names a lot only by its address; the notice says what it is.
+      title: facts.kind,
       address,
       marketValueEur: parseLvPrice(marketValueText),
       marketValueText,
+      startingBid: parseLvPrice(startPriceText),
+      currency: 'EUR',
+      sourceLivingAreaSqm: facts.livingAreaSqm,
+      sourceLandAreaSqm: facts.landAreaSqm,
+      sourceRooms: facts.rooms,
       auctionDateIso,
       auctionDateText: auctionDateText ?? (startRaw ? `Beginn: ${startRaw}` : null),
       cancelled: !state.toLowerCase().includes('notiek'),

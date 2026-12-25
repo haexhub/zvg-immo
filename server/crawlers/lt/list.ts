@@ -53,8 +53,11 @@ function parsePage(html: string, platformId: string): { auctions: Auction[]; has
       authority: '',
       title,
       address,
-      marketValueEur: priceEur,
-      marketValueText: priceEur != null ? `${priceEur.toLocaleString('de-DE')} €` : null,
+      // The portal publishes only the starting price, never a valuation.
+      marketValueEur: null,
+      marketValueText: null,
+      startingBid: priceEur,
+      currency: 'EUR',
       auctionDateIso: parseLtDate(terminRaw),
       auctionDateText: terminRaw || null,
       cancelled: false,

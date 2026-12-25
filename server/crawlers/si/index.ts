@@ -2,6 +2,7 @@ import type { CrawlResult } from '~/types/auction'
 import { createCrawlResult, type CrawlOptions, type PlatformCrawler } from '../types'
 import { PLATFORM_ID, SI_BASE, COUNTRY, SI_REGIONS } from './constants'
 import { fetchAllListings } from './list'
+import { enrichOne } from './detail'
 
 async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
   const { auctions, total, complete } = await fetchAllListings(PLATFORM_ID)
@@ -23,4 +24,5 @@ export const sodneDrazbeCrawler: PlatformCrawler = {
   country: COUNTRY,
   regions: SI_REGIONS,
   crawl,
+  enrichOne,
 }
