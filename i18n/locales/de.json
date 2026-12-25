@@ -97,6 +97,8 @@
     "loadingLocations": "Lade Standorte …",
     "initialLoadHint": "Erstaufruf kann mehrere Minuten dauern (alle registrierten Quellen parallel)",
     "noResults": "Keine Termine entsprechen den Filtern.",
+    "loadError": "Die Suche konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
     "noPhoto": "Kein Foto",
     "openPhotos": "{count} Foto{plural} öffnen",
     "cancelledBadge": "Aufgehoben",
@@ -1549,6 +1551,17 @@
     "daysUntilPayment": "Tage bis Zahlung",
     "totalAncillaryCosts": "Gesamt-Erwerbsnebenkosten",
     "totalCosts": "Gesamtkosten (Bargebot + Nebenkosten)",
+    "items": {
+      "grunderwerbsteuer": "Grunderwerbsteuer",
+      "gerichtskosten": "Gerichtskosten (Zuschlagsbeschluss)",
+      "grundbuchkosten": "Grundbuchkosten (Eigentumsumschreibung)",
+      "zinsen": "Zinsen ab Zuschlag (§ 49 ZVG, 4 % p.a.)",
+      "maklerprovision": "Maklerprovision",
+      "notarkosten": "Notarkosten"
+    },
+    "taxNote": "{rate} ({state})",
+    "daysNote": "{count} Tag | {count} Tage",
+    "notApplicableNote": "entfällt bei ZVG — kein Kaufvertrag nötig",
     "disclaimer": "Kein Kaufvertrag nötig bei einer Zwangsversteigerung — daher entfallen Maklerprovision und Notarkosten, anders als beim freihändigen Kauf."
   },
   "lawyerContact": {

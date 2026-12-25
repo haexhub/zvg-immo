@@ -4,7 +4,7 @@
 // nicht-interaktive "Erwerbsgebühren"-Card, die dieselbe Kostenaufstellung
 // nur mit fixen Annahmen zeigte). Rein client-seitig — ruft nur die pure
 // Funktion aus lib/auction-costs.ts auf.
-import { BUNDESLAENDER, bundeslandFromRegion, calculateAuctionCosts, formatEur as formatEurWithLocale, type Bundesland } from '~/lib/auction-costs'
+import { BUNDESLAENDER, bundeslandFromRegion, calculateAuctionCosts, formatEur as formatEurWithLocale, type AuctionCostItem, type Bundesland } from '~/lib/auction-costs'
 
 const props = defineProps<{
   /** Startwert fürs Bargebot-Feld — der tatsächliche Verkehrswert der Auktion. */
@@ -30,6 +30,16 @@ const result = computed(() =>
 
 function formatEur(n: number): string {
   return formatEurWithLocale(n, intlLocale.value)
+}
+
+function itemNote(key: AuctionCostItem['key']): string | null {
+  if (key === 'grunderwerbsteuer') {
+    const rate = result.value.grunderwerbsteuerSatz.toLocaleString(intlLocale.value, { style: 'percent', maximumFractionDigits: 1 })
+    return t('costCalculator.taxNote', { rate, state: result.value.bundesland })
+  }
+  if (key === 'zinsen') return t('costCalculator.daysNote', Math.max(0, tageBisZahlung.value || 0))
+  if (key === 'maklerprovision' || key === 'notarkosten') return t('costCalculator.notApplicableNote')
+  return null
 }
 </script>
 
@@ -72,10 +82,10 @@ function formatEur(n: number): string {
     </div>
 
     <dl class="mt-5 divide-y divide-border text-sm">
-      <div v-for="item in result.items" :key="item.label" class="flex items-center justify-between gap-4 py-2">
+      <div v-for="item in result.items" :key="item.key" class="flex items-center justify-between gap-4 py-2">
         <div>
-          <dt class="font-medium">{{ item.label }}</dt>
-          <dd v-if="item.note" class="text-xs text-muted-foreground">{{ item.note }}</dd>
+          <dt class="font-medium">{{ t(`costCalculator.items.${item.key}`) }}</dt>
+          <dd v-if="itemNote(item.key)" class="text-xs text-muted-foreground">{{ itemNote(item.key) }}</dd>
         </div>
         <dd class="tabular-nums font-medium shrink-0">{{ formatEur(item.amountEur) }}</dd>
       </div>

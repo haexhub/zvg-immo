@@ -8,6 +8,8 @@ const props = defineProps<{
   totalCount: number
   canLoadMore: boolean
   pending: boolean
+  /** The search itself failed, as opposed to finding nothing. */
+  failed: boolean
   watchlistIds: Map<string, string>
   activeAuctionKey?: string | null
   scrollTargetKey?: string | null
@@ -23,6 +25,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'toggle-watchlist', auction: AuctionSummary): void
   (e: 'load-more'): void
+  (e: 'retry'): void
   (e: 'bounds-change', bounds: { north: number; south: number; east: number; west: number }): void
   (e: 'view-change', view: { lat: number; lng: number; zoom: number }): void
   (e: 'auction-hover', key: string | null): void
@@ -46,11 +49,13 @@ const auctionSummaries = computed(() => new Map(props.auctions.map((a) => [aucti
         :total-count="totalCount"
         :can-load-more="canLoadMore"
         :pending="pending"
+        :failed="failed"
         :watchlist-ids="watchlistIds"
         :active-auction-key="activeAuctionKey"
         :scroll-target-key="scrollTargetKey"
         @toggle-watchlist="emit('toggle-watchlist', $event)"
         @load-more="emit('load-more')"
+        @retry="emit('retry')"
         @auction-hover="emit('auction-hover', $event)"
       />
     </TabsContent>
