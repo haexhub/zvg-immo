@@ -20,11 +20,11 @@ export function useLocationContextLabels() {
   }
 
   function locationQualityClass(verdict: string): string {
-    if (verdict === 'excellent' || verdict === 'good') return 'border-emerald-200 bg-emerald-50 text-emerald-700'
-    if (verdict === 'average') return 'border-sky-200 bg-sky-50 text-sky-700'
-    if (verdict === 'weak') return 'border-amber-200 bg-amber-50 text-amber-700'
+    if (verdict === 'excellent' || verdict === 'good') return 'border-success/30 bg-success/10 text-success'
+    if (verdict === 'average') return 'border-border bg-muted text-foreground'
+    if (verdict === 'weak') return 'border-warning/30 bg-warning/10 text-warning'
     if (verdict === 'isolated') return 'border-destructive/30 bg-destructive/10 text-destructive'
-    return 'border-slate-200 bg-slate-50 text-slate-700'
+    return 'border-border text-muted-foreground'
   }
 
   function locationSignalLabel(code: string): string {

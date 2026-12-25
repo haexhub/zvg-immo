@@ -26,7 +26,7 @@ const colorClass = computed(() => {
 <template>
   <div class="space-y-1.5">
     <div class="flex items-start justify-between gap-2">
-      <p :role="role ?? (variant === 'error' ? 'alert' : undefined)" class="text-sm break-words" :class="colorClass">{{ summary }}</p>
+      <p :role="role" class="text-sm break-words" :class="colorClass">{{ summary }}</p>
       <Button
         v-if="isLong"
         type="button"

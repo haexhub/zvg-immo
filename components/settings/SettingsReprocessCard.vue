@@ -106,6 +106,7 @@ async function runReprocessTest(): Promise<void> {
         v-if="reprocessOutcome?.lastError"
         :text="$t('settings.reprocess.failed', { message: reprocessOutcome.lastError })"
         variant="error"
+        role="alert"
       />
 
       <dl v-if="reprocessResult" class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm border-t pt-3">
@@ -133,6 +134,7 @@ async function runReprocessTest(): Promise<void> {
         v-if="reprocessResult && reprocessOutcome?.lastLlmError"
         :text="$t('settings.reprocess.lastLlmError', { message: reprocessOutcome.lastLlmError })"
         variant="error"
+        role="alert"
       />
     </CardContent>
   </Card>

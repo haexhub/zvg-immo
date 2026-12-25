@@ -48,6 +48,7 @@ onMounted(loadLlmBatchJobs)
           v-if="llmBatchJobs.reprocessStatus.lastError"
           :text="$t('settings.llmBatch.reprocessLastError', { message: llmBatchJobs.reprocessStatus.lastError })"
           variant="error"
+          role="alert"
         />
         <SettingsMessageDetails
           v-if="llmBatchJobs.reprocessStatus.lastWarning"
@@ -64,6 +65,7 @@ onMounted(loadLlmBatchJobs)
           v-if="llmBatchJobs.reprocessStatus.lastLlmError"
           :text="$t('settings.llmBatch.reprocessLastLlmError', { message: llmBatchJobs.reprocessStatus.lastLlmError })"
           variant="error"
+          role="alert"
         />
       </div>
 
