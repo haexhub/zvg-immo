@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CountryEntry } from '~/server/crawlers/registry'
 import type { AuctionSearchResponse } from '~/server/api/auctions.get'
-import { ArrowUpDown } from 'lucide-vue-next'
+import { ArrowUpDown } from '@lucide/vue'
 import { AUCTION_SEARCH_STATE_KEY, useAuctionSearchState } from '~/composables/useAuctionSearchState'
 import { AUCTION_SEARCH_RESULT_KEY } from '~/composables/useAuctionSearchResult'
 
@@ -129,10 +129,10 @@ onMounted(() => {
             @set-nearby="setNearby"
             @pick-recent="pickRecent"
           />
-          <Select v-model="sortBy">
+          <ShadcnSelect v-model="sortBy">
             <!-- SelectTrigger's own `data-[size=default]:h-9` outranks a plain
                  `h-14`, so the height answers in the same variant. -->
-            <SelectTrigger
+            <ShadcnSelectTrigger
               class="w-14 shrink-0 justify-center rounded-full p-0 data-[size=default]:h-14 [&>svg]:hidden"
               :title="$t('search.sortLabel')"
               :aria-label="$t('search.sortLabel')"
@@ -140,14 +140,14 @@ onMounted(() => {
               <span class="flex items-center justify-center">
                 <ArrowUpDown class="size-4" />
               </span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="default">{{ $t('search.sortDefault') }}</SelectItem>
-              <SelectItem value="dateAsc">{{ $t('search.sortDateAsc') }}</SelectItem>
-              <SelectItem value="priceAsc">{{ $t('search.sortPriceAsc') }}</SelectItem>
-              <SelectItem value="priceDesc">{{ $t('search.sortPriceDesc') }}</SelectItem>
-            </SelectContent>
-          </Select>
+            </ShadcnSelectTrigger>
+            <ShadcnSelectContent>
+              <ShadcnSelectItem value="default">{{ $t('search.sortDefault') }}</ShadcnSelectItem>
+              <ShadcnSelectItem value="dateAsc">{{ $t('search.sortDateAsc') }}</ShadcnSelectItem>
+              <ShadcnSelectItem value="priceAsc">{{ $t('search.sortPriceAsc') }}</ShadcnSelectItem>
+              <ShadcnSelectItem value="priceDesc">{{ $t('search.sortPriceDesc') }}</ShadcnSelectItem>
+            </ShadcnSelectContent>
+          </ShadcnSelect>
         </div>
       </template>
     </SiteHeader>
