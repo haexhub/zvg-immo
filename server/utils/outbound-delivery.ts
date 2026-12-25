@@ -370,6 +370,9 @@ export interface OutboundDeliveryOverview {
   pending: number
   processing: number
   failed: number
+  /** Failures of the last seven days an admin can act on. Terminal rows are
+   *  never deleted, and an alert of a deactivated subscription fails on purpose. */
+  failedRecently: number
   recentFailures: Array<{ kind: string; attempts: number; lastErrorClass: string | null; createdAt: string }>
 }
 
@@ -377,11 +380,16 @@ export interface OutboundDeliveryOverview {
  * exposed: they can contain a user's contact text and email addresses. */
 export async function getOutboundDeliveryOverview(): Promise<OutboundDeliveryOverview> {
   const db = getPool()
-  if (!db) return { pending: 0, processing: 0, failed: 0, recentFailures: [] }
-  const [counts, failures] = await Promise.all([
+  if (!db) return { pending: 0, processing: 0, failed: 0, failedRecently: 0, recentFailures: [] }
+  const [counts, recent, failures] = await Promise.all([
     db.query<{ status: string; count: string }>(
       `SELECT status, count(*)::text AS count FROM outbound_deliveries
        WHERE status IN ('pending', 'processing', 'failed') GROUP BY status`,
+    ),
+    db.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM outbound_deliveries
+       WHERE status = 'failed' AND created_at > now() - interval '7 days'
+         AND last_error_class IS DISTINCT FROM 'subscription_inactive'`,
     ),
     db.query<{ kind: string; attempts: number; last_error_class: string | null; created_at: Date | string }>(
       `SELECT kind, attempts, last_error_class, created_at FROM outbound_deliveries
@@ -393,6 +401,7 @@ export async function getOutboundDeliveryOverview(): Promise<OutboundDeliveryOve
     pending: byStatus.get('pending') ?? 0,
     processing: byStatus.get('processing') ?? 0,
     failed: byStatus.get('failed') ?? 0,
+    failedRecently: Number(recent.rows[0]?.count ?? 0),
     recentFailures: failures.rows.map((row) => ({
       kind: row.kind,
       attempts: row.attempts,

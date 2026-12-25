@@ -16,7 +16,7 @@ function sources(overrides: Partial<ProblemSources> = {}): ProblemSources {
       },
     },
     runs: { enrichStatus: run(null), reprocessStatus: run(null), externalEnrichmentStatus: run(null) } as ProblemSources['runs'],
-    outbound: { failed: 0 },
+    outbound: { failedRecently: 0 },
     countries: { codes: ['de', 'bg'], counts: () => EMPTY_COUNTS },
     ...overrides,
   }
@@ -31,7 +31,7 @@ describe('collectProblems', () => {
   it('names the stopped AI, a failed run and failed messages', () => {
     const problems = collectProblems(sources({
       llmStopped: true,
-      outbound: { failed: 2 },
+      outbound: { failedRecently: 2 },
       runs: { enrichStatus: run('timeout'), reprocessStatus: run('old error', 'running'), externalEnrichmentStatus: run(null) } as ProblemSources['runs'],
     }), NOW)
     expect(problems).toEqual([
@@ -51,6 +51,19 @@ describe('collectProblems', () => {
       },
     }), NOW)
     expect(problems.map((problem) => problem.kind)).toEqual(['migration', 'host', 'llmStopped'])
+  })
+
+  it('names an AI provider that rejects every call, but not a single failed call', () => {
+    const runs = (llmErrors: number) => ({
+      reprocessStatus: { ...run(null), lastLlmError: '403 Forbidden', lastResult: { llmCalls: 5, llmErrors } },
+    } as unknown as ProblemSources['runs'])
+    expect(collectProblems(sources({ runs: runs(5) }), NOW)).toEqual([{ kind: 'llmFailing', message: '403 Forbidden' }])
+    expect(collectProblems(sources({ runs: runs(1) }), NOW)).toEqual([])
+  })
+
+  it('does not miss a host reporter that was never installed', () => {
+    const operations = sources().operations!
+    expect(collectProblems(sources({ operations: { ...operations, host: { ...operations.host, available: false, reportedAt: null, app: null } } }), NOW)).toEqual([])
   })
 
   it('lists failed auctions per country and step, largest group first', () => {

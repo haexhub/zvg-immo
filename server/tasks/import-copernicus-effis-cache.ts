@@ -72,7 +72,8 @@ export default defineTask({
       // the card's "Import gestartet" message never got contradicted by
       // anything — same bug and fix as import-eu-flood-risk-cache.ts.
       await recordTaskRunStart('import-copernicus-effis-cache')
-      await recordTaskRunEnd('import-copernicus-effis-cache', { error: skipped })
+      // A warning, not an error: an unconfigured source is a choice, not a failure.
+      await recordTaskRunEnd('import-copernicus-effis-cache', { result: {}, warning: skipped })
       return { result: { skipped } }
     }
     return await runExclusiveTask('import-copernicus-effis-cache', async (signal) => {

@@ -777,7 +777,8 @@
         "running": "Running",
         "failed": "Failed",
         "finished": "Finished",
-        "never": "Never run"
+        "never": "Never run",
+        "warning": "With notice"
       },
       "names": {
         "enrich": "Crawling",
@@ -865,7 +866,9 @@
         "llmStop": "AI kill switch",
         "operations": "System",
         "outbound": "Messages"
-      }
+      },
+      "extractionBusy": "An AI extraction is running. Another retry would abort it and is possible afterwards.",
+      "llmFailing": "Every AI call of the last AI extraction failed"
     }
   },
   "localeSwitcher": {

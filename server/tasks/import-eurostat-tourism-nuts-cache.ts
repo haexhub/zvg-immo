@@ -49,7 +49,8 @@ export default defineTask({
     if (!payload.cachePath?.trim() && !(await configuredCachePath())) {
       const skipped = `${EUROSTAT_TOURISM_NUTS_SOURCE_ID} has no configured cache path`
       await recordTaskRunStart('import-eurostat-tourism-nuts-cache')
-      await recordTaskRunEnd('import-eurostat-tourism-nuts-cache', { error: skipped })
+      // A warning, not an error: an unconfigured source is a choice, not a failure.
+      await recordTaskRunEnd('import-eurostat-tourism-nuts-cache', { result: {}, warning: skipped })
       return { result: { skipped } }
     }
     return await runExclusiveTask('import-eurostat-tourism-nuts-cache', async (signal) => {
