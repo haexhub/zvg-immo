@@ -212,6 +212,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
     // so the per-country bars still reach their todo totals.
     function reportItemDone(a: (typeof todo)[number]) {
       processed++
+      dropInlinePhotos(a) // deferred items never reach the photo step's own drop
       archivedByCountry.set(a.country, (archivedByCountry.get(a.country) ?? 0) + 1)
       void recordTaskRunProgress(
         'enrich',

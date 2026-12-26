@@ -22,9 +22,9 @@ afterEach(() => {
 })
 
 /** The page, or the name and message of the error, for `count` calls at once. */
-async function load(count: number): Promise<string[]> {
+async function load(count: number, first = 0): Promise<string[]> {
   const results = Promise.all(Array.from({ length: count }, (_, n) =>
-    fetchPlDetailHtml(url(n)).catch((err: Error) => `${err.name}: ${err.message}`)))
+    fetchPlDetailHtml(url(first + n)).catch((err: Error) => `${err.name}: ${err.message}`)))
   await vi.advanceTimersByTimeAsync(60_000)
   return await results
 }
@@ -78,10 +78,34 @@ describe('fetchPlDetailHtml', () => {
     expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(6)
   })
 
+  it.each([
+    ['server errors', 500, 5],
+    ['a page answered with 403', 403, 1],
+  ])('gets past %s that already stopped an earlier run', async (_case, status, broken) => {
+    fetchMock.mockImplementation(async (address: string) =>
+      Number(address.split('/').pop()) < broken ? new Response('', { status }) : new Response(PAGE))
+
+    expect((await load(10)).at(-1)).toMatch(/^SourceRateLimitedError/)
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
+
+    expect((await load(10)).slice(broken)).toEqual(Array(10 - broken).fill(PAGE))
+  })
+
+  it('returns the unexpected page that completes the series', async () => {
+    fetchMock.mockImplementation(async () => new Response('<div>Access denied</div>'))
+    const pages = []
+    for (let n = 0; n < 5; n++) {
+      pages.push(await Promise.all([fetchPlDetailHtml(url(n)), vi.advanceTimersByTimeAsync(1_000)]))
+    }
+
+    expect(pages.map(([page]) => page)).toEqual(Array(5).fill('<div>Access denied</div>'))
+    await expect(fetchPlDetailHtml(url(5))).rejects.toThrow(`unexpected page for ${url(4)}`)
+  })
+
   it('carries on after single failures', async () => {
-    for (let round = 0; round < 4; round++) {
+    for (let round = 0; round < 6; round++) {
       fetchMock.mockImplementationOnce(async () => new Response('', { status: 500 }))
-      expect(await load(2)).toEqual([expect.stringContaining('PL detail fetch failed: 500'), PAGE])
+      expect(await load(2, round * 2)).toEqual([expect.stringContaining('PL detail fetch failed: 500'), PAGE])
     }
   })
 
