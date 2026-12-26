@@ -226,7 +226,11 @@ const swiperModules = [Navigation, Pagination, Keyboard]
   font-weight: 500;
 }
 
-/* Outweighs Swiper's `.swiper-horizontal { touch-action: pan-y }`. */
+/* Both outweigh Swiper's `.swiper-horizontal { touch-action: pan-y }`, which
+   alone would not let a pinch start. */
+.auction-gallery-lightbox {
+  touch-action: pan-y pinch-zoom;
+}
 .auction-gallery-lightbox.is-zoomed {
   touch-action: auto;
 }
