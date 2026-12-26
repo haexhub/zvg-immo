@@ -78,6 +78,8 @@ export interface LlmBatchJobsOverview {
   copernicusEffisImportStatus?: TaskRunStatus
   euFloodRiskImportStatus?: TaskRunStatus
   eurostatTourismNutsImportStatus?: TaskRunStatus
+  geoFeaturesStatus?: TaskRunStatus
+  geoMetricsStatus?: TaskRunStatus
 }
 
 let progressPollTimer: ReturnType<typeof setInterval> | null = null

@@ -17,6 +17,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { isStatementTimeoutError, pgErrorMessage, readDatabaseUrl } from '../utils/db'
 import { runExclusiveTask, throwIfTaskAborted } from '../utils/exclusive-task'
 import { GEO_METRIC_CATEGORIES, type GeoMetricCategory } from '../utils/geo-metric-categories'
+import { recordTaskRunEnd, recordTaskRunProgress, recordTaskRunStart } from '../utils/task-runs'
 import { isSystemicDatabaseError } from './build-geo-features'
 
 const BUILD_POOL_MAX_CONNECTIONS = 2
@@ -27,6 +28,10 @@ const BUILD_POOL_MAX_CONNECTIONS = 2
 // below) — still far short of build-geo-features.ts's 20 minutes, which
 // covers a fundamentally heavier bulk workload.
 const BUILD_STATEMENT_TIMEOUT_MS = 3 * 60 * 1000
+
+// After a rebuild every auction is a candidate and a run takes long. Selecting
+// in batches lets auctions crawled meanwhile move to the front.
+const CANDIDATE_BATCH_SIZE = 500
 
 // Density, not distance — measures whether an area has tourist
 // infrastructure at all (schema/geo.ts's tourismDensityCount comment).
@@ -108,12 +113,34 @@ async function runBuildAuctionGeoMetrics(signal: AbortSignal): Promise<{ result:
   try {
     const client = await pool.connect()
     try {
-      return { result: await buildAuctionGeoMetrics(drizzle(client), signal) }
+      return { result: await buildTracked(drizzle(client), signal) }
     } finally {
       client.release()
     }
   } finally {
     await pool.end()
+  }
+}
+
+async function buildTracked(
+  db: NodePgDatabase,
+  signal: AbortSignal,
+): Promise<BuildAuctionGeoMetricsResult | { skipped: true; reason: string }> {
+  await recordTaskRunStart('build-auction-geo-metrics')
+  try {
+    const run = () => buildAuctionGeoMetrics(db, signal, (done, total) =>
+      recordTaskRunProgress('build-auction-geo-metrics', { done, total }))
+    let result = await run()
+    // A rebuild finished meanwhile and left everything stale: go on with its
+    // epoch now rather than leaving that to tomorrow's run.
+    while ('epochSuperseded' in result && result.epochSuperseded) result = await run()
+    await recordTaskRunEnd('build-auction-geo-metrics', 'reason' in result
+      ? { result: {}, warning: result.reason }
+      : { result: { computed: result.computed, skipped: result.skipped, durationMs: result.durationMs } })
+    return result
+  } catch (err) {
+    await recordTaskRunEnd('build-auction-geo-metrics', { error: pgErrorMessage(err) })
+    throw err
   }
 }
 
@@ -147,6 +174,7 @@ interface Candidate {
 export async function buildAuctionGeoMetrics(
   db: NodePgDatabase,
   signal: AbortSignal,
+  onProgress?: (done: number, total: number) => Promise<void>,
 ): Promise<BuildAuctionGeoMetricsResult | { skipped: true; reason: string }> {
   const startedAt = Date.now()
   await acquireLock(db)
@@ -163,52 +191,60 @@ export async function buildAuctionGeoMetrics(
       return { skipped: true, reason }
     }
 
-    throwIfTaskAborted(signal)
-    const candidates = await findCandidates(db, epoch)
-    console.log(`[build-auction-geo-metrics] start, epoch=${epoch}, candidates=${candidates.length}`)
-
     let computed = 0
-    let skipped = 0
+    let candidates = 0
     let epochSuperseded = false
-    for (const candidate of candidates) {
+    const skippedKeys: string[] = []
+    while (!epochSuperseded) {
       throwIfTaskAborted(signal)
-      try {
-        if (!await upsertMetrics(db, candidate, epoch)) {
-          // A rebuild completed while this run was working: geo_features no
-          // longer holds `epoch`'s rows, so every further measurement against
-          // it would come back NULL. Stop instead of persisting those — the
-          // rows already written stay correct, and the next run picks up
-          // everything still tagged with the old epoch as a candidate again.
-          epochSuperseded = true
-          break
+      const { batch, open } = await findCandidates(db, epoch, skippedKeys)
+      candidates = computed + skippedKeys.length + open
+      if (computed + skippedKeys.length === 0) {
+        console.log(`[build-auction-geo-metrics] start, epoch=${epoch}, candidates=${candidates}`)
+      }
+      if (batch.length === 0) break
+      for (const candidate of batch) {
+        throwIfTaskAborted(signal)
+        try {
+          if (!await upsertMetrics(db, candidate, epoch)) {
+            // A rebuild completed while this run was working: geo_features no
+            // longer holds `epoch`'s rows, so every further measurement against
+            // it would come back NULL. Stop instead of persisting those — the
+            // rows already written stay correct, and the next run picks up
+            // everything still tagged with the old epoch as a candidate again.
+            epochSuperseded = true
+            break
+          }
+          computed++
+        } catch (err) {
+          // Unlike build-geo-features.ts's bulk-insert-with-per-row-fallback —
+          // where a 57xxx there could mean the whole bulk statement failed, not
+          // just one geometry — every candidate here is already its own
+          // isolated UPSERT. A statement_timeout just means this one
+          // candidate's KNN scan took too long; it says nothing about the rest,
+          // so skip it and keep going instead of aborting the entire run and
+          // leaving every other candidate — including ones stale for days —
+          // unrecomputed.
+          if (isSystemicDatabaseError(err) && !isStatementTimeoutError(err)) throw err
+          skippedKeys.push(candidateKey(candidate))
+          console.warn(
+            `[build-auction-geo-metrics] skipped ${candidate.platform}/${candidate.external_id}: ${pgErrorMessage(err)}`,
+          )
         }
-        computed++
-      } catch (err) {
-        // Unlike build-geo-features.ts's bulk-insert-with-per-row-fallback —
-        // where a 57xxx there could mean the whole bulk statement failed, not
-        // just one geometry — every candidate here is already its own
-        // isolated UPSERT. A statement_timeout just means this one
-        // candidate's KNN scan (e.g. against the 700k-row `lake` kind) took
-        // too long; it says nothing about the rest, so skip it and keep
-        // going instead of aborting the entire run and leaving every other
-        // candidate — including ones stale for days — unrecomputed.
-        if (isSystemicDatabaseError(err) && !isStatementTimeoutError(err)) throw err
-        skipped++
-        console.warn(
-          `[build-auction-geo-metrics] skipped ${candidate.platform}/${candidate.external_id}: ${pgErrorMessage(err)}`,
-        )
+        await onProgress?.(computed + skippedKeys.length, candidates)
       }
     }
+    const skipped = skippedKeys.length
 
     const durationMs = Date.now() - startedAt
     if (epochSuperseded) {
       console.warn(
         `[build-auction-geo-metrics] stopping early: geo_features epoch ${epoch} was superseded mid-run, `
-        + `${candidates.length - computed - skipped} candidates deferred to the next run`,
+        + `${candidates - computed - skipped} candidates deferred to the next run`,
       )
     }
     console.log(`[build-auction-geo-metrics] done in ${(durationMs / 1000).toFixed(1)}s, computed=${computed} skipped=${skipped}`)
-    return { epoch, candidates: candidates.length, computed, skipped, epochSuperseded, orphaned, durationMs }
+    return { epoch, candidates, computed, skipped, epochSuperseded, orphaned, durationMs }
   } finally {
     await releaseLock(db)
   }
@@ -260,20 +296,41 @@ async function deleteOrphanedMetrics(db: NodePgDatabase): Promise<number> {
   return rowCount ?? 0
 }
 
-async function findCandidates(db: NodePgDatabase, epoch: number): Promise<Candidate[]> {
-  const { rows } = await db.execute<Candidate>(sql`
-    SELECT a.platform, a.external_id, a.lat, a.lng, md5(a.lat::text || ',' || a.lng::text) AS point_hash
-    FROM auctions a
-    LEFT JOIN auction_geo_metrics m ON m.platform = a.platform AND m.external_id = a.external_id
-    WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL
-      AND (
-        m.platform IS NULL
-        OR m.computed_at IS NULL
-        OR m.features_epoch IS DISTINCT FROM ${epoch}
-        OR m.point_hash IS DISTINCT FROM md5(a.lat::text || ',' || a.lng::text)
-      )
+function candidateKey(candidate: Pick<Candidate, 'platform' | 'external_id'>): string {
+  return `${candidate.platform}:${candidate.external_id}`
+}
+
+/**
+ * The next batch to compute and how many are open in total. Auctions no
+ * proximity filter can find yet, or finds at an old position, come first; the
+ * others still have usable distances from the previous epoch. Within both
+ * groups, the ones still listed on their portal come before the expired ones.
+ */
+async function findCandidates(
+  db: NodePgDatabase,
+  epoch: number,
+  skippedKeys: string[],
+): Promise<{ batch: Candidate[]; open: number }> {
+  const { rows } = await db.execute<Candidate & { open: string }>(sql`
+    SELECT c.*, count(*) OVER () AS open
+    FROM (
+      SELECT a.platform, a.external_id, a.lat, a.lng, a.last_seen_at, h.point_hash,
+        (m.computed_at IS NULL OR m.point_hash IS DISTINCT FROM h.point_hash) AS unusable
+      FROM auctions a
+      CROSS JOIN LATERAL (SELECT md5(a.lat::text || ',' || a.lng::text) AS point_hash) h
+      LEFT JOIN auction_geo_metrics m ON m.platform = a.platform AND m.external_id = a.external_id
+      WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL
+        AND (
+          m.computed_at IS NULL
+          OR m.features_epoch IS DISTINCT FROM ${epoch}
+          OR m.point_hash IS DISTINCT FROM h.point_hash
+        )
+        AND a.platform || ':' || a.external_id <> ALL (${sql.param(skippedKeys)}::text[])
+    ) c
+    ORDER BY c.unusable DESC, c.last_seen_at DESC NULLS LAST
+    LIMIT ${CANDIDATE_BATCH_SIZE}
   `)
-  return rows
+  return { batch: rows, open: Number(rows[0]?.open ?? 0) }
 }
 
 /**
@@ -300,6 +357,8 @@ async function upsertMetrics(db: NodePgDatabase, candidate: Candidate, epoch: nu
     { param: 'swimming', column: 'dist_swimming_m', kind: SWIMMING_KIND, cutoffMeters: SWIMMING_CUTOFF_METERS },
     epoch,
   )
+  // The kinds are literals throughout: each has its own partial index
+  // (schema/geo.ts), which the planner only uses for a constant it can see.
   const query = sql`
     WITH point AS (
       SELECT ST_Transform(ST_SetSRID(ST_MakePoint(${candidate.lng}, ${candidate.lat}), 4326), 3035) AS geom
@@ -312,10 +371,10 @@ async function upsertMetrics(db: NodePgDatabase, candidate: Candidate, epoch: nu
       ${sql.raw(hikingSelectSql)},
       ${sql.raw(swimmingSelectSql)},
       (SELECT count(*)::int FROM geo_features f, point
-        WHERE f.kind = ${TOURISM_DENSITY_KIND} AND f.features_epoch = ${epoch}
+        WHERE f.kind = ${sql.raw(`'${TOURISM_DENSITY_KIND}'`)} AND f.features_epoch = ${epoch}
           AND ST_DWithin(f.geom_3035, point.geom, ${TOURISM_DENSITY_RADIUS_METERS})),
       (SELECT count(*)::int FROM geo_features f, point
-        WHERE f.kind = ${ATTRACTION_DENSITY_KIND} AND f.features_epoch = ${epoch}
+        WHERE f.kind = ${sql.raw(`'${ATTRACTION_DENSITY_KIND}'`)} AND f.features_epoch = ${epoch}
           AND ST_DWithin(f.geom_3035, point.geom, ${ATTRACTION_DENSITY_RADIUS_METERS})),
       ${candidate.point_hash}, ${epoch}, now()
     FROM point

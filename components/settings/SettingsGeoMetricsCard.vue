@@ -1,67 +1,50 @@
 <script setup lang="ts">
 import { Loader2, RefreshCw } from '@lucide/vue'
-import { useSettingsError } from '~/composables/settings/useSettingsError'
+import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
-import { usePollWhileActive } from '~/composables/settings/usePollWhileActive'
+import { runProgress, SETTINGS_RUNS } from '~/lib/settings-runs'
 import type { GeoMetricsStatus } from '~/server/api/settings/geo-metrics.get'
 import type { GeoMetricsRebuildResult } from '~/server/api/settings/geo-metrics.post'
 
-const { t } = useI18n()
-const { normalizeSettingsError } = useSettingsError()
-const { formatBatchDate } = useSettingsTaskOverview()
+const { t, locale } = useI18n()
+const { llmBatchJobs, llmBatchJobsError, formatBatchDate, loadLlmBatchJobs, startProgressPolling, isRunBusy } = useSettingsTaskOverview()
+const { pending, error: loadError, run: runLoad } = useSettingsAction()
+const { pending: rebuildPending, error: rebuildError, run: runRebuild } = useSettingsAction()
 
 const status = ref<GeoMetricsStatus | null>(null)
-const pending = ref(false)
-const loadError = ref<string | null>(null)
-const rebuildPending = ref(false)
-const rebuildError = ref<string | null>(null)
-const rebuildStarted = ref(false)
+const alreadyRunning = ref(false)
+
+const steps = (['geoFeatures', 'geoMetrics'] as const).map((key) => SETTINGS_RUNS.find((run) => run.key === key)!)
+const busyStep = computed(() => steps.find((step) => isRunBusy(step.key)) ?? null)
+const busy = computed(() => busyStep.value !== null)
+const progress = computed(() => busyStep.value
+  ? runProgress(busyStep.value, llmBatchJobs.value?.[busyStep.value.status]?.progress)
+  : null)
+const lastError = computed(() => busy.value
+  ? null
+  : steps.map((step) => llmBatchJobs.value?.[step.status]?.lastError).find(Boolean) ?? null)
+
+async function loadStatus(): Promise<void> {
+  const result = await runLoad(() => $fetch<GeoMetricsStatus>('/api/settings/geo-metrics'), 'settings.geoMetrics.loadError')
+  if (result) status.value = result
+}
 
 async function load(): Promise<void> {
-  pending.value = true
-  try {
-    status.value = await $fetch<GeoMetricsStatus>('/api/settings/geo-metrics')
-    loadError.value = null
-  } catch (err) {
-    loadError.value = normalizeSettingsError(err, t('settings.geoMetrics.loadError'))
-  } finally {
-    pending.value = false
-  }
+  await Promise.all([loadStatus(), loadLlmBatchJobs()])
 }
-
-// geo-metrics.get.ts has no live "rebuild running" flag (see build-geo-
-// features.ts: the chain has no task-run tracking of its own) — the best
-// signal available client-side is "the epoch we saw right before triggering
-// hasn't advanced yet". maxAttempts bounds this so a failed/stuck rebuild
-// doesn't poll forever with nothing to stop it.
-const rebuildTriggered = ref(false)
-const rebuildBaselineCompletedAt = ref<string | null>(null)
-const { start: startRebuildPolling } = usePollWhileActive(
-  () => rebuildTriggered.value && status.value?.latestEpochCompletedAt === rebuildBaselineCompletedAt.value,
-  load,
-  { intervalMs: 5000, maxAttempts: 240 },
-)
 
 async function rebuild(): Promise<void> {
-  if (rebuildPending.value) return
-  rebuildPending.value = true
-  rebuildError.value = null
-  rebuildStarted.value = false
-  // Captured before the POST, since load() below overwrites status.
-  rebuildBaselineCompletedAt.value = status.value?.latestEpochCompletedAt ?? null
-  try {
-    await $fetch<GeoMetricsRebuildResult>('/api/settings/geo-metrics', { method: 'POST' })
-    rebuildStarted.value = true
-    rebuildTriggered.value = true
-    await load()
-    startRebuildPolling()
-  } catch (err) {
-    rebuildError.value = normalizeSettingsError(err, t('settings.geoMetrics.rebuildError'))
-  } finally {
-    rebuildPending.value = false
-  }
+  alreadyRunning.value = false
+  await runRebuild(async () => {
+    const { started } = await $fetch<GeoMetricsRebuildResult>('/api/settings/geo-metrics', { method: 'POST' })
+    alreadyRunning.value = !started
+    if (started) startProgressPolling('geoFeatures')
+    await loadLlmBatchJobs()
+  }, 'settings.geoMetrics.rebuildError')
 }
 
+// Each finished step changes the counts below.
+watch(busyStep, () => void loadStatus())
 onMounted(load)
 </script>
 
@@ -90,23 +73,36 @@ onMounted(load)
 
       <p v-if="loadError" role="alert" class="text-sm text-destructive">{{ loadError }}</p>
       <p v-if="rebuildError" role="alert" class="text-sm text-destructive">{{ rebuildError }}</p>
-      <p v-if="rebuildStarted" class="text-sm text-muted-foreground">{{ $t('settings.geoMetrics.rebuildStarted') }}</p>
+      <p v-if="llmBatchJobsError" role="alert" class="text-sm text-destructive">{{ llmBatchJobsError }}</p>
+      <p v-if="lastError" role="alert" class="text-sm text-destructive">{{ t('settings.geoMetrics.failed', { message: lastError }) }}</p>
+      <p v-if="alreadyRunning" role="status" class="text-sm text-muted-foreground">{{ $t('settings.geoMetrics.alreadyRunning') }}</p>
+
+      <div v-if="busyStep" role="status" class="space-y-1.5 text-sm">
+        <p class="font-medium">{{ $t(busyStep.key === 'geoFeatures' ? 'settings.geoMetrics.stepFeatures' : 'settings.geoMetrics.stepMetrics') }}</p>
+        <template v-if="progress">
+          <ShadcnProgress :model-value="progress.percent" :aria-label="$t(`settings.runs.names.${busyStep.key}`)" />
+          <p class="text-xs tabular-nums text-muted-foreground">
+            {{ $t('settings.runs.progress', { done: progress.done.toLocaleString(locale), total: progress.total.toLocaleString(locale) }) }}
+          </p>
+        </template>
+        <p class="text-xs text-muted-foreground">{{ $t('settings.geoMetrics.oldValues') }}</p>
+      </div>
 
       <dl v-if="status" class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
         <dt class="text-muted-foreground">{{ $t('settings.geoMetrics.geoFeaturesRows') }}</dt>
-        <dd>{{ status.geoFeaturesRows }}</dd>
+        <dd>{{ status.geoFeaturesRows.toLocaleString(locale) }}</dd>
         <dt class="text-muted-foreground">{{ $t('settings.geoMetrics.auctionGeoMetricsRows') }}</dt>
-        <dd>{{ status.auctionGeoMetricsRows }}</dd>
+        <dd>{{ status.auctionGeoMetricsRows.toLocaleString(locale) }}</dd>
         <template v-if="status.latestEpochCompletedAt">
           <dt class="text-muted-foreground">{{ $t('settings.geoMetrics.latestEpoch') }}</dt>
           <dd>{{ formatBatchDate(status.latestEpochCompletedAt) }}</dd>
         </template>
       </dl>
 
-      <ShadcnButton type="button" variant="outline" size="sm" :disabled="rebuildPending" @click="rebuild">
-        <Loader2 v-if="rebuildPending" class="h-4 w-4 animate-spin" />
+      <ShadcnButton type="button" variant="outline" size="sm" :disabled="rebuildPending || busy || !llmBatchJobs" @click="rebuild">
+        <Loader2 v-if="rebuildPending || busy" class="h-4 w-4 animate-spin" />
         <RefreshCw v-else class="h-4 w-4" />
-        {{ rebuildPending ? $t('settings.geoMetrics.rebuilding') : $t('settings.geoMetrics.rebuild') }}
+        {{ $t('settings.geoMetrics.rebuild') }}
       </ShadcnButton>
     </ShadcnCardContent>
   </ShadcnCard>
