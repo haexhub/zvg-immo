@@ -1,7 +1,8 @@
 import { load } from 'cheerio'
 import type { Auction } from '~/types/auction'
 import { maxOf } from '~/lib/array-math'
-import { PL_BASE, LIST_PATH, LIST_PAGE_SIZE, COUNTRY, UA } from './constants'
+import { PL_BASE, LIST_PATH, LIST_PAGE_SIZE, COUNTRY } from './constants'
+import { fetchPlListHtml } from './fetch'
 import { parsePlDate, clean } from './text'
 
 export interface ParseResult {
@@ -19,12 +20,7 @@ export async function fetchListPage(offset: number, platformId: string): Promise
   if (offset > 0) params.set('offset', String(offset))
 
   const url = `${PL_BASE}${LIST_PATH}?${params}`
-  const res = await fetch(url, {
-    headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml' },
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (!res.ok) throw new Error(`PL list fetch failed: ${res.status} ${url}`)
-  const html = await res.text()
+  const html = await fetchPlListHtml(url, 'PL list')
   // A WAF/error page can still answer HTTP 200 — without this check it would
   // parse into a silent, successful empty page and suppress retries.
   if (!html.includes('id="item-list-container"')) {
