@@ -222,8 +222,11 @@ export async function prepareEnrichWork({
       ) &&
       cooldownElapsed(state?.photoLastAttemptedAt)
     const dgaAgPreEnrichBypass = phase === 'eligibility' && a.platform === 'dga-ag'
+    // The list crawl of zvg-portal and others carries no attachments, so a
+    // failed attempt has to find its source in the stored detail.
+    const failedBefore = phase === 'eligibility' && (state?.photoFailures ?? 0) > 0 && (state?.attachments.length ?? 0) > 0
     const hasPlausiblePhotoSource =
-      photos === 0 || nativePhotoUrls(a).length > 0 || a.attachments.length > 0 || dgaAgPreEnrichBypass
+      photos === 0 || nativePhotoUrls(a).length > 0 || a.attachments.length > 0 || dgaAgPreEnrichBypass || failedBefore
     if (scopedForce) {
       return hasPlausiblePhotoSource && belowFailureCap
     }
