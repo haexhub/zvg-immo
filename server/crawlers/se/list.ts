@@ -35,6 +35,12 @@ let allListingsCache:
   }
   | null = null
 
+class KronofogdenHttpError extends Error {
+  constructor(url: string, readonly status: number) {
+    super(`kronofogden.se ${url}: HTTP ${status}`)
+  }
+}
+
 async function htmlFetch(url: string): Promise<string> {
   const res = await fetch(url, {
     headers: {
@@ -44,7 +50,7 @@ async function htmlFetch(url: string): Promise<string> {
     },
     signal: AbortSignal.timeout(20_000),
   })
-  if (!res.ok) throw new Error(`kronofogden.se ${url}: HTTP ${res.status}`)
+  if (!res.ok) throw new KronofogdenHttpError(url, res.status)
   return res.text()
 }
 
@@ -437,6 +443,11 @@ async function fetchAllListingsFresh(
 
 export async function fetchListingById(id: string, platformId: string): Promise<Auction | null> {
   if (!/^\d{1,20}$/.test(id)) return null
-  const html = await htmlFetch(`${SE_BASE}/${id}.html`)
-  return mapDetail(id, html, platformId)
+  try {
+    return mapDetail(id, await htmlFetch(`${SE_BASE}/${id}.html`), platformId)
+  } catch (err) {
+    // Only a confirmed 404 means "no such listing"; an outage must stay an error.
+    if (err instanceof KronofogdenHttpError && err.status === 404) return null
+    throw err
+  }
 }
