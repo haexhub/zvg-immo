@@ -21,11 +21,13 @@ vi.mock('~/server/utils/verkehrswert-cache', () => ({
 
 const readTimeout = () => new Error('Query read timeout')
 
-async function finalize(signal?: AbortSignal) {
-  const auction = { platform: 'kip', externalId: '1', country: 'de', attachments: [], description: null } as unknown as Auction
+async function finalize(signal?: AbortSignal, count = 1) {
+  const auctions = Array.from({ length: count }, (_, i) => (
+    { platform: 'kip', externalId: String(i + 1), country: 'de', attachments: [], description: null } as unknown as Auction
+  ))
   const pushRunError = vi.fn()
   const done = finalizeEnrichPersistence({
-    result: { auctions: [auction], errors: [] } as unknown as Parameters<typeof finalizeEnrichPersistence>[0]['result'],
+    result: { auctions, errors: [] } as unknown as Parameters<typeof finalizeEnrichPersistence>[0]['result'],
     persistedDetails: new Map(),
     capturedAt: '2026-12-26T18:30:00.000Z',
     at: '2026-12-26T18:31:00.000Z',
@@ -98,6 +100,21 @@ describe('finalizeEnrichPersistence', () => {
     expect(recordObservations).not.toHaveBeenCalled()
     expect(upsertCurrentAuctions).not.toHaveBeenCalled()
     expect(rebuildAutomaticAuctionRelationships).toHaveBeenCalledOnce()
+  })
+
+  it('stops writing details after three timeouts in a row so a stuck database cannot hold the run for hours', async () => {
+    vi.mocked(writeAuctionDetails)
+      .mockRejectedValueOnce(readTimeout())
+      .mockRejectedValueOnce(readTimeout())
+      .mockResolvedValueOnce(null)
+      .mockRejectedValue(new Error('Failed query: insert', { cause: readTimeout() }))
+
+    const { error, pushRunError } = await finalize(undefined, 10)
+
+    expect(error).toBeNull()
+    expect(writeAuctionDetails).toHaveBeenCalledTimes(6)
+    expect(pushRunError).toHaveBeenCalledWith('finalize', 'Abschluss-Schritt „Auktionsdetails“ nach 3 Timeouts in Folge abgebrochen')
+    expect(recordObservations).toHaveBeenCalledOnce()
   })
 
   it('lets an abort end the run instead of reporting it as a failed step', async () => {

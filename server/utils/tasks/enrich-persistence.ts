@@ -16,6 +16,9 @@ import { throwIfTaskAborted } from '~/server/utils/exclusive-task'
 
 const RECORD_CHUNK_SIZE = 500
 const TIMEOUT_RETRY_DELAY_MS = 5_000
+// A database that stays stuck would otherwise cost one full query timeout per
+// auction, hours for a whole crawl, while the run holds the task lock.
+const MAX_CONSECUTIVE_DETAIL_TIMEOUTS = 3
 
 /** Retries once after a query read timeout: a short database stall must not
  *  cost the bookkeeping of a whole run. Only for steps that are safe to repeat. */
@@ -108,6 +111,7 @@ export async function finalizeEnrichPersistence({
     await retriedStep('Abrufstatus', () => writeAuctionCrawlFetchState(result.auctions))
     // Persist every current aggregate. Unchanged values do not create a new
     // auction_details version.
+    let consecutiveTimeouts = 0
     for (const a of result.auctions) {
       throwIfTaskAborted(signal)
       const persisted = persistedDetails.get(cacheKey(a.platform, a.externalId))
@@ -120,8 +124,14 @@ export async function finalizeEnrichPersistence({
         await writeAuctionDetails(a, a.extraction ?? null, {
           artifactVersionId: artifactVersionIds.get(cacheKey(a.platform, a.externalId)) ?? null,
         })
+        consecutiveTimeouts = 0
       } catch (err) {
         pushRunError('auction_details', `auction_details ${a.platform}:${a.externalId}: ${(err as Error).message}`, a)
+        consecutiveTimeouts = isQueryReadTimeout(err) ? consecutiveTimeouts + 1 : 0
+        if (consecutiveTimeouts >= MAX_CONSECUTIVE_DETAIL_TIMEOUTS) {
+          pushRunError('finalize', `Abschluss-Schritt „Auktionsdetails“ nach ${consecutiveTimeouts} Timeouts in Folge abgebrochen`)
+          break
+        }
       }
     }
     // Record the final enriched payload, not the earlier list-only regional
