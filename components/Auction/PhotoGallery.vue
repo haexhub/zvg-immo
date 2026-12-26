@@ -92,10 +92,20 @@ function focusTrigger(event: Event) {
   triggerElement = null
 }
 
-// The dialog's scroll lock cancels one-finger moves on iOS, which would pin a
-// pinch-zoomed photo. Unzoomed they must pass: Swiper listens on the document.
+// Pinch zoom on the open view. Swiper allows only vertical panning (CSS), so that
+// is lifted while zoomed; and the dialog's scroll lock cancels one-finger moves on
+// iOS, so they are kept from it. Unzoomed they pass: Swiper listens on the document.
+const zoomed = ref(false)
+function readZoom() {
+  zoomed.value = (window.visualViewport?.scale ?? 1) > 1
+}
+onMounted(() => {
+  window.visualViewport?.addEventListener('resize', readZoom)
+  readZoom()
+})
+onBeforeUnmount(() => window.visualViewport?.removeEventListener('resize', readZoom))
 function keepPinchPan(event: TouchEvent) {
-  if ((window.visualViewport?.scale ?? 1) > 1) event.stopPropagation()
+  if (zoomed.value) event.stopPropagation()
 }
 
 const swiperModules = [Navigation, Pagination, Keyboard]
@@ -167,6 +177,7 @@ const swiperModules = [Navigation, Pagination, Keyboard]
           :loop="photos.length > 1"
           :initial-slide="activeIndex"
           class="auction-gallery-lightbox h-full w-full max-w-[1100px]"
+          :class="{ 'is-zoomed': zoomed }"
         >
           <SwiperSlide
             v-for="(url, i) in photos"
@@ -215,6 +226,10 @@ const swiperModules = [Navigation, Pagination, Keyboard]
   font-weight: 500;
 }
 
+/* Outweighs Swiper's `.swiper-horizontal { touch-action: pan-y }`. */
+.auction-gallery-lightbox.is-zoomed {
+  touch-action: auto;
+}
 .auction-gallery-lightbox :deep(.swiper-button-prev),
 .auction-gallery-lightbox :deep(.swiper-button-next) {
   color: #fff;
