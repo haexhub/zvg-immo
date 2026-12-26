@@ -7,6 +7,7 @@ import { useAuctionDetailTranslation } from '~/composables/useAuctionDetailTrans
 import { useAuctionWatchlist } from '~/composables/useAuctionWatchlist'
 import { auctionKey } from '~/lib/auction-key'
 import { ArrowLeft, Heart } from '@lucide/vue'
+import { useElementSize } from '@vueuse/core'
 
 const route = useRoute()
 const router = useRouter()
@@ -102,6 +103,12 @@ function onBackClick(event: MouseEvent, navigate: (event?: MouseEvent) => void):
   if (hasInAppHistory.value) router.back()
   else navigate()
 }
+
+// The summary sticks below the header. One taller than the window sticks by its
+// lower edge instead, so the calendar and file buttons stay within reach.
+const summaryEl = useTemplateRef<HTMLElement>('summaryEl')
+const { height: summaryHeight } = useElementSize(summaryEl)
+const summaryTop = computed(() => `min(5rem, calc(100dvh - ${Math.ceil(summaryHeight.value)}px - 1rem))`)
 
 const requestOrigin = useRequestURL().origin
 const canonicalUrl = computed(() => `${requestOrigin}${route.path}`)
@@ -221,20 +228,40 @@ useHead(() => ({
 
       <AuctionPhotoGallery :photos="photoUrls" :alt-base="displayTitle || $t('objektDetail.fallbackTitle')" />
 
-      <div class="space-y-8">
-        <div class="space-y-8">
-          <AuctionDetailOverviewSections
+      <div class="space-y-6 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-6 xl:space-y-0">
+        <aside ref="summaryEl" class="xl:sticky xl:col-start-2" :style="{ top: summaryTop }">
+          <AuctionDetailSummaryCard
             :auction="a"
             :display-title="displayTitle"
             :display-address="displayAddress"
             :display-extraction="displayExtraction"
-            :combined-description="combinedDescription"
             :auction-data-translating="auctionDataTranslating"
+          />
+        </aside>
+
+        <div class="min-w-0 space-y-6 xl:col-start-1 xl:row-start-1">
+          <AuctionDetailOverviewSections
+            :auction="a"
+            :display-extraction="displayExtraction"
+            :combined-description="combinedDescription"
             :property-data-translating="propertyDataTranslating"
             :amenities-translating="amenitiesTranslating"
             :description-translating="descriptionTranslating"
             :description-translated="descriptionTranslated"
-          />
+          >
+            <template #after-property-data>
+              <section v-if="a.lat != null && a.lng != null" :aria-label="$t('objektDetail.mapTitle')">
+                <AuctionDetailMap
+                  :lat="a.lat"
+                  :lng="a.lng"
+                  :hazards="a.locationEnrichment?.hazards"
+                  :location-context="a.locationEnrichment?.locationContext"
+                  :country="a.country"
+                  :region="a.region"
+                />
+              </section>
+            </template>
+          </AuctionDetailOverviewSections>
 
           <AuctionDetailInsightsSection
             :extraction="displayExtraction"
@@ -247,16 +274,16 @@ useHead(() => ({
           />
 
           <AuctionRelatedAuctionsSection :related-auctions="a.relatedAuctions" />
+
+          <CostCalculator v-if="a.country === 'de'" :market-value-eur="a.marketValueEur" :region="a.region" />
+
+          <DetailSectionCard v-if="a.country === 'de'" :title="$t('objektDetail.safetyNoticeTitle')">
+            <p class="text-base leading-relaxed text-foreground/85">{{ $t('objektDetail.safetyNoticeText') }}</p>
+          </DetailSectionCard>
         </div>
-
-        <CostCalculator v-if="a.country === 'de'" :market-value-eur="a.marketValueEur" :region="a.region" />
-
-        <DetailSectionCard v-if="a.country === 'de'" :title="$t('objektDetail.safetyNoticeTitle')">
-          <p class="text-base leading-relaxed text-foreground/85">{{ $t('objektDetail.safetyNoticeText') }}</p>
-        </DetailSectionCard>
       </div>
 
-      <AuctionDetailLocationSection :auction="a" :display-address="displayAddress" />
+      <AuctionDetailLocationSection :auction="a" />
 
       <footer class="mt-10 border-t pt-6 text-sm leading-relaxed text-foreground/80">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

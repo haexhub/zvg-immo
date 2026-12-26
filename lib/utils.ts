@@ -15,3 +15,13 @@ export function safeHref(url: string | null | undefined): string | undefined {
   if (!url) return undefined
   return /^(https?:\/\/|\/)/i.test(url) ? url : undefined
 }
+
+/** Escapes text from outside sources before it goes into `innerHTML`. */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
+}

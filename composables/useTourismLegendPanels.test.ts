@@ -13,16 +13,12 @@ describe('useTourismLegendPanels', () => {
     const panels = useTourismLegendPanels()
     expect(panels.tourismGridPanelOpen.value).toBe(false)
     expect(panels.tourismVisitorPanelOpen.value).toBe(false)
-    expect(panels.legendPanelOpen.value).toBe(false)
   })
 
-  it('keeps at most one panel open, including the detail-map legend', async () => {
+  it('keeps at most one panel open', async () => {
     const { useTourismLegendPanels } = await import('./useTourismLegendPanels')
-    const panels = useTourismLegendPanels('legend')
-    expect(panels.legendPanelOpen.value).toBe(true)
-
+    const panels = useTourismLegendPanels()
     panels.tourismGridPanelOpen.value = true
-    expect(panels.legendPanelOpen.value).toBe(false)
     expect(panels.tourismGridPanelOpen.value).toBe(true)
 
     panels.tourismVisitorPanelOpen.value = true
@@ -32,10 +28,11 @@ describe('useTourismLegendPanels', () => {
 
   it('closing a panel that is not open leaves the open one alone', async () => {
     const { useTourismLegendPanels } = await import('./useTourismLegendPanels')
-    const panels = useTourismLegendPanels('legend')
+    const panels = useTourismLegendPanels()
+    panels.tourismVisitorPanelOpen.value = true
     panels.tourismGridPanelOpen.value = false
-    expect(panels.legendPanelOpen.value).toBe(true)
-    panels.legendPanelOpen.value = false
-    expect(panels.legendPanelOpen.value).toBe(false)
+    expect(panels.tourismVisitorPanelOpen.value).toBe(true)
+    panels.tourismVisitorPanelOpen.value = false
+    expect(panels.tourismVisitorPanelOpen.value).toBe(false)
   })
 })
