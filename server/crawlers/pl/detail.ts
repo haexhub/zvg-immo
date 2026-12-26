@@ -2,7 +2,7 @@ import { load } from 'cheerio'
 import type { Auction } from '~/types/auction'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import type { DocumentIdentity } from '~/server/utils/raw-archive'
-import { UA } from './constants'
+import { fetchPlDetailHtml, isPlDetailPage } from './detail-fetch'
 import { parseLandAreaSqm, parseLivingAreaSqm, parseRooms } from './areas'
 import { parsePlPrice, formatPln, clean } from './text'
 
@@ -79,12 +79,7 @@ export function parseDetailHtml(html: string, title = ''): DetailData {
  *  oszacowania; Cena wywołania only as fallback), Wohnfläche and Sygnatura. */
 export async function enrichOne(auction: Auction): Promise<void> {
   if (!auction.detailUrlUpstream) return
-  const res = await fetch(auction.detailUrlUpstream, {
-    headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml' },
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (!res.ok) throw new Error(`PL detail fetch failed: ${res.status} ${auction.detailUrlUpstream}`)
-  const html = await res.text()
+  const html = await fetchPlDetailHtml(auction.detailUrlUpstream)
   await archiveDetailCapture(
     Buffer.from(html, 'utf8'),
     {
@@ -100,7 +95,7 @@ export async function enrichOne(auction: Auction): Promise<void> {
   )
   // A WAF/error page can still answer HTTP 200 — without this check it would
   // parse into a silent, successful no-op and suppress retries.
-  if (!html.includes('notice-template-wrapper')) {
+  if (!isPlDetailPage(html)) {
     throw new Error(`PL detail fetch returned unexpected page (WAF/error?): ${auction.detailUrlUpstream}`)
   }
   const detail = parseDetailHtml(html, auction.title ?? '')
