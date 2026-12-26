@@ -46,9 +46,10 @@ function page(direction: 1 | -1): void {
         </ShadcnButton>
       </div>
     </div>
+    <!-- The padding leaves room for the focus ring of the cards. -->
     <div
       ref="track"
-      class="grid snap-x snap-mandatory grid-flow-col gap-3 overflow-x-auto pb-1 [--cards:2] [scrollbar-width:none] auto-cols-[calc((100%-(var(--cards)-1)*var(--spacing)*3)/var(--cards))] sm:[--cards:3] md:[--cards:4] lg:[--cards:5] xl:[--cards:6] 2xl:[--cards:7] *:snap-start"
+      class="-mx-1 -mt-1 grid snap-x snap-mandatory scroll-px-1 grid-flow-col gap-3 overflow-x-auto p-1 [--cards:2] [scrollbar-width:none] auto-cols-[calc((100%-(var(--cards)-1)*var(--spacing)*3)/var(--cards))] sm:[--cards:3] md:[--cards:4] lg:[--cards:5] xl:[--cards:6] 2xl:[--cards:7] *:snap-start"
     >
       <slot />
     </div>

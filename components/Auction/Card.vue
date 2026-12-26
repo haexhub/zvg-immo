@@ -98,23 +98,23 @@ function bidLine(a: AuctionSummary): string | null {
   return converted.toLocaleString(intlLocale.value, { style: 'currency', currency: currency.value, maximumFractionDigits: 0 })
 }
 
-// A line breaks between its parts, never inside a date or an area.
-function joinParts(parts: string[]): string | null {
-  return parts.map((part) => part.replaceAll(' ', '\u00A0')).join(' · ') || null
+// Dates and areas stay in one piece when their line wraps.
+function unbroken(text: string): string {
+  return text.replaceAll(' ', '\u00A0')
 }
 
 function kindLine(a: AuctionSummary): string | null {
   const parts: string[] = []
   if (a.extraction?.propertyType) parts.push(propertyTypeLabel(a.extraction.propertyType))
-  if (a.auctionDateIso) parts.push(formatAuctionDay(a.auctionDateIso, intlLocale.value))
-  return joinParts(parts)
+  if (a.auctionDateIso) parts.push(unbroken(formatAuctionDay(a.auctionDateIso, intlLocale.value)))
+  return parts.join(' · ') || null
 }
 
 function sizeLine(a: AuctionSummary): string | null {
   const parts: string[] = []
-  if (a.extraction?.livingAreaSqm != null) parts.push(t('search.cardLivingArea', { value: formatArea(a.extraction.livingAreaSqm) }))
-  if (a.extraction?.landAreaSqm != null) parts.push(t('search.cardLandArea', { value: formatArea(a.extraction.landAreaSqm) }))
-  return joinParts(parts)
+  if (a.extraction?.livingAreaSqm != null) parts.push(unbroken(t('search.cardLivingArea', { value: formatArea(a.extraction.livingAreaSqm) })))
+  if (a.extraction?.landAreaSqm != null) parts.push(unbroken(t('search.cardLandArea', { value: formatArea(a.extraction.landAreaSqm) })))
+  return parts.join(' · ') || null
 }
 
 const swiperModules = [Navigation, Keyboard]
@@ -199,11 +199,11 @@ const isGallery = useMediaQuery('(min-width: 640px)')
         </ShadcnButton>
       </div>
 
-      <div class="mt-2.5 flex flex-col gap-0.5 px-1 text-xs text-muted-foreground">
+      <div class="mt-2.5 flex flex-col gap-0.5 px-1 text-xs wrap-anywhere text-muted-foreground">
         <p class="line-clamp-2 text-sm font-semibold leading-tight text-foreground">{{ cardText.address || cardText.title || $t('search.unknownPropertyType') }}</p>
         <p v-if="kindLine(props.auction)">{{ kindLine(props.auction) }}</p>
         <p v-if="sizeLine(props.auction)">{{ sizeLine(props.auction) }}</p>
-        <p v-if="hasPrice(props.auction) || !bidLine(props.auction)" class="truncate tabular-nums" :title="showOriginalPrice(props.auction) ? originalPriceText(props.auction) ?? undefined : undefined">
+        <p v-if="hasPrice(props.auction) || !bidLine(props.auction)" class="line-clamp-3 tabular-nums" :title="originalPriceText(props.auction) ?? undefined">
           <span class="text-sm font-semibold text-foreground">{{ eurToDisplay(props.auction.marketValueEur) != null ? formatPrice(props.auction.marketValueEur) : (props.auction.marketValueText ?? '–') }}</span>
           <template v-if="showOriginalPrice(props.auction)"> · {{ originalPriceText(props.auction) }}</template>
         </p>
@@ -216,7 +216,7 @@ const isGallery = useMediaQuery('(min-width: 640px)')
 </template>
 
 <style scoped>
-/* Round buttons that appear with the pointer or the keyboard. */
+/* Round buttons that appear with the pointer or keyboard focus. Touch screens swipe. */
 .auction-card-swiper {
   --swiper-navigation-size: 0.75rem;
   --swiper-navigation-sides-offset: 0.5rem;
@@ -239,8 +239,14 @@ const isGallery = useMediaQuery('(min-width: 640px)')
 }
 .group:hover .auction-card-swiper :deep(.swiper-button-prev),
 .group:hover .auction-card-swiper :deep(.swiper-button-next),
-.auction-card-swiper :deep(.swiper-button-prev:focus-visible),
-.auction-card-swiper :deep(.swiper-button-next:focus-visible) {
+.group:has(:focus-visible) .auction-card-swiper :deep(.swiper-button-prev),
+.group:has(:focus-visible) .auction-card-swiper :deep(.swiper-button-next) {
   opacity: 0.9;
+}
+@media (hover: none) {
+  .auction-card-swiper :deep(.swiper-button-prev),
+  .auction-card-swiper :deep(.swiper-button-next) {
+    display: none;
+  }
 }
 </style>
