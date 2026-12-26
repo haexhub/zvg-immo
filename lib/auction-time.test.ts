@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { listRegisteredCountries } from '~/server/crawlers/registry'
-import { AUCTION_TIME_ZONES, auctionInstant, formatAuctionDate, toAuctionWallClock } from './auction-time'
+import { AUCTION_TIME_ZONES, auctionInstant, formatAuctionDate, formatAuctionDay, toAuctionWallClock } from './auction-time'
 
 describe('toAuctionWallClock', () => {
   it('turns a true instant into the clock time of the place, in summer and winter', () => {
@@ -38,4 +38,11 @@ describe('formatAuctionDate', () => {
 it('knows the zone of every country with a crawler except us', () => {
   const countries = listRegisteredCountries().map(({ code }) => code)
   expect(countries.filter((code) => !AUCTION_TIME_ZONES[code])).toEqual(['us'])
+})
+
+describe('formatAuctionDay', () => {
+  it('keeps the day of the auction place, whatever the time', () => {
+    expect(formatAuctionDay('2027-01-18T23:30:00.000Z', 'de-DE')).toBe('18. Jan. 2027')
+    expect(formatAuctionDay('2027-01-18T00:00:00.000Z', 'de-DE')).toBe('18. Jan. 2027')
+  })
 })

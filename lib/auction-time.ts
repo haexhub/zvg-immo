@@ -64,3 +64,10 @@ export function formatAuctionDate(
     ...(isDateOnly(storedIso) ? {} : { hour: '2-digit', minute: '2-digit' }),
   })
 }
+
+/** The day alone, for places too narrow for the full date. */
+export function formatAuctionDay(storedIso: string, locale: string): string {
+  const date = new Date(storedIso)
+  if (Number.isNaN(date.getTime())) return storedIso
+  return date.toLocaleDateString(locale, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
+}

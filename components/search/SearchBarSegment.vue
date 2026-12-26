@@ -31,7 +31,7 @@ const triggerClass = computed(() => [
   'block min-w-0 rounded-full',
   // Three full-width segments leave ~85px of text each on a 390px phone, so the
   // large state keeps the tighter padding until there's room for it.
-  props.compact ? 'max-w-32 px-4 py-1.5' : 'flex-1 px-4 py-3 sm:px-6',
+  props.compact ? 'max-w-40 px-2.5 py-2.5 sm:px-4' : 'flex-1 px-3 py-3 first:pl-4 sm:px-8 sm:first:pl-8',
 ])
 const compactText = computed(() => (props.hasValue ? props.summary : props.label))
 </script>
@@ -43,12 +43,12 @@ const compactText = computed(() => (props.hasValue ? props.summary : props.label
         variant="plain"
         size="none"
         type="button"
-        :class="[triggerClass, open ? 'bg-background shadow' : 'hover:bg-background/60']"
+        :class="[triggerClass, open ? 'bg-background shadow-lg' : 'hover:bg-foreground/5']"
       >
-        <span v-if="compact" class="block truncate text-sm font-medium">{{ compactText }}</span>
+        <span v-if="compact" class="block truncate text-sm font-semibold">{{ compactText }}</span>
         <template v-else>
-          <span class="block truncate text-sm font-semibold">{{ label }}</span>
-          <span class="block truncate text-sm text-muted-foreground">{{ summary }}</span>
+          <span class="block truncate text-xs font-semibold sm:text-sm">{{ label }}</span>
+          <span class="block truncate text-xs text-muted-foreground sm:text-sm">{{ summary }}</span>
         </template>
       </ShadcnButton>
     </ShadcnPopoverTrigger>
@@ -63,12 +63,12 @@ const compactText = computed(() => (props.hasValue ? props.summary : props.label
         variant="plain"
         size="none"
         type="button"
-        :class="[triggerClass, open ? 'bg-background shadow' : 'hover:bg-background/60']"
+        :class="[triggerClass, open ? 'bg-background shadow-lg' : 'hover:bg-foreground/5']"
       >
-        <span v-if="compact" class="block truncate text-sm font-medium">{{ compactText }}</span>
+        <span v-if="compact" class="block truncate text-sm font-semibold">{{ compactText }}</span>
         <template v-else>
-          <span class="block truncate text-sm font-semibold">{{ label }}</span>
-          <span class="block truncate text-sm text-muted-foreground">{{ summary }}</span>
+          <span class="block truncate text-xs font-semibold sm:text-sm">{{ label }}</span>
+          <span class="block truncate text-xs text-muted-foreground sm:text-sm">{{ summary }}</span>
         </template>
       </ShadcnButton>
     </ShadcnSheetTrigger>
