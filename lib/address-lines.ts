@@ -1,6 +1,6 @@
 // A comma followed by a postcode and a name: ", 21481 Lauenburg",
-// ", 813 32 Hofors", ", 00-950 Warszawa", ", D-10115 Berlin".
-const BEFORE_POSTCODE = /,\s*(?=(?:[A-Z]{1,2}-)?\d[\d-]{2,}(?: \d{2})?\s+\p{L})/gu
+// ", 813 32 Hofors", ", 00-950 Warszawa", ", D-10115 Berlin". Not an area: ", 1220 m² Land".
+const BEFORE_POSTCODE = /,\s*(?=(?:[A-Z]{1,2}-)?\d[\d-]{2,}(?: \d{2})?\s+(?!(?:m|qm|kvm|ha)(?![\p{L}]))\p{L})/gu
 
 /**
  * Splits an address for two short lines, so the place stays readable when a
