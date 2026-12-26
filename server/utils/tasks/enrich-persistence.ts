@@ -105,6 +105,9 @@ export async function finalizeEnrichPersistence({
     }
     normalizeAuctionDescriptions(result.auctions)
   })
+  // A partly written projection mixes old and new case numbers, which could
+  // link unrelated auctions; the previous links stay until the next run.
+  let rebuildRelationships = true
   // Unmerged list rows lack the stored details and position; writing them
   // would overwrite good data with gaps, so these steps need the merge.
   if (merged) {
@@ -141,12 +144,24 @@ export async function finalizeEnrichPersistence({
     // Structured Postgres mirror for fast SQL filter queries (Daten-API, admin
     // tooling) — additive, no-op without NUXT_DATABASE_URL. See
     // server/utils/current-auctions.ts.
-    await retriedStep('aktuelle Auktionen', () => upsertCurrentAuctions(result.auctions, at))
+    // Retried per chunk: repeating saved chunks could overwrite a position the
+    // geocode task has filled in since.
+    const projected = await runStep('aktuelle Auktionen', async () => {
+      let start = 0
+      do {
+        const chunk = result.auctions.slice(start, start + RECORD_CHUNK_SIZE)
+        await retryOnTimeout('aktuelle Auktionen', () => upsertCurrentAuctions(chunk, at), signal)
+        start += RECORD_CHUNK_SIZE
+      } while (start < result.auctions.length)
+    })
+    rebuildRelationships = projected
   }
   // Associations are navigation metadata, never a merge. Rebuild only the
   // countries touched by this complete crawl result, after its current details
   // are visible to the relationship query.
-  await retriedStep('Verknüpfungen', () => rebuildAutomaticAuctionRelationships(result.auctions.map((auction) => auction.country)))
+  if (rebuildRelationships) {
+    await retriedStep('Verknüpfungen', () => rebuildAutomaticAuctionRelationships(result.auctions.map((auction) => auction.country)))
+  }
   for (const failure of result.errors) {
     pushRunError('crawl', `${failure.country}/${failure.region}: ${failure.message}`)
   }

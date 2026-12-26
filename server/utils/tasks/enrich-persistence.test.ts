@@ -77,13 +77,23 @@ describe('finalizeEnrichPersistence', () => {
     expect(rebuildAutomaticAuctionRelationships).toHaveBeenCalledExactlyOnceWith(['de'])
   })
 
-  it('does not repeat a step after any other error', async () => {
+  it('does not repeat a step after any other error, and keeps the old links when the projection is incomplete', async () => {
     vi.mocked(upsertCurrentAuctions).mockRejectedValue(new Error('duplicate key'))
 
     const { pushRunError } = await finalize()
 
     expect(upsertCurrentAuctions).toHaveBeenCalledOnce()
     expect(pushRunError).toHaveBeenCalledOnce()
+    expect(rebuildAutomaticAuctionRelationships).not.toHaveBeenCalled()
+  })
+
+  it('repeats only the projection chunk that timed out', async () => {
+    vi.mocked(upsertCurrentAuctions).mockResolvedValueOnce(undefined).mockRejectedValueOnce(readTimeout())
+
+    const { pushRunError } = await finalize(undefined, 501)
+
+    expect(vi.mocked(upsertCurrentAuctions).mock.calls.map(([chunk]) => chunk.length)).toEqual([500, 1, 1])
+    expect(pushRunError).not.toHaveBeenCalled()
     expect(rebuildAutomaticAuctionRelationships).toHaveBeenCalledOnce()
   })
 
