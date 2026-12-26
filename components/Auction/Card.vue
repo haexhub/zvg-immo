@@ -82,7 +82,9 @@ const originalPrice = computed<string | null>(() => {
   const a = props.auction
   const native = a.currency ?? 'EUR'
   if (native === currency.value || eurToDisplay(a.marketValueEur) == null) return null
-  return a.marketValue != null ? formatMoney(a.marketValue, native, 'code') : a.marketValueText
+  // German-court-style platforms set only the EUR amount.
+  const amount = a.marketValue ?? (native === 'EUR' ? a.marketValueEur : null)
+  return amount != null ? formatMoney(amount, native, 'code') : a.marketValueText
 })
 
 // Online-bidding-style platforms (Biddit, si, fi, hu, pl, boe, ca,
@@ -195,7 +197,7 @@ const isGallery = useMediaQuery('(min-width: 640px)')
            up across a row of cards. What only some auctions have comes last. -->
       <div class="mt-2.5 flex flex-col gap-0.5 px-1 text-xs text-muted-foreground *:min-h-lh">
         <p class="truncate text-sm font-semibold text-foreground" :title="heading">{{ headingLines[0] }}</p>
-        <p class="truncate">{{ headingLines[1] }}</p>
+        <p class="truncate" :title="heading">{{ headingLines[1] }}</p>
         <!-- Amount before label: in a narrow card the label is what gets cut. -->
         <p class="truncate tabular-nums" :title="marketValue ?? undefined">
           <span class="text-sm font-semibold text-foreground">{{ marketValue ?? bid?.amount ?? '–' }}</span>
@@ -213,7 +215,7 @@ const isGallery = useMediaQuery('(min-width: 640px)')
             <span class="truncate" :title="area">{{ area }}</span>
           </template>
         </p>
-        <p v-if="originalPrice" class="tabular-nums" :title="auction.marketValueText ?? undefined">{{ $t('search.original', { value: originalPrice }) }}</p>
+        <p v-if="originalPrice" class="line-clamp-2 wrap-anywhere tabular-nums" :title="auction.marketValueText ?? undefined">{{ $t('search.original', { value: originalPrice }) }}</p>
         <p v-if="bid && marketValue" class="tabular-nums">{{ bid.amount }} {{ bid.label }}</p>
       </div>
     </NuxtLink>
