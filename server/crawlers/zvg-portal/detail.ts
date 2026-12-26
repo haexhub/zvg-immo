@@ -86,7 +86,9 @@ export async function fetchDetailPage(
     attachments.push({
       kind: classifyAttachment(label, filename),
       label,
-      filename,
+      // The portal only takes PDFs, but the link text is whatever the court
+      // named the file ("8 K 26"). Without an ending nothing downstream mines it.
+      filename: /\.pdf$/i.test(filename) ? filename : `${filename || fileId}.pdf`,
       sizeBytes: parseFileSize(sizeText),
       fileId,
       proxyUrl: new URL(href, `${ZVG_BASE}/index.php`).toString(),

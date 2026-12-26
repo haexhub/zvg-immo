@@ -7,6 +7,7 @@ import type { StoredMarketValue } from '~/server/utils/exchange-rate'
 import { cacheKey, readVerkehrswertCache } from '~/server/utils/verkehrswert-cache'
 import { loadRatesOrPegged } from '~/server/utils/exchange-rate'
 import { interleaveByPlatform } from '~/server/utils/interleave-by-platform'
+import { pickDocumentImageCandidates } from '~/server/utils/extract/document-image-candidates'
 import { upstreamUpdatedSinceDetail, type readAuctionFetchStates } from '~/server/utils/auction-fetch-state'
 import type { readLatestArtifactVersions } from '~/server/utils/artifact-version-state'
 import { detailParserOutdated } from './detail-parser-epochs'
@@ -188,9 +189,19 @@ export async function prepareEnrichWork({
     const state = fetchStates.get(key)
     const photos = stored.get(key)?.photoCount ?? 0
     const targetVersion = targetPhotoPipelineVersion(a)
+    // More minable documents than the stored detail knew: an appraisal uploaded
+    // later, or one the parser did not recognise before. Counted, not compared by
+    // URL, because signed links change on every fetch. The stored state has the
+    // new documents from the next run on, so a failed attempt keeps itself due.
+    const documentsAdded =
+      state != null && (
+        state.photoFailures > 0 ||
+        pickDocumentImageCandidates(a.attachments).length > pickDocumentImageCandidates(state.attachments).length
+      )
     const pipelineDue =
       state?.photosCheckedAt == null ||
-      (state.photoPipelineVersion ?? 1) < targetVersion
+      (state.photoPipelineVersion ?? 1) < targetVersion ||
+      documentsAdded
     const belowFailureCap =
       (state?.photoFailures ?? 0) < MAX_PHOTO_FAILURES || cooldownElapsed(state?.photoLastAttemptedAt)
     // Nothing displayed although the source lists photos: the set was marked

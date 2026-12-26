@@ -49,6 +49,18 @@ describe('zvg-portal enrichOne', () => {
     expect(target.sourceLandAreaSqm).toBe(1220)
   })
 
+  it('names every document as the PDF it is, also when the court left out the file ending', async () => {
+    const row = (id: string, name: string) =>
+      `<tr><td>Gutachten:</td><td><a href="?button=showAnhang&land_abk=ni&file_id=${id}&zvg_id=13720">${name}</a> <span>616 kB</span></td></tr>`
+    const html = `<table>${row('1', '8 K 26')}${row('2', 'Gutachten1.PDF')}${row('3', '')}</table>`
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(html)))
+    const target = { ...auction }
+
+    await zvgPortalCrawler.enrichOne!(target)
+
+    expect(target.attachments.map((a) => a.filename)).toEqual(['8 K 26.pdf', 'Gutachten1.PDF', '3.pdf'])
+  })
+
   it('does not retry a 4xx', async () => {
     const fetchMock = vi.fn(async () => new Response('', { status: 404 }))
     vi.stubGlobal('fetch', fetchMock)

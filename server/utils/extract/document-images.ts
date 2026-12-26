@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fromBufferPromise, validateFileName, type Entry, type ZipFile } from 'yauzl'
 import type { Attachment } from '~/types/auction'
+import { documentImageFormat, pickDocumentImageCandidates } from './document-image-candidates'
 import { detectImageExt, imageContentFilename, imageContentHash, imageSize } from './image-bytes'
 import { downloadNativeImages } from './native-images'
 import { extractPdfPhotos } from './pdf-images'
@@ -12,11 +13,6 @@ const MAX_DOCUMENT_BYTES = 30 * 1024 * 1024
 const MAX_INFLATED_BYTES = 30 * 1024 * 1024
 const MIN_IMAGE_BYTES = 512
 const MAX_HTML_IMAGE_URLS = 60
-
-const DOCUMENT_KIND_PRIORITY = ['appraisal', 'brochure', 'announcement', 'photo', 'other'] as const
-const DOCUMENT_FORMAT_PRIORITY = ['pdf', 'docx', 'html'] as const
-
-type DocumentImageFormat = 'pdf' | 'docx' | 'html'
 
 interface ZipEntry {
   name: string
@@ -34,29 +30,6 @@ function maxPhotosLimit(maxPhotos: number | undefined): number {
 
 function childPhotoOptions(destDir: string, maxPhotos: number | undefined): ExtractDocumentPhotosOptions {
   return maxPhotos == null ? { destDir } : { destDir, maxPhotos }
-}
-
-function formatOf(att: Attachment): DocumentImageFormat | null {
-  const haystack = `${att.filename} ${att.proxyUrl} ${att.fileId}`.toLowerCase()
-  if (/\.(?:pdf)(?:[\s?#]|$)/.test(haystack) || /(?:^|[/.?=&_-])pdf(?:[\s?#&._=-]|$)/.test(haystack)) return 'pdf'
-  if (/\.(?:docx)(?:[\s?#]|$)/.test(haystack) || /(?:^|[/.?=&_-])docx(?:[\s?#&._=-]|$)/.test(haystack)) return 'docx'
-  if (/\.(?:html?|xhtml)(?:[\s?#]|$)/.test(haystack)) return 'html'
-  return null
-}
-
-export function pickDocumentImageCandidates(attachments: readonly Attachment[]): Attachment[] {
-  const seen = new Set<string>()
-  const out: Attachment[] = []
-  for (const format of DOCUMENT_FORMAT_PRIORITY) {
-    for (const kind of DOCUMENT_KIND_PRIORITY) {
-      for (const att of attachments) {
-        if (att.excludeFromDocumentMining || att.kind !== kind || formatOf(att) !== format || seen.has(att.proxyUrl)) continue
-        seen.add(att.proxyUrl)
-        out.push(att)
-      }
-    }
-  }
-  return out
 }
 
 async function fetchDocumentBytes(proxyUrl: string, accept: string): Promise<Buffer | null> {
@@ -271,7 +244,7 @@ export async function extractDocumentPhotos(
   for (const candidate of candidates) {
     if (photos.length >= maxPhotos) break
     const remainingPhotos = Number.isFinite(maxPhotos) ? maxPhotos - photos.length : undefined
-    const format = formatOf(candidate)
+    const format = documentImageFormat(candidate)
     try {
       const found = format === 'pdf'
         ? await extractPdfPhotos(candidate.proxyUrl, childPhotoOptions(opts.destDir, remainingPhotos))
