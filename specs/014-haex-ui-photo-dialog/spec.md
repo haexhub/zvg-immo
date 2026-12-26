@@ -14,6 +14,7 @@ Als Nutzer öffne ich ein Objektfoto groß und bediene die Ansicht wie andere Di
 
 - Aussehen (dunkler Grund, weiße Bedienelemente) und Blättern bleiben.
 - Fokusfang, Escape und Scrollsperre kommen aus dem Baustein.
+- Die offene Ansicht lässt sich mit zwei Fingern heranzoomen.
 - Ist die Seite herangezoomt, lässt sich der Ausschnitt mit einem Finger in alle Richtungen verschieben und es wird nicht geblättert. Nicht auf einem echten Gerät geprüft.
 
 ## Out of Scope
