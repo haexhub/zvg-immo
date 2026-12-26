@@ -1,5 +1,10 @@
 import type { HazardAssessment, LocationMapFeature } from '~/types/auction'
 
+export const ODOR_STROKE_COLOR = '#7f1d1d'
+export const ODOR_FILL_COLOR = '#ef4444'
+/** The EU flood map draws its areas in blue. */
+export const FLOOD_MAP_COLOR = '#2563eb'
+
 export function hazardStatusColor(status: HazardAssessment['status']): string {
   if (status === 'inside') return '#dc2626'
   if (status === 'nearby') return '#d97706'
@@ -15,7 +20,7 @@ export function hazardRadius(hazard: HazardAssessment): number {
   return 500
 }
 
-export function featureColor(feature: LocationMapFeature): string {
+export function featureColor(feature: Pick<LocationMapFeature, 'kind'>): string {
   if (feature.kind === 'industry') return '#dc2626'
   if (feature.kind === 'commercial') return '#ea580c'
   if (feature.kind === 'major_road') return '#9333ea'

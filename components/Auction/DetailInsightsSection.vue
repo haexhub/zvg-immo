@@ -12,6 +12,7 @@ const props = defineProps<{
   parcelsTranslating: boolean
 }>()
 
+const { t } = useI18n()
 const { formatArea, formatLandValue } = useAuctionDetailFormatters()
 
 const planningNotesHasContent = computed(() => {
@@ -33,56 +34,62 @@ const landValueInsight = computed(() => props.extraction?.insights?.landValueEur
 const constructionInsight = computed(() => props.extraction?.insights?.construction?.trim() ?? '')
 const locationCharacterInsight = computed(() => props.extraction?.insights?.locationCharacter?.trim() ?? '')
 const landParcelItems = computed(() => props.extraction?.planningNotes?.landParcels ?? [])
+
+// One line for everything the listing is silent about, instead of a card each.
+const missingTopics = computed(() => [
+  { label: t('objektDetail.defectsTitle'), present: defectItems.value.length > 0 },
+  { label: t('objektDetail.encumbrancesTitle'), present: encumbranceItems.value.length > 0 },
+  { label: t('objektDetail.landValueTitle'), present: landValueInsight.value != null },
+  { label: t('objektDetail.constructionTitle'), present: !!constructionInsight.value },
+  { label: t('objektDetail.neighborhoodCharacter'), present: !!locationCharacterInsight.value },
+  { label: t('objektDetail.planningNotesTitle'), present: planningNotesHasContent.value },
+  { label: t('objektDetail.parcelsTitle'), present: landParcelItems.value.length > 0 },
+].filter((topic) => !topic.present).map((topic) => topic.label))
 </script>
 
 <template>
   <div class="space-y-6">
-    <DetailSectionCard :title="$t('objektDetail.defectsTitle')">
+    <DetailSectionCard v-if="defectItems.length" :title="$t('objektDetail.defectsTitle')">
       <template v-if="defectsTranslating" #action>
         <TranslationPendingBadge />
       </template>
-      <ul v-if="defectItems.length" class="list-disc list-inside space-y-1 text-sm text-foreground/90">
+      <ul class="list-disc list-inside space-y-1 text-sm text-foreground/90">
         <li v-for="(defect, i) in defectItems" :key="i">{{ defect }}</li>
       </ul>
-      <p v-else class="text-sm text-muted-foreground">{{ $t('objektDetail.noKnownDefects') }}</p>
     </DetailSectionCard>
 
-    <DetailSectionCard :title="$t('objektDetail.encumbrancesTitle')">
+    <DetailSectionCard v-if="encumbranceItems.length" :title="$t('objektDetail.encumbrancesTitle')">
       <template v-if="encumbrancesTranslating" #action>
         <TranslationPendingBadge />
       </template>
-      <ul v-if="encumbranceItems.length" class="list-disc list-inside space-y-1 text-sm text-foreground/90">
+      <ul class="list-disc list-inside space-y-1 text-sm text-foreground/90">
         <li v-for="(encumbrance, i) in encumbranceItems" :key="i">{{ encumbrance }}</li>
       </ul>
-      <p v-else class="text-sm text-muted-foreground">{{ $t('objektDetail.noKnownEncumbrances') }}</p>
     </DetailSectionCard>
 
-    <DetailSectionCard :title="$t('objektDetail.landValueTitle')">
-      <p v-if="landValueInsight != null" class="text-sm font-medium tabular-nums">{{ formatLandValue(landValueInsight) }}</p>
-      <p v-else class="text-sm text-muted-foreground">{{ $t('objektDetail.noKnownLandValue') }}</p>
+    <DetailSectionCard v-if="landValueInsight != null" :title="$t('objektDetail.landValueTitle')">
+      <p class="text-sm font-medium tabular-nums">{{ formatLandValue(landValueInsight) }}</p>
     </DetailSectionCard>
 
-    <DetailSectionCard :title="$t('objektDetail.constructionTitle')">
+    <DetailSectionCard v-if="constructionInsight" :title="$t('objektDetail.constructionTitle')">
       <template v-if="constructionTranslating" #action>
         <TranslationPendingBadge />
       </template>
-      <p v-if="constructionInsight" class="whitespace-pre-line text-sm text-foreground/90 leading-relaxed">{{ constructionInsight }}</p>
-      <p v-else class="text-sm text-muted-foreground">{{ $t('objektDetail.noKnownConstruction') }}</p>
+      <p class="whitespace-pre-line text-sm text-foreground/90 leading-relaxed">{{ constructionInsight }}</p>
     </DetailSectionCard>
 
-    <DetailSectionCard :title="$t('objektDetail.neighborhoodCharacter')">
+    <DetailSectionCard v-if="locationCharacterInsight" :title="$t('objektDetail.neighborhoodCharacter')">
       <template v-if="locationCharacterTranslating" #action>
         <TranslationPendingBadge />
       </template>
-      <p v-if="locationCharacterInsight" class="whitespace-pre-line text-sm text-foreground/90 leading-relaxed">{{ locationCharacterInsight }}</p>
-      <p v-else class="text-sm text-muted-foreground">{{ $t('objektDetail.noKnownLocationCharacter') }}</p>
+      <p class="whitespace-pre-line text-sm text-foreground/90 leading-relaxed">{{ locationCharacterInsight }}</p>
     </DetailSectionCard>
 
-    <DetailSectionCard :title="$t('objektDetail.planningNotesTitle')">
+    <DetailSectionCard v-if="planningNotesHasContent" :title="$t('objektDetail.planningNotesTitle')">
       <template v-if="planningNotesTranslating" #action>
         <TranslationPendingBadge />
       </template>
-      <dl v-if="planningNotesHasContent" class="space-y-2 text-sm">
+      <dl class="space-y-2 text-sm">
         <div v-if="extraction?.planningNotes?.monumentProtection">
           <dt class="text-xs uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.monumentProtection') }}</dt>
           <dd class="text-foreground/90">{{ extraction.planningNotes.monumentProtection }}</dd>
@@ -112,14 +119,13 @@ const landParcelItems = computed(() => props.extraction?.planningNotes?.landParc
           <dd class="text-foreground/90">{{ extraction.planningNotes.conservationArea }}</dd>
         </div>
       </dl>
-      <p v-else class="text-sm text-muted-foreground">{{ $t('objektDetail.noKnownPlanningNotes') }}</p>
     </DetailSectionCard>
 
-    <DetailSectionCard :title="$t('objektDetail.parcelsTitle')">
+    <DetailSectionCard v-if="landParcelItems.length" :title="$t('objektDetail.parcelsTitle')">
       <template v-if="parcelsTranslating" #action>
         <TranslationPendingBadge />
       </template>
-      <ul v-if="landParcelItems.length" class="space-y-2 text-sm">
+      <ul class="space-y-2 text-sm">
         <li v-for="(parcel, i) in landParcelItems" :key="i" class="flex items-baseline justify-between gap-3">
           <span class="font-medium">{{ parcel.label }}</span>
           <span class="text-foreground/90 text-right">
@@ -128,7 +134,10 @@ const landParcelItems = computed(() => props.extraction?.planningNotes?.landParc
           </span>
         </li>
       </ul>
-      <p v-else class="text-sm text-muted-foreground">{{ $t('objektDetail.noKnownParcels') }}</p>
     </DetailSectionCard>
+
+    <p v-if="missingTopics.length" class="rounded-xl border border-dashed px-6 py-4 text-sm text-muted-foreground">
+      {{ $t('objektDetail.noInformationOn', { topics: missingTopics.join(', ') }) }}
+    </p>
   </div>
 </template>
