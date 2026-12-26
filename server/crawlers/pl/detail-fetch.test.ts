@@ -91,6 +91,16 @@ describe('fetchPlDetailHtml', () => {
     expect((await load(10)).slice(broken)).toEqual(Array(10 - broken).fill(PAGE))
   })
 
+  it.each([403, 503])('keeps the requests per run bounded while %i lasts', async (status) => {
+    fetchMock.mockImplementation(async () => new Response('', { status }))
+    for (let run = 0; run < 30; run++) {
+      fetchMock.mockClear()
+      await load(40)
+      expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(21)
+      await vi.advanceTimersByTimeAsync(30 * 60_000)
+    }
+  })
+
   it('returns the unexpected page that completes the series', async () => {
     fetchMock.mockImplementation(async () => new Response('<div>Access denied</div>'))
     const pages = []

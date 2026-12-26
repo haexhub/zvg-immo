@@ -9,17 +9,20 @@ const PAUSE_MS = 500
 /** Failures in a row (no connection, 5xx, a page that is no notice) that count
  *  as a refusal. A single 403 or 429 does so at once. */
 const FAILURE_THRESHOLD = 5
+/** The same limit when pages that failed before are counted too. */
+const ANY_FAILURE_THRESHOLD = 20
 /** How long nothing is requested after a refusal. */
 const BLOCK_MS = 30 * 60_000
 
 const lanes: Promise<unknown>[] = Array.from({ length: LANES }, () => Promise.resolve())
 let nextLane = 0
-let failures = 0
+let newFailures = 0
+let anyFailures = 0
 let blockedUntil = 0
 let blockReason = ''
-/** Pages that failed before. They no longer count as a sign of a refusal:
- *  a few broken notices next to each other would otherwise stop every run at
- *  the same place and keep all Polish auctions behind them from being read. */
+/** Pages that failed before. They weigh less as a sign of a refusal: a few
+ *  broken notices next to each other would otherwise stop every run at the same
+ *  place and keep all Polish auctions behind them from being read. */
 const knownFailures = new Set<string>()
 
 export function isPlDetailPage(html: string): boolean {
@@ -67,10 +70,10 @@ async function request(url: string): Promise<string> {
     block(`HTTP ${res.status} for ${url}`)
     throw new SourceRateLimitedError(`licytacje.komornik.pl refuses requests: ${blockReason}`)
   }
-  if (res.status >= 500) noteFailure(url, `HTTP ${res.status}`)
+  if (res.status >= 500 || res.status === 403) noteFailure(url, `HTTP ${res.status}`)
   if (!res.ok) throw new Error(`PL detail fetch failed: ${res.status} ${url}`)
   if (isPlDetailPage(html)) {
-    failures = 0
+    newFailures = anyFailures = 0
     knownFailures.delete(url)
   } else {
     noteFailure(url, 'unexpected page')
@@ -80,14 +83,17 @@ async function request(url: string): Promise<string> {
 
 /** The failing call keeps its own error; only the calls after it are refused. */
 function noteFailure(url: string, reason: string): void {
-  if (knownFailures.has(url)) return
+  anyFailures++
+  if (!knownFailures.has(url)) newFailures++
   knownFailures.add(url)
-  if (++failures >= FAILURE_THRESHOLD) block(`${failures} failures in a row, last: ${reason} for ${url}`)
+  if (newFailures >= FAILURE_THRESHOLD || anyFailures >= ANY_FAILURE_THRESHOLD) {
+    block(`${anyFailures} failures in a row, last: ${reason} for ${url}`)
+  }
 }
 
 function block(reason: string): void {
   blockedUntil = Date.now() + BLOCK_MS
   blockReason = reason
-  failures = 0
+  newFailures = anyFailures = 0
   console.warn(`[pl-komornik] detail pages refused (${reason}); not asking again for ${BLOCK_MS / 60_000} min`)
 }
