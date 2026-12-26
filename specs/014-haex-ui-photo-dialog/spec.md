@@ -1,0 +1,20 @@
+# Spec: Foto-Vollansicht auf dem Dialog aus haex-ui
+
+## User Story
+
+Als Nutzer öffne ich ein Objektfoto groß und bediene die Ansicht wie andere Dialoge.
+
+## Acceptance Scenarios
+
+1. **Given** die Fotos eines Objekts, **When** ich eines anklicke, **Then** öffnet die Vollansicht bei diesem Foto, der Fokus liegt auf „Schließen“.
+2. **Given** die offene Ansicht, **When** ich Escape, „Schließen“ oder den Hintergrund betätige, **Then** schließt sie und der Fokus kehrt auf das angeklickte Foto zurück.
+3. **Given** die offene Ansicht, **Then** bleibt Tab in der Ansicht, die Seite dahinter scrollt nicht, Pfeiltasten blättern.
+
+## Requirements
+
+- Aussehen (dunkler Grund, weiße Bedienelemente) und Blättern bleiben.
+- Fokusfang, Escape und Scrollsperre kommen aus dem Baustein.
+
+## Out of Scope
+
+Ortssuche (haex-ui hat keinen Baustein für freien Text mit Vorschlägen), Austausch des Foto-Schiebers.

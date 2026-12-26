@@ -20,12 +20,7 @@ const { t } = useI18n()
 
 const lightboxOpen = ref(false)
 const activeIndex = ref(0)
-const lightboxRef = ref<HTMLElement | null>(null)
-const closeButtonRef = ref<{ $el: HTMLElement } | null>(null)
 let triggerElement: HTMLElement | null = null
-let previousBodyOverflow: string | null = null
-
-const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 // Photo requests occasionally fail on flaky mobile connections even though
 // the file is fine server-side, which previously left a permanently blank
@@ -90,54 +85,12 @@ function openLightbox(index: number, event: MouseEvent) {
   lightboxOpen.value = true
 }
 
-function trapFocus(e: KeyboardEvent) {
-  const container = lightboxRef.value
-  if (!container) return
-  const focusable = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)]
-  if (!focusable.length) return
-  const first = focusable[0]!
-  const last = focusable[focusable.length - 1]!
-  if (e.shiftKey && document.activeElement === first) {
-    e.preventDefault()
-    last.focus()
-  } else if (!e.shiftKey && document.activeElement === last) {
-    e.preventDefault()
-    first.focus()
-  }
+/** The dialog would return to whatever had focus before, which a click does not set. */
+function focusTrigger(event: Event) {
+  event.preventDefault()
+  triggerElement?.focus()
+  triggerElement = null
 }
-
-function handleKeydown(e: KeyboardEvent) {
-  if (!lightboxOpen.value) return
-  if (e.key === 'Escape') {
-    lightboxOpen.value = false
-  } else if (e.key === 'Tab') {
-    trapFocus(e)
-  }
-}
-
-watch(lightboxOpen, async (open) => {
-  if (typeof document === 'undefined') return
-  if (open) {
-    previousBodyOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', handleKeydown)
-    await nextTick()
-    closeButtonRef.value?.$el.focus()
-  } else {
-    document.body.style.overflow = previousBodyOverflow ?? ''
-    previousBodyOverflow = null
-    document.removeEventListener('keydown', handleKeydown)
-    triggerElement?.focus()
-    triggerElement = null
-  }
-})
-
-onUnmounted(() => {
-  if (typeof document !== 'undefined') {
-    if (previousBodyOverflow !== null) document.body.style.overflow = previousBodyOverflow
-    document.removeEventListener('keydown', handleKeydown)
-  }
-})
 
 const swiperModules = [Navigation, Pagination, Keyboard]
 </script>
@@ -173,22 +126,22 @@ const swiperModules = [Navigation, Pagination, Keyboard]
       </SwiperSlide>
     </Swiper>
 
-    <Teleport to="body">
-      <div
-        v-if="lightboxOpen"
-        ref="lightboxRef"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="altBase"
-        class="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/90 p-0 sm:p-4"
+    <!-- Focus, Escape and scroll lock come from the dialog. Mounted per opening,
+    so it lies above whatever the page added at the same z-index. -->
+    <ShadcnDialog v-if="lightboxOpen" v-model:open="lightboxOpen">
+      <ShadcnDialogContent
+        hide-close
+        :aria-describedby="undefined"
+        class="fixed inset-0 flex h-dvh w-full max-w-none items-center justify-center gap-0 overflow-hidden rounded-none border-0 bg-black/90 p-0 sm:max-w-none sm:p-4"
         @click.self="lightboxOpen = false"
+        @close-auto-focus="focusTrigger"
       >
+        <ShadcnDialogTitle class="sr-only">{{ altBase }}</ShadcnDialogTitle>
         <!-- z-20: the lightbox Swiper below is `h-full` and Swiper's own
         stylesheet gives `.swiper` `position: relative; z-index: 1`, which
         otherwise wins over this `position: absolute` button (z-index auto)
         and swallows the click on mobile viewports. -->
         <ShadcnButton
-          ref="closeButtonRef"
           variant="plain"
           size="none"
           type="button"
@@ -224,8 +177,8 @@ const swiperModules = [Navigation, Pagination, Keyboard]
             >
           </SwiperSlide>
         </Swiper>
-      </div>
-    </Teleport>
+      </ShadcnDialogContent>
+    </ShadcnDialog>
   </section>
   <img
     v-else
