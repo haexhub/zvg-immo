@@ -108,6 +108,18 @@ export function isStatementTimeoutError(err: unknown): boolean {
 }
 
 /**
+ * True for the pool's own `query_timeout` (see getPool). node-pg gives it no
+ * code, only this message, and drizzle wraps it as `cause`. The statement may
+ * still be running on the server when this fires.
+ */
+export function isQueryReadTimeout(err: unknown): boolean {
+  for (let current = err; current instanceof Error; current = current.cause) {
+    if (current.message === 'Query read timeout') return true
+  }
+  return false
+}
+
+/**
  * Runs `fn` against a single connection checked out of the pool, with a
  * `statement_timeout` scoped to just this transaction via `SET LOCAL`. Using
  * plain `SET` here would leak the timeout onto the pooled connection for

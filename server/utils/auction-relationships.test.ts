@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const dbMock = vi.hoisted(() => ({ pool: null as { connect: ReturnType<typeof vi.fn> } | null }))
 
-vi.mock('./db', () => ({ getPool: () => dbMock.pool }))
+vi.mock('./db', async (importOriginal) => ({ ...await importOriginal<typeof import('./db')>(), getPool: () => dbMock.pool }))
 
 import {
   buildAutomaticRelationships,
@@ -113,6 +113,20 @@ describe('auction relationships', () => {
       'ROLLBACK',
     ])
     expect(release).toHaveBeenCalledOnce()
+  })
+
+  it('closes the connection instead of rolling back behind a statement that timed out', async () => {
+    const failure = new Error('Query read timeout')
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [] })
+      .mockRejectedValueOnce(failure)
+    const release = vi.fn()
+    dbMock.pool = { connect: vi.fn().mockResolvedValue({ query, release }) }
+
+    await expect(rebuildAutomaticAuctionRelationships(['de'])).rejects.toThrow(failure)
+
+    expect(query.mock.calls.map(([sql]) => sql)).not.toContain('ROLLBACK')
+    expect(release).toHaveBeenCalledExactlyOnceWith(failure)
   })
 
   it('redacts affected persons in the title and address of a related auction', async () => {
