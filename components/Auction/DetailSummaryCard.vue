@@ -113,49 +113,40 @@ function attachmentHref(att: Attachment): string | undefined {
       {{ $t('objektDetail.biddingNotes', { note: displayExtraction.biddingNotes }) }}
     </p>
     <div v-if="calendarEvent || flatAttachments.length > 0" class="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-      <details v-if="calendarEvent" class="group relative">
-        <summary
-          class="flex h-8 cursor-pointer list-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border bg-background px-3 text-sm font-medium shadow-xs outline-none transition-all hover:bg-hover hover:text-hover-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 dark:bg-input/30 dark:border-input dark:hover:bg-input/50 [&::-webkit-details-marker]:hidden"
-        >
-          <CalendarPlus class="h-4 w-4" />
-          <span>{{ $t('objektDetail.saveToCalendar') }}</span>
-          <ChevronDown class="h-4 w-4 opacity-50 transition-transform group-open:rotate-180" />
-        </summary>
-        <div class="absolute inset-x-0 z-50 mt-2 max-h-80 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-          <a :href="googleCalendarUrl(calendarEvent)" target="_blank" rel="noopener" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-hover hover:text-hover-foreground focus:bg-hover focus:text-hover-foreground">
-            <CalendarPlus class="h-4 w-4 text-muted-foreground" /> {{ $t('objektDetail.addToGoogleCalendar') }}
-          </a>
-          <a :href="outlookCalendarUrl(calendarEvent)" target="_blank" rel="noopener" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-hover hover:text-hover-foreground focus:bg-hover focus:text-hover-foreground">
-            <CalendarPlus class="h-4 w-4 text-muted-foreground" /> {{ $t('objektDetail.addToOutlookCalendar') }}
-          </a>
-          <a :href="icsDataUrl(calendarEvent)" :download="icsFilename(auction.caseNumber)" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-hover hover:text-hover-foreground focus:bg-hover focus:text-hover-foreground">
-            <CalendarPlus class="h-4 w-4 text-muted-foreground" /> {{ $t('objektDetail.downloadIcs') }}
-          </a>
-        </div>
-      </details>
+      <ShadcnDropdownMenu v-if="calendarEvent">
+        <ShadcnDropdownMenuTrigger as-child>
+          <ShadcnButton variant="outline" size="sm" type="button" class="w-full">
+            <CalendarPlus class="size-4" /> {{ $t('objektDetail.saveToCalendar') }} <ChevronDown class="size-4 opacity-50" />
+          </ShadcnButton>
+        </ShadcnDropdownMenuTrigger>
+        <ShadcnDropdownMenuContent class="w-(--reka-dropdown-menu-trigger-width) min-w-64">
+          <ShadcnDropdownMenuItem as-child>
+            <a :href="googleCalendarUrl(calendarEvent)" target="_blank" rel="noopener"><CalendarPlus class="size-4" /> {{ $t('objektDetail.addToGoogleCalendar') }}</a>
+          </ShadcnDropdownMenuItem>
+          <ShadcnDropdownMenuItem as-child>
+            <a :href="outlookCalendarUrl(calendarEvent)" target="_blank" rel="noopener"><CalendarPlus class="size-4" /> {{ $t('objektDetail.addToOutlookCalendar') }}</a>
+          </ShadcnDropdownMenuItem>
+          <ShadcnDropdownMenuItem as-child>
+            <a :href="icsDataUrl(calendarEvent)" :download="icsFilename(auction.caseNumber)"><CalendarPlus class="size-4" /> {{ $t('objektDetail.downloadIcs') }}</a>
+          </ShadcnDropdownMenuItem>
+        </ShadcnDropdownMenuContent>
+      </ShadcnDropdownMenu>
 
-      <details v-if="flatAttachments.length > 0" class="group relative">
-        <summary
-          class="flex h-8 cursor-pointer list-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border bg-background px-3 text-sm font-medium shadow-xs outline-none transition-all hover:bg-hover hover:text-hover-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 dark:bg-input/30 dark:border-input dark:hover:bg-input/50 [&::-webkit-details-marker]:hidden"
-        >
-          <FileText class="h-4 w-4" />
-          <span>{{ $t('objektDetail.openFilesMenu') }}</span>
-          <ChevronDown class="h-4 w-4 opacity-50 transition-transform group-open:rotate-180" />
-        </summary>
-        <div class="absolute inset-x-0 z-50 mt-2 max-h-80 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-          <a
-            v-for="{ att, groupLabel } in flatAttachments"
-            :key="att.fileId"
-            :href="attachmentHref(att)"
-            target="_blank"
-            rel="noopener"
-            class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-hover hover:text-hover-foreground focus:bg-hover focus:text-hover-foreground"
-          >
-            <FileText class="h-4 w-4 text-muted-foreground" />
-            <span class="min-w-0 truncate">{{ att.label || att.filename || groupLabel }}</span>
-          </a>
-        </div>
-      </details>
+      <ShadcnDropdownMenu v-if="flatAttachments.length > 0">
+        <ShadcnDropdownMenuTrigger as-child>
+          <ShadcnButton variant="outline" size="sm" type="button" class="w-full">
+            <FileText class="size-4" /> {{ $t('objektDetail.openFilesMenu') }} <ChevronDown class="size-4 opacity-50" />
+          </ShadcnButton>
+        </ShadcnDropdownMenuTrigger>
+        <ShadcnDropdownMenuContent class="w-(--reka-dropdown-menu-trigger-width) min-w-64">
+          <ShadcnDropdownMenuItem v-for="{ att, groupLabel } in flatAttachments" :key="att.fileId" as-child>
+            <a :href="attachmentHref(att)" target="_blank" rel="noopener">
+              <FileText class="size-4" />
+              <span class="min-w-0 truncate">{{ att.label || att.filename || groupLabel }}</span>
+            </a>
+          </ShadcnDropdownMenuItem>
+        </ShadcnDropdownMenuContent>
+      </ShadcnDropdownMenu>
     </div>
   </DetailSectionCard>
 </template>
