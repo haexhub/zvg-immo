@@ -1,5 +1,6 @@
 import type { Auction } from '~/types/auction'
-import { PL_BASE, UA, SEARCH_PATH, LIST_PAGE_SIZE } from './constants'
+import { PL_BASE, SEARCH_PATH, LIST_PAGE_SIZE } from './constants'
+import { fetchPlListHtml } from './fetch'
 import { formatPln } from './text'
 
 /** One lot of the public auction search. A notice can offer several lots. */
@@ -44,12 +45,7 @@ async function fetchSearchPage(offset: number): Promise<{ items: SearchItem[]; c
   const params = new URLSearchParams({ mainCategory: 'REAL_ESTATE', limit: String(LIST_PAGE_SIZE) })
   if (offset > 0) params.set('offset', String(offset))
   const url = `${PL_BASE}${SEARCH_PATH}?${params}`
-  const res = await fetch(url, {
-    headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml' },
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (!res.ok) throw new Error(`PL search fetch failed: ${res.status} ${url}`)
-  return parseSearchHtml(await res.text())
+  return parseSearchHtml(await fetchPlListHtml(url, 'PL search'))
 }
 
 /** All lots of the auction search; a page weighs several MB, so two are fetched at a time. */
