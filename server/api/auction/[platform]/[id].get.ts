@@ -1,5 +1,6 @@
-// Returns the structured current aggregate. A short live/list fallback remains
-// for a just-discovered auction whose first database write has not landed yet.
+// Returns the structured current aggregate. An unknown id is only looked up
+// upstream where the portal can be asked for that single listing (`findOne`);
+// everywhere else it is a 404 until the next list refresh stores the auction.
 
 import type { Auction, LocationEnrichment } from '~/types/auction'
 import { geocodeAddress } from '../../../utils/geocode'
@@ -23,19 +24,16 @@ import {
 } from '../../../utils/in-memory-rate-limit'
 import { requestClientIp } from '../../../utils/request-client-ip'
 
-// Every live lookup costs upstream requests (a region crawl is one full list
-// fetch per region), and this route is anonymous: without these bounds a
-// caller enumerating random ids turns it into an amplifier against the source
-// portals and grows the miss cache forever.
+// A live lookup costs upstream requests and this route is anonymous: without
+// these bounds a caller enumerating random ids turns it into an amplifier
+// against the source portals and grows the miss cache forever.
 // ponytail: process-local limits, reset on restart and per container; a shared
 // limiter (DB/Redis) is the upgrade path once the app runs on several replicas.
 const LIVE_MISS_TTL_MS = 60_000
 const MAX_LIVE_MISS_KEYS = 10_000
 const LIVE_LOOKUP_RATE_LIMIT = { max: 10, windowMs: 10 * 60_000, maxKeys: 10_000 }
-const MAX_CONCURRENT_REGION_CRAWLS = 1
 const liveMissCache = new Map<string, number>()
 const liveLookupRateLimit = createInMemoryRateLimitState()
-let activeRegionCrawls = 0
 
 export interface AuctionDetail extends Auction {
   lat: number | null
@@ -81,49 +79,26 @@ async function findLiveAuction(platform: string, id: string, requester: string):
   if (hasFreshLiveMiss(missKey)) return null
   await ensureEnabledCountriesLoaded()
   const crawler = platforms.find((p) => p.id === platform)
-  if (!crawler || !isCountryEnabled(crawler.country)) return null
+  if (!crawler?.findOne || !isCountryEnabled(crawler.country)) return null
   const now = Date.now()
   if (!checkInMemoryRateLimit(liveLookupRateLimit, requester, now, LIVE_LOOKUP_RATE_LIMIT)) {
     throw createError({ statusCode: 429, statusMessage: 'live lookup rate limit exceeded' })
   }
   recordInMemoryRateLimitHit(liveLookupRateLimit, requester, now, LIVE_LOOKUP_RATE_LIMIT)
-  const rates = await getRates()
-  if (crawler.findOne) {
-    try {
-      const hit = await crawler.findOne(id)
-      if (hit) {
-        const auction = cloneAuction(hit)
-        deriveMarketValueEur(auction, rates)
-        return auction
-      }
-      rememberLiveMiss(missKey)
-      return null
-    } catch (err) {
-      console.warn(`[api/auction] live item fallback ${platform}/${id}: ${(err as Error).message}`)
-    }
-  }
-  if (activeRegionCrawls >= MAX_CONCURRENT_REGION_CRAWLS) {
-    throw createError({ statusCode: 503, statusMessage: 'live lookup busy, retry shortly' })
-  }
-  activeRegionCrawls++
+  let hit: Auction | null
   try {
-    for (const region of crawler.regions) {
-      try {
-        const result = await crawler.crawl({ region: region.code, immobilienOnly: true, enrichDetails: false })
-        const hit = result.auctions.find((a) => a.platform === platform && a.externalId === id)
-        if (!hit) continue
-        const auction = cloneAuction(hit)
-        deriveMarketValueEur(auction, rates)
-        return auction
-      } catch (err) {
-        console.warn(`[api/auction] live fallback ${platform}/${region.code}: ${(err as Error).message}`)
-      }
-    }
-  } finally {
-    activeRegionCrawls--
+    hit = await crawler.findOne(id)
+  } catch (err) {
+    // An unreachable portal says nothing about whether the auction exists.
+    throw publicError('GET /api/auction', 503, 'Quellportal nicht erreichbar.', err)
   }
-  rememberLiveMiss(missKey)
-  return null
+  if (!hit) {
+    rememberLiveMiss(missKey)
+    return null
+  }
+  const auction = cloneAuction(hit)
+  deriveMarketValueEur(auction, await getRates())
+  return auction
 }
 
 export default defineEventHandler(async (event): Promise<AuctionDetail> => {

@@ -60,6 +60,18 @@ const enrichment: LocationEnrichment = {
   marketComparison: null,
 }
 
+function pushPlatform(overrides: Partial<PlatformCrawler>): void {
+  registryMock.platforms.push({
+    id: 'test-platform',
+    name: 'Test Platform',
+    baseUrl: 'https://example.test',
+    country: 'de',
+    regions: [{ code: 'all', name: 'All' }],
+    crawl: vi.fn(),
+    ...overrides,
+  })
+}
+
 async function loadHandler() {
   vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
   vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string }) => Object.assign(new Error(input.statusMessage), input))
@@ -277,44 +289,56 @@ describe('/api/auction/:platform/:id location enrichment overlay', () => {
     expect(crawl).not.toHaveBeenCalled()
   })
 
+  it('answers 404 without crawling when the platform has no single-item lookup', async () => {
+    const crawl = vi.fn()
+    pushPlatform({ crawl })
+    const handler = await loadHandler()
+
+    await expect(handler({ context: { params: { platform: 'test-platform', id: 'missing' } } }))
+      .rejects.toMatchObject({ statusCode: 404 })
+    expect(crawl).not.toHaveBeenCalled()
+  })
+
+  it('answers 503 instead of 404 when the single-item lookup fails, and does not cache it as a miss', async () => {
+    const crawl = vi.fn()
+    const findOne = vi.fn().mockRejectedValue(new Error('upstream down'))
+    pushPlatform({ crawl, findOne })
+    const handler = await loadHandler()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const event = { context: { params: { platform: 'test-platform', id: 'unknown' } } }
+
+    const failure = handler(event)
+    await expect(failure).rejects.toMatchObject({ statusCode: 503 })
+    await expect(failure).rejects.not.toMatchObject({ message: expect.stringContaining('upstream down') })
+    await expect(handler(event)).rejects.toMatchObject({ statusCode: 503 })
+    expect(findOne).toHaveBeenCalledTimes(2)
+    expect(crawl).not.toHaveBeenCalled()
+  })
+
+  it('returns a listing found by the single-item lookup', async () => {
+    pushPlatform({ findOne: vi.fn().mockResolvedValue(auction({ platform: 'test-platform', externalId: 'new' })) })
+    const handler = await loadHandler()
+
+    await expect(handler({ context: { params: { platform: 'test-platform', id: 'new' } } }))
+      .resolves.toMatchObject({ externalId: 'new' })
+  })
+
   it('caches live lookup misses briefly', async () => {
-    const crawl = vi.fn().mockResolvedValue({
-      platform: 'test-platform',
-      source: 'test',
-      countries: ['de'],
-      regions: ['All'],
-      fetchedAt: new Date().toISOString(),
-      totalReported: 0,
-      auctions: [],
-    })
-    registryMock.platforms.push({
-      id: 'test-platform',
-      name: 'Test Platform',
-      baseUrl: 'https://example.test',
-      country: 'de',
-      regions: [{ code: 'all', name: 'All' }],
-      crawl,
-    })
+    const findOne = vi.fn().mockResolvedValue(null)
+    pushPlatform({ findOne })
     const handler = await loadHandler()
     const event = { context: { params: { platform: 'test-platform', id: 'missing' } } }
 
     await expect(handler(event)).rejects.toMatchObject({ statusCode: 404 })
     await expect(handler(event)).rejects.toMatchObject({ statusCode: 404 })
 
-    expect(crawl).toHaveBeenCalledOnce()
+    expect(findOne).toHaveBeenCalledOnce()
     expect(registryMock.ensureEnabledCountriesLoaded).toHaveBeenCalledOnce()
   })
 
-  it('rate-limits anonymous live lookups per client so random ids cannot amplify upstream crawls', async () => {
-    const crawl = vi.fn().mockResolvedValue({ auctions: [] })
-    registryMock.platforms.push({
-      id: 'test-platform',
-      name: 'Test Platform',
-      baseUrl: 'https://example.test',
-      country: 'de',
-      regions: [{ code: 'all', name: 'All' }],
-      crawl,
-    })
+  it('rate-limits anonymous live lookups per client so random ids cannot flood the portal', async () => {
+    const findOne = vi.fn().mockResolvedValue(null)
+    pushPlatform({ findOne })
     const handler = await loadHandler()
 
     for (let i = 0; i < 10; i++) {
@@ -323,28 +347,6 @@ describe('/api/auction/:platform/:id location enrichment overlay', () => {
     }
     await expect(handler({ context: { params: { platform: 'test-platform', id: 'random-10' } } }))
       .rejects.toMatchObject({ statusCode: 429 })
-    expect(crawl).toHaveBeenCalledTimes(10)
-  })
-
-  it('refuses a second concurrent region crawl instead of queueing more upstream load', async () => {
-    let releaseCrawl!: (value: { auctions: Auction[] }) => void
-    const crawl = vi.fn(() => new Promise<{ auctions: Auction[] }>((resolve) => { releaseCrawl = resolve }))
-    registryMock.platforms.push({
-      id: 'test-platform',
-      name: 'Test Platform',
-      baseUrl: 'https://example.test',
-      country: 'de',
-      regions: [{ code: 'all', name: 'All' }],
-      crawl,
-    } as unknown as PlatformCrawler)
-    const handler = await loadHandler()
-
-    const first = handler({ context: { params: { platform: 'test-platform', id: 'first' } } })
-    await vi.waitFor(() => expect(crawl).toHaveBeenCalledOnce())
-    await expect(handler({ context: { params: { platform: 'test-platform', id: 'second' } } }))
-      .rejects.toMatchObject({ statusCode: 503 })
-    releaseCrawl({ auctions: [] })
-    await expect(first).rejects.toMatchObject({ statusCode: 404 })
-    expect(crawl).toHaveBeenCalledOnce()
+    expect(findOne).toHaveBeenCalledTimes(10)
   })
 })
