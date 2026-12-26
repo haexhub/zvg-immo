@@ -4,10 +4,10 @@
 // guard.
 
 import { getPool } from '~/server/utils/db'
-import { computeExternalDataCoverage } from '~/server/utils/external-data/coverage'
+import { readExternalDataCoverage } from '~/server/utils/external-data/coverage'
 
 export default defineEventHandler(async () => {
   const db = getPool()
   if (!db) return { sources: [] }
-  return { sources: await computeExternalDataCoverage(db) }
+  return { sources: await readExternalDataCoverage(db) }
 })

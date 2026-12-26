@@ -1,4 +1,4 @@
-import type { Pool } from 'pg'
+import type { Pool, QueryConfig } from 'pg'
 
 // Which of configurableExternalDataSources()'s sources have a real presence
 // check below. The other EXTERNAL_DATA_SOURCES entries are discovery/
@@ -43,53 +43,35 @@ export interface ExternalDataSourceCoverage {
 // three sources subject to that transient-failure merge above — hazards and
 // market comparison already fall back to their previous whole value on
 // failure (external-enrichment.ts), so they're never tracked here.
+//
+// An enrichment is a JSON document of many kilobytes that Postgres stores
+// compressed and unpacks again for every `le.enrichment->…`. jsonb_to_record
+// takes all needed parts out in a single pass; one access per column ran into
+// the query timeout on production.
 const COVERAGE_QUERY = `
   SELECT
     a.country,
-    count(*) FILTER (WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL) AS geocoded_total,
-    count(*) FILTER (
-      WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL
-        AND nullif(le.enrichment->'locationContext'->'environment'->'airQuality', 'null'::jsonb) IS NOT NULL
-    ) AS cams_air_quality,
-    max(le.enrichment->'locationContext'->'environment'->'airQuality'->>'checkedAt') AS cams_air_quality_last_success_at,
-    count(*) FILTER (
-      WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL
-        AND le.enrichment->'locationContext'->'environment'->'climateNormals' IS NOT NULL
-    ) AS open_meteo_climate_normals,
-    max(le.enrichment->'locationContext'->'environment'->'climateNormals'->>'checkedAt') AS open_meteo_climate_normals_last_success_at,
-    count(*) FILTER (
-      WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL
-        AND jsonb_array_length(coalesce(le.enrichment->'locationContext'->'environment'->'reportedNoise', '[]'::jsonb)) > 0
-    ) AS eea_environmental_noise_directive,
-    max((
-      SELECT max(n->>'checkedAt')
-      FROM jsonb_array_elements(coalesce(le.enrichment->'locationContext'->'environment'->'reportedNoise', '[]'::jsonb)) n
-    )) AS eea_environmental_noise_directive_last_success_at,
-    count(*) FILTER (
-      WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL
-        AND EXISTS (
-          SELECT 1 FROM jsonb_array_elements(coalesce(nullif(le.enrichment->'hazards', 'null'::jsonb), '[]'::jsonb)) h
-          WHERE h->>'hazard' = 'flood'
-        )
-    ) AS eu_flood_risk_areas,
-    count(*) FILTER (
-      WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL
-        AND EXISTS (
-          SELECT 1 FROM jsonb_array_elements(coalesce(nullif(le.enrichment->'hazards', 'null'::jsonb), '[]'::jsonb)) h
-          WHERE h->>'hazard' = 'wildfire'
-        )
-    ) AS copernicus_effis,
-    count(*) FILTER (
-      WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL
-        AND EXISTS (
-          SELECT 1 FROM jsonb_array_elements(coalesce(le.enrichment->'marketComparison'->'sources', '[]'::jsonb)) s
-          WHERE s->>'id' = 'fr-dvf-geolocated'
-        )
-    ) AS fr_dvf_geolocated
+    count(*) AS geocoded_total,
+    count(*) FILTER (WHERE nullif(env."airQuality", 'null'::jsonb) IS NOT NULL) AS cams_air_quality,
+    max(env."airQuality"->>'checkedAt') AS cams_air_quality_last_success_at,
+    count(*) FILTER (WHERE env."climateNormals" IS NOT NULL) AS open_meteo_climate_normals,
+    max(env."climateNormals"->>'checkedAt') AS open_meteo_climate_normals_last_success_at,
+    count(*) FILTER (WHERE jsonb_array_length(coalesce(env."reportedNoise", '[]'::jsonb)) > 0) AS eea_environmental_noise_directive,
+    max((SELECT max(n->>'checkedAt') FROM jsonb_array_elements(coalesce(env."reportedNoise", '[]'::jsonb)) n)) AS eea_environmental_noise_directive_last_success_at,
+    count(*) FILTER (WHERE e.hazards @> '[{"hazard":"flood"}]') AS eu_flood_risk_areas,
+    count(*) FILTER (WHERE e.hazards @> '[{"hazard":"wildfire"}]') AS copernicus_effis,
+    count(*) FILTER (WHERE e."marketComparison"->'sources' @> '[{"id":"fr-dvf-geolocated"}]') AS fr_dvf_geolocated
   FROM auctions a
   LEFT JOIN location_enrichment le ON le.platform = a.platform AND le.external_id = a.external_id
+  LEFT JOIN LATERAL jsonb_to_record(le.enrichment) AS e("locationContext" jsonb, hazards jsonb, "marketComparison" jsonb) ON true
+  LEFT JOIN LATERAL jsonb_to_record(e."locationContext"->'environment') AS env("airQuality" jsonb, "climateNormals" jsonb, "reportedNoise" jsonb) ON true
+  WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL
   GROUP BY a.country
 `
+
+// Still a full pass over all enrichments, so it gets more time than a request
+// query (see getPool in db.ts).
+const COVERAGE_QUERY_TIMEOUT_MS = 2 * 60 * 1000
 
 const COVERAGE_COLUMN_BY_SOURCE_ID: Record<CoverageSourceId, string> = {
   'cams-air-quality': 'cams_air_quality',
@@ -109,7 +91,10 @@ const LAST_SUCCESS_COLUMN_BY_SOURCE_ID: Partial<Record<CoverageSourceId, string>
 type CoverageRow = { country: string; geocoded_total: string } & Record<string, string | null>
 
 export async function computeExternalDataCoverage(db: Pool): Promise<ExternalDataSourceCoverage[]> {
-  const { rows } = await db.query<CoverageRow>(COVERAGE_QUERY)
+  const { rows } = await db.query<CoverageRow>({
+    text: COVERAGE_QUERY,
+    query_timeout: COVERAGE_QUERY_TIMEOUT_MS,
+  } as QueryConfig)
 
   const bySource = new Map<CoverageSourceId, ExternalDataSourceCoverage>(
     COVERAGE_SOURCE_IDS.map((id) => [id, { id, total: 0, covered: 0, byCountry: [], lastSuccessAt: null }]),
@@ -138,4 +123,28 @@ export async function computeExternalDataCoverage(db: Pool): Promise<ExternalDat
   }
 
   return COVERAGE_SOURCE_IDS.map((id) => bySource.get(id)!)
+}
+
+// A provider rollout moves over days, so an hour-old answer is as good as a
+// fresh one. One scan at a time: reloading the page must not start another.
+const COVERAGE_CACHE_TTL_MS = 60 * 60 * 1000
+let cached: { data: ExternalDataSourceCoverage[]; expiresAt: number } | null = null
+let inflight: Promise<ExternalDataSourceCoverage[]> | null = null
+
+/** Answers from the cache; an expired entry is still served while it is renewed. */
+export async function readExternalDataCoverage(db: Pool): Promise<ExternalDataSourceCoverage[]> {
+  if (cached && cached.expiresAt > Date.now()) return cached.data
+  inflight ??= computeExternalDataCoverage(db)
+    .then((data) => {
+      cached = { data, expiresAt: Date.now() + COVERAGE_CACHE_TTL_MS }
+      return data
+    })
+    .finally(() => {
+      inflight = null
+    })
+  if (!cached) return inflight
+  inflight.catch((err: unknown) => {
+    console.warn(`[external-data-coverage] refresh failed: ${(err as Error).message}`)
+  })
+  return cached.data
 }
