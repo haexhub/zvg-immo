@@ -61,6 +61,8 @@ How this project uses the layer's primitives:
 | SettingsEditPanel | editing one entry of a list in a side panel (Sheet); the list itself shows name, state and key data | saves and closes; asks before unsaved entries are lost; cannot be closed while saving; errors above the buttons | `components/settings/SettingsEditPanel.vue` |
 | SettingsNav | navigation of the admin area, defined in `lib/settings-nav.ts` | marks the current page | `components/settings/SettingsNav.vue` |
 | DetailSectionCard | a section of the auction detail page | none | `components/DetailSectionCard.vue` |
+| AuctionDetailSummaryCard | price, date, court, calendar and files of an auction | stays in view beside the content from `xl` on, first card below that | `components/Auction/DetailSummaryCard.vue` |
+| AuctionDetailMapLayerPanel | switches and legend of the detail map in one list, grouped by topic | beside the map from `md` on, in a bottom Sheet below that; a topic can be collapsed; uses tokens, it does not sit on the map | `components/Auction/DetailMapLayerPanel.vue` |
 | TranslationPendingBadge | text whose translation is still running | none | `components/TranslationPendingBadge.vue` |
 
 Raw `<button>`, `<select>`, `<textarea>` and `<input>` elements do not appear, except in map overlays (see Exceptions).
@@ -86,7 +88,7 @@ The content of a page has one of three maximum widths:
 | `max-w-3xl` | reading and account pages |
 | `max-w-6xl` | data and admin pages |
 
-Responsive changes happen at the `sm` and `md` breakpoints.
+Responsive changes happen at the `sm` and `md` breakpoints. The auction detail page adds `xl`, where the summary moves into a second column.
 
 ## 6. Interaction and feedback
 
@@ -94,7 +96,7 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 - **Error of an action**: inline text in `destructive`, next to the action. A bordered banner only when the error concerns a whole list or page (`pages/search.vue`); a page or map that failed to load shows a centred text (`components/Auction/MapPane.vue`).
 - **Announcing errors**: every error message carries `role="alert"`.
 - **Wrong input**: reported on submit: the browser's own checks (`required`, `minlength`), then a message below the field or form. Nothing validates while typing or on leaving a field.
-- **Loading and empty**: `Loader2` spinning for an action, `animate-pulse` placeholders for the result list (`components/Auction/ListPane.vue`), a centred muted text for an empty list.
+- **Loading and empty**: `Loader2` spinning for an action, `animate-pulse` placeholders for the result list (`components/Auction/ListPane.vue`), a centred muted text for an empty list. Sections of the auction detail page without content are named together in one line, not shown as empty cards.
 - **Destructive action**: when data is lost, confirmed in the shared confirmation dialog, never with `window.confirm`. Removing something that can be added back at once (watchlist entry, model assignment) asks nothing.
 - **Delete buttons**: always the `destructive` variant of Button, in list rows too.
 - **Keyboard and focus**: buttons show the `ring` token on keyboard focus (destructive ones their own colour), fields and select triggers the `primary` token (the layer's choice).
@@ -109,7 +111,7 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 
 | Place | What it may do differently | Why |
 | ----- | -------------------------- | --- |
-| Map drawing, layers, legends and controls (`components/Auction/Map.client.vue`, `DetailMap.client.vue`, `DetailMapLegend.vue`, `DetailMapMeasureControl.vue`, `MapBaseLayerToggle.vue`, `TourismLegend.vue`, `TourismVisitorLegend.vue`, `composables/useDetailMapMeasureRemoveButton.ts`, `composables/useDetailMapDistanceMeasure.ts`, `lib/auction-map-*`, `lib/map*Icon.ts`, `lib/tourism-*-categories.ts`) | literal colours and raw form elements | colours must match the map drawing; controls sit on the map |
+| Map drawing, layers, legends and controls (`components/Auction/Map.client.vue`, `DetailMap.client.vue`, `DetailMapMeasureControl.vue`, `MapBaseLayerToggle.vue`, `TourismLegend.vue`, `TourismVisitorLegend.vue`, `TourismVisitorScale.vue`, `composables/useDetailMapMeasureRemoveButton.ts`, `composables/useDetailMapDistanceMeasure.ts`, `lib/auction-map-*`, `lib/map*Icon.ts`, `lib/tourism-*-categories.ts`) | literal colours and raw form elements | colours must match the map drawing; controls sit on the map |
 | Favourite heart (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`) | a red palette class | a recognised symbol, not a state |
 | Logo (`components/site/SiteHeader.vue`, `pages/index.vue`) | an amber palette class | the brand colour |
 | Slider arrows of the result cards (`components/Auction/Card.vue`) | literal colours | they sit on photos |
@@ -117,7 +119,7 @@ Responsive changes happen at the `sm` and `md` breakpoints.
 | Full-screen photo view (`components/Auction/PhotoGallery.vue`) | a dark backdrop and white controls, in both themes | photos are judged against a dark surface |
 | Title of the auction detail page | a larger `CardTitle` | it is the subject of the page |
 | "Location" section heading of the auction detail page (`components/Auction/DetailLocationSection.vue`) | `text-2xl` instead of the section step | it must rank above the card titles under it, which are larger on this page |
-| Auction detail page | a content width of `max-w-7xl` | map and sections sit side by side |
+| Auction detail page | a content width of `max-w-7xl` | content and summary sit side by side |
 
 ## 9. Checks
 

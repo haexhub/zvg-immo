@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Nebenkosten-/Kostenrechner für deutsche Zwangsversteigerungen — lebt in der
-// Sidebar der Objekt-Detailseite (ersetzt die frühere zusätzliche,
+// Nebenkosten-/Kostenrechner für deutsche Zwangsversteigerungen — lebt auf der
+// Objekt-Detailseite (ersetzt die frühere zusätzliche,
 // nicht-interaktive "Erwerbsgebühren"-Card, die dieselbe Kostenaufstellung
 // nur mit fixen Annahmen zeigte). Rein client-seitig — ruft nur die pure
 // Funktion aus lib/auction-costs.ts auf.
@@ -45,7 +45,7 @@ function itemNote(key: AuctionCostItem['key']): string | null {
 
 <template>
   <DetailSectionCard :title="t('costCalculator.title')" :subtitle="t('costCalculator.intro')">
-    <div class="space-y-4">
+    <div class="grid gap-4 sm:grid-cols-3">
       <div class="space-y-2">
         <ShadcnLabel for="cost-calc-bargebot">{{ t('costCalculator.bargebot') }}</ShadcnLabel>
         <ShadcnInput
