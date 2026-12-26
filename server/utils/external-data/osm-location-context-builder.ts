@@ -266,6 +266,8 @@ function mapFeatureKind(element: LocatedElement): LocationMapFeatureKind | null 
   return null
 }
 
+const MAX_MAP_FEATURES = 120
+
 function mapFeatures(input: {
   located: LocatedElement[]
   industrialElements: LocatedElement[]
@@ -286,7 +288,7 @@ function mapFeatures(input: {
     ...input.runwayElements,
     ...input.helipadElements,
   ])
-  return combined
+  const features = combined
     .map((element): LocationMapFeature | null => {
       const kind = mapFeatureKind(element)
       if (!kind) return null
@@ -301,18 +303,24 @@ function mapFeatures(input: {
       }
     })
     .filter((feature): feature is LocationMapFeature => !!feature)
-    .sort((a, b) => featureRank(a.kind) - featureRank(b.kind) || a.distanceMeters - b.distanceMeters)
-    .slice(0, 120)
+  return nearestOfEachKind(features, MAX_MAP_FEATURES)
 }
 
-function featureRank(kind: LocationMapFeatureKind): number {
-  if (kind === 'industry' || kind === 'commercial' || kind === 'major_road') return 0
-  if (kind === 'airport' || kind === 'runway' || kind === 'helipad') return 0
-  if (kind === 'groceries' || kind === 'pharmacy' || kind === 'healthcare') return 1
-  if (kind === 'public_transport' || kind === 'rail') return 2
-  if (kind === 'school' || kind === 'childcare' || kind === 'university') return 3
-  if (kind === 'ferry') return 4
-  return 5
+/** Takes the nearest feature of every kind, then the second nearest of every
+ *  kind, and so on: a town centre has more road segments than the limit, and
+ *  any fixed order of kinds would push shops or schools off the map entirely. */
+function nearestOfEachKind(features: LocationMapFeature[], limit: number): LocationMapFeature[] {
+  const taken = new Map<LocationMapFeatureKind, number>()
+  return [...features]
+    .sort((a, b) => a.distanceMeters - b.distanceMeters)
+    .map((feature) => {
+      const round = taken.get(feature.kind) ?? 0
+      taken.set(feature.kind, round + 1)
+      return { feature, round }
+    })
+    .sort((a, b) => a.round - b.round || a.feature.distanceMeters - b.feature.distanceMeters)
+    .slice(0, limit)
+    .map(({ feature }) => feature)
 }
 
 function publicTransportLevel(stops: LocatedElement[], rails: LocatedElement[]): LocationContext['mobility']['publicTransportLevel'] {
