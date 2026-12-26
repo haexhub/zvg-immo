@@ -17,9 +17,9 @@ describe('groupMapFeatures', () => {
     ])
   })
 
-  it('opens with industry when no everyday place is known, never with roads', () => {
-    const groups = groupMapFeatures([feature('major_road'), feature('commercial')])
-    expect(groups.map((g) => [g.id, g.initiallyVisible])).toEqual([['roads', false], ['industry', true]])
+  it('opens with industry and aviation when no everyday place is known, never with roads', () => {
+    const groups = groupMapFeatures([feature('major_road'), feature('commercial'), feature('runway')])
+    expect(groups.map((g) => [g.id, g.initiallyVisible])).toEqual([['roads', false], ['industry', true], ['aviation', true]])
   })
 
   it('lists only the kinds that occur', () => {

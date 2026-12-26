@@ -34,8 +34,8 @@ export interface FeatureLayerGroup extends FeatureLayerDef {
 /**
  * Sorts the places around a property into the layers of the panel; layers
  * without a place are left out. Everyday places start visible. Where none are
- * known, industry and commerce start visible instead, so the map never opens
- * empty although it has something to show.
+ * known, the burdens start visible instead. Roads never do: dozens of points
+ * would bury the rest.
  */
 export function groupMapFeatures(features: LocationMapFeature[]): FeatureLayerGroup[] {
   const groups = FEATURE_LAYERS
@@ -47,7 +47,7 @@ export function groupMapFeatures(features: LocationMapFeature[]): FeatureLayerGr
   const hasEveryday = groups.some((group) => group.topic === 'everyday')
   return groups.map((group) => ({
     ...group,
-    initiallyVisible: hasEveryday ? group.topic === 'everyday' : group.id === 'industry',
+    initiallyVisible: hasEveryday ? group.topic === 'everyday' : group.topic === 'burden' && group.id !== 'roads',
   }))
 }
 

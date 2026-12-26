@@ -14,6 +14,9 @@ const emit = defineEmits<{
   hover: [target: { id: string, kind?: string } | null]
 }>()
 
+// Owned by the map: the sheet unmounts this panel whenever it closes.
+const openTopics = defineModel<Record<DetailMapTopic, boolean>>('openTopics', { required: true })
+
 const { t } = useI18n()
 const baseId = useId()
 
@@ -21,7 +24,6 @@ const topics = computed(() => DETAIL_MAP_TOPICS
   .map((topic) => ({ topic, rows: props.rows.filter((row) => row.topic === topic) }))
   .filter((group) => group.rows.length > 0))
 
-const openTopics = reactive<Record<DetailMapTopic, boolean>>({ everyday: true, burden: true, hazards: true, plot: true, tourism: false })
 
 function activeCount(rows: DetailMapLayerRow[]): number {
   return rows.filter((row) => row.visible).length
@@ -30,7 +32,7 @@ function activeCount(rows: DetailMapLayerRow[]): number {
 
 <template>
   <div class="divide-y text-sm" role="group" :aria-label="t('map.layers')">
-    <ShadcnCollapsible v-for="group in topics" :key="group.topic" v-model:open="openTopics[group.topic]">
+    <ShadcnCollapsible v-for="group in topics" :key="group.topic" :open="openTopics[group.topic]" @update:open="(value: boolean) => openTopics = { ...openTopics, [group.topic]: value }">
       <ShadcnCollapsibleTrigger class="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:bg-hover">
         <span class="flex-1">{{ t(`map.topic.${group.topic}`) }}</span>
         <span v-if="!openTopics[group.topic] && activeCount(group.rows)" class="tabular-nums">{{ activeCount(group.rows) }}</span>

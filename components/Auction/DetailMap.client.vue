@@ -14,9 +14,10 @@ import Overlay from 'ol/Overlay'
 import { defaults as defaultInteractions } from 'ol/interaction/defaults'
 import type BaseLayer from 'ol/layer/Base'
 import { Layers } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { OSM_ATTRIBUTION, mapTilerSatelliteStyleUrl, mapTilerStreetsStyleUrl } from '~/lib/map-tiles'
 import { mapPinDataUri, MAP_PIN_ANCHOR } from '~/lib/mapPinIcon'
-import type { DetailMapLayerRow } from '~/lib/detail-map-layers'
+import type { DetailMapLayerRow, DetailMapTopic } from '~/lib/detail-map-layers'
 import type { TourismCategory } from '~/lib/tourism-grid-categories'
 import type { HazardAssessment, LocationContext } from '~/types/auction'
 
@@ -89,7 +90,16 @@ function setLayerVisible(id: string, visible: boolean): void {
 }
 
 const panelProps = computed(() => ({ rows: layerRows.value, visitorBreaks: tourismVisitorBreaks.value }))
+const openTopics = ref<Record<DetailMapTopic, boolean>>({ everyday: true, burden: true, hazards: true, plot: true, tourism: false })
+
 const layerSheetOpen = ref(false)
+// The sheet covers the lower part of the window, so the map goes to the top.
+watch(layerSheetOpen, (open) => {
+  if (open) mapEl.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+})
+// From `md` on the panel stands beside the map and replaces the sheet.
+const panelBesideMap = useMediaQuery('(min-width: 768px)')
+watch(panelBesideMap, (beside) => { if (beside) layerSheetOpen.value = false })
 
 const mapEl = ref<HTMLDivElement | null>(null)
 const popupEl = ref<HTMLDivElement | null>(null)
@@ -199,7 +209,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="overflow-hidden rounded-xl border bg-card md:grid md:h-[36rem] md:grid-cols-[minmax(0,1fr)_16rem]">
     <div class="relative h-[26rem] md:h-full">
-      <div ref="mapEl" class="h-full w-full" :class="{ 'cursor-crosshair': measureActive }" />
+      <div ref="mapEl" class="h-full w-full scroll-mt-20" :class="{ 'cursor-crosshair': measureActive }" />
       <div ref="popupEl" class="empty:hidden min-w-[140px] max-w-[260px] rounded-lg bg-white px-2.5 py-1.5 text-xs leading-[1.35] text-gray-900 shadow-lg" />
       <AuctionMapBaseLayerToggle v-model="baseLayer" />
       <div class="absolute top-11 right-2 z-10">
@@ -210,25 +220,27 @@ onBeforeUnmount(() => {
           @remove="removeMeasurement"
         />
       </div>
-      <ShadcnSheet v-model:open="layerSheetOpen">
+      <!-- Not modal: no dark overlay, and the map can be moved while the sheet is open. -->
+      <ShadcnSheet v-model:open="layerSheetOpen" :modal="false">
         <ShadcnSheetTrigger as-child>
           <button type="button" class="absolute bottom-2 left-2 z-10 md:hidden" :class="controlClass">
             <Layers class="size-4" /> {{ t('map.layers') }}
           </button>
         </ShadcnSheetTrigger>
-        <!-- Low enough that the map above it shows what a switch changes. -->
         <ShadcnSheetContent
           side="bottom"
-          class="max-h-[55dvh] gap-0 rounded-t-xl"
+          class="max-h-[50dvh] gap-0 rounded-t-xl"
           :close-label="t('common.close')"
           :aria-describedby="undefined"
+          @interact-outside.prevent
         >
           <ShadcnSheetHeader><ShadcnSheetTitle>{{ t('map.layers') }}</ShadcnSheetTitle></ShadcnSheetHeader>
-          <AuctionDetailMapLayerPanel v-bind="panelProps" class="overflow-y-auto pb-6" @change="setLayerVisible" />
+          <AuctionDetailMapLayerPanel v-model:open-topics="openTopics" v-bind="panelProps" class="overflow-y-auto pb-6" @change="setLayerVisible" />
         </ShadcnSheetContent>
       </ShadcnSheet>
     </div>
     <AuctionDetailMapLayerPanel
+      v-model:open-topics="openTopics"
       v-bind="panelProps"
       class="hidden overflow-y-auto border-l md:block"
       @change="setLayerVisible"
