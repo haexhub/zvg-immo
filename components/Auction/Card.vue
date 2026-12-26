@@ -7,6 +7,7 @@ import 'swiper/css'
 import 'swiper/css/navigation'
 import type { AuctionSummary } from '~/server/api/auctions.get'
 import { displayAuctionAddress, displayAuctionTitle } from '~/lib/address-transliteration'
+import { addressLines } from '~/lib/address-lines'
 import { formatAuctionDay } from '~/lib/auction-time'
 import { contentTargetLang } from '~/lib/content-language'
 
@@ -41,6 +42,9 @@ const cardText = computed(() => {
   }
 })
 
+const heading = computed(() => cardText.value.address || cardText.value.title || t('search.unknownPropertyType'))
+const headingLines = computed(() => addressLines(heading.value))
+
 function cardAltBase(): string {
   return cardText.value.title || cardText.value.address || t('search.unknownPropertyType')
 }
@@ -61,61 +65,45 @@ function onCardClick(event: MouseEvent): void {
   }
 }
 
-function formatPrice(marketValueEur: number | null): string {
-  const converted = eurToDisplay(marketValueEur)
-  if (converted == null) return '–'
-  return converted.toLocaleString(intlLocale.value, { style: 'currency', currency: currency.value, maximumFractionDigits: 0 })
+function formatMoney(amount: number, code: string): string {
+  return amount.toLocaleString(intlLocale.value, { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 })
 }
 
-// Shown alongside the converted figure whenever the auction's native
-// currency differs from the viewer's display currency (including a
-// EUR-native auction viewed in a non-EUR currency) — see i18n design doc
-// Baustein C: "Original + konvertierter Nutzerwert, die Versteigerung läuft
-// in der Originalwährung".
-function originalPriceText(a: AuctionSummary): string | null {
-  return a.marketValueText ?? null
-}
-function hasPrice(a: AuctionSummary): boolean {
-  return eurToDisplay(a.marketValueEur) != null || !!a.marketValueText
-}
-function showOriginalPrice(a: AuctionSummary): boolean {
-  return originalPriceText(a) != null
-    && eurToDisplay(a.marketValueEur) != null
-    && (a.currency ?? 'EUR') !== currency.value
-}
+const marketValue = computed<string | null>(() => {
+  const converted = eurToDisplay(props.auction.marketValueEur)
+  return converted != null ? formatMoney(converted, currency.value) : props.auction.marketValueText
+})
+
+// The auction itself runs in its native currency, so that amount is named
+// whenever the price above it is a conversion. Built from the parsed amount:
+// the source's own text often carries a whole sentence around it.
+const originalPrice = computed<string | null>(() => {
+  const a = props.auction
+  const native = a.currency ?? 'EUR'
+  if (native === currency.value || eurToDisplay(a.marketValueEur) == null) return null
+  return a.marketValue != null ? formatMoney(a.marketValue, native) : a.marketValueText
+})
 
 // Online-bidding-style platforms (Biddit, si, fi, hu, pl, boe, ca,
 // us-bid4assets) additionally publish a starting/current bid — German-court-
-// style platforms (zvg-portal, at, ...) never set these, so this stays
-// null/false there and the card looks exactly as before. Prefer the live
-// currentBid over startingBid, matching the price row's own
-// marketValueEur-over-marketValueText precedence.
-function bidLine(a: AuctionSummary): string | null {
-  const amount = a.currentBid ?? a.startingBid
-  if (amount == null) return null
-  const converted = nativeToDisplay(amount, a.currency)
+// style platforms (zvg-portal, at, ...) never set these. Prefer the live
+// currentBid over startingBid.
+const bid = computed<string | null>(() => {
+  const a = props.auction
+  const converted = nativeToDisplay(a.currentBid ?? a.startingBid, a.currency)
   if (converted == null) return null
-  return converted.toLocaleString(intlLocale.value, { style: 'currency', currency: currency.value, maximumFractionDigits: 0 })
-}
+  return t(a.currentBid != null ? 'search.currentBid' : 'search.startingBid', { value: formatMoney(converted, currency.value) })
+})
 
-// Dates and areas stay in one piece when their line wraps.
-function unbroken(text: string): string {
-  return text.replaceAll(' ', '\u00A0')
-}
-
-function kindLine(a: AuctionSummary): string | null {
-  const parts: string[] = []
-  if (a.extraction?.propertyType) parts.push(propertyTypeLabel(a.extraction.propertyType))
-  if (a.auctionDateIso) parts.push(unbroken(formatAuctionDay(a.auctionDateIso, intlLocale.value)))
-  return parts.join(' · ') || null
-}
-
-function sizeLine(a: AuctionSummary): string | null {
-  const parts: string[] = []
-  if (a.extraction?.livingAreaSqm != null) parts.push(unbroken(t('search.cardLivingArea', { value: formatArea(a.extraction.livingAreaSqm) })))
-  if (a.extraction?.landAreaSqm != null) parts.push(unbroken(t('search.cardLandArea', { value: formatArea(a.extraction.landAreaSqm) })))
-  return parts.join(' · ') || null
-}
+const propertyType = computed(() => props.auction.extraction?.propertyType ? propertyTypeLabel(props.auction.extraction.propertyType) : null)
+const auctionDay = computed(() => props.auction.auctionDateIso ? formatAuctionDay(props.auction.auctionDateIso, intlLocale.value) : null)
+const areas = computed<string[]>(() => {
+  const { livingAreaSqm, landAreaSqm } = props.auction.extraction ?? {}
+  return [
+    livingAreaSqm != null ? t('search.cardLivingArea', { value: formatArea(livingAreaSqm) }) : null,
+    landAreaSqm != null ? t('search.cardLandArea', { value: formatArea(landAreaSqm) }) : null,
+  ].filter((area) => area != null)
+})
 
 const swiperModules = [Navigation, Keyboard]
 
@@ -199,17 +187,26 @@ const isGallery = useMediaQuery('(min-width: 640px)')
         </ShadcnButton>
       </div>
 
-      <div class="mt-2.5 flex flex-col gap-0.5 px-1 text-xs wrap-anywhere text-muted-foreground">
-        <p class="line-clamp-2 text-sm font-semibold leading-tight text-foreground">{{ cardText.address || cardText.title || $t('search.unknownPropertyType') }}</p>
-        <p v-if="kindLine(props.auction)">{{ kindLine(props.auction) }}</p>
-        <p v-if="sizeLine(props.auction)">{{ sizeLine(props.auction) }}</p>
-        <p v-if="hasPrice(props.auction) || !bidLine(props.auction)" class="line-clamp-3 tabular-nums" :title="originalPriceText(props.auction) ?? undefined">
-          <span class="text-sm font-semibold text-foreground">{{ eurToDisplay(props.auction.marketValueEur) != null ? formatPrice(props.auction.marketValueEur) : (props.auction.marketValueText ?? '–') }}</span>
-          <template v-if="showOriginalPrice(props.auction)"> · {{ originalPriceText(props.auction) }}</template>
+      <!-- Every row keeps its height, filled or not, so prices and details line
+           up across a row of cards. What only some auctions have comes last. -->
+      <div class="mt-2.5 flex flex-col gap-0.5 px-1 text-xs text-muted-foreground *:min-h-lh">
+        <p class="truncate text-sm font-semibold text-foreground" :title="heading">{{ headingLines[0] }}</p>
+        <p class="truncate">{{ headingLines[1] }}</p>
+        <p class="truncate text-sm font-semibold tabular-nums text-foreground" :title="marketValue ?? undefined">{{ marketValue ?? bid ?? '–' }}</p>
+        <p class="flex gap-1">
+          <span v-if="propertyType" class="truncate" :title="propertyType">{{ propertyType }}</span>
+          <span v-if="propertyType && auctionDay" aria-hidden="true">·</span>
+          <span v-if="auctionDay" class="shrink-0">{{ auctionDay }}</span>
         </p>
-        <p v-if="bidLine(props.auction)" :class="{ 'text-sm font-semibold text-foreground': !hasPrice(props.auction) }">
-          {{ $t(props.auction.currentBid != null ? 'search.currentBid' : 'search.startingBid', { value: bidLine(props.auction) }) }}
+        <!-- Below each other on phones, where both do not fit in one line. -->
+        <p class="flex max-sm:min-h-[2lh] max-sm:flex-col sm:gap-0.5">
+          <template v-for="(area, i) in areas" :key="area">
+            <span v-if="i > 0" aria-hidden="true" class="max-sm:hidden">·</span>
+            <span class="truncate">{{ area }}</span>
+          </template>
         </p>
+        <p v-if="originalPrice" class="truncate tabular-nums" :title="auction.marketValueText ?? undefined">{{ $t('search.original', { value: originalPrice }) }}</p>
+        <p v-if="bid && marketValue" class="truncate tabular-nums">{{ bid }}</p>
       </div>
     </NuxtLink>
   </article>

@@ -61,7 +61,7 @@ How this project uses the layer's primitives:
 | SettingsEditPanel | editing one entry of a list in a side panel (Sheet); the list itself shows name, state and key data | saves and closes; asks before unsaved entries are lost; cannot be closed while saving; errors above the buttons | `components/settings/SettingsEditPanel.vue` |
 | SettingsNav | navigation of the admin area, defined in `lib/settings-nav.ts` | marks the current page | `components/settings/SettingsNav.vue` |
 | DetailSectionCard | a section of the auction detail page | none | `components/DetailSectionCard.vue` |
-| AuctionCard | an auction in a rail or result list | `active` (ring), cancelled (dimmed); slider arrows show on hover and keyboard focus, touch screens swipe | `components/Auction/Card.vue` |
+| AuctionCard | an auction in a rail or result list | `active` (ring), cancelled (dimmed); text rows of fixed height in a fixed order (street, place, price, type and date, areas), so they line up across cards; what only some auctions have comes last; slider arrows show on hover and keyboard focus, touch screens swipe | `components/Auction/Card.vue` |
 | LandingCategoryRail | a titled row of cards on the start page, two to seven side by side | title links to the search when `to` is set; round buttons page from `sm` on | `components/landing/CategoryRail.vue` |
 | SearchBar | location, properties and environment of a search in one pill | large, compact (see `useHeaderCompact`); slot `action` for the search button | `components/search/SearchBar.vue` |
 | AuctionDetailSummaryCard | price, date, court, calendar and files of an auction | stays in view beside the content from `xl` on, first card below that | `components/Auction/DetailSummaryCard.vue` |
