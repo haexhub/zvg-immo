@@ -69,9 +69,9 @@ function formatCriterionValue(row: CriterionRow): string {
       <p v-if="current.label === 'keine_angaben'" class="text-sm text-muted-foreground">
         {{ t('objektDetail.leisureTourismUnavailable') }}
       </p>
-      <div v-else class="space-y-3">
+      <div v-else class="@container space-y-3">
         <ShadcnBadge variant="outline" :class="bandClass(current.label)">{{ bandLabel(current.label) }}</ShadcnBadge>
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
+        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm @lg:grid-cols-3">
           <div v-for="row in criteriaRows" :key="row.key">
             <dt class="text-xs uppercase tracking-wide text-muted-foreground">{{ row.label }}</dt>
             <dd class="flex flex-wrap items-center gap-2 font-medium">
