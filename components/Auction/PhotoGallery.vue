@@ -92,6 +92,12 @@ function focusTrigger(event: Event) {
   triggerElement = null
 }
 
+// The dialog's scroll lock cancels one-finger moves on iOS, which would pin a
+// pinch-zoomed photo. Unzoomed they must pass: Swiper listens on the document.
+function keepPinchPan(event: TouchEvent) {
+  if ((window.visualViewport?.scale ?? 1) > 1) event.stopPropagation()
+}
+
 const swiperModules = [Navigation, Pagination, Keyboard]
 </script>
 
@@ -127,14 +133,16 @@ const swiperModules = [Navigation, Pagination, Keyboard]
     </Swiper>
 
     <!-- Focus, Escape and scroll lock come from the dialog. Mounted per opening,
-    so it lies above whatever the page added at the same z-index. -->
+    so it lies above whatever the page added at the same z-index.
+    Dark: 50 % here over the 80 % of the dialog's overlay give 90 %. -->
     <ShadcnDialog v-if="lightboxOpen" v-model:open="lightboxOpen">
       <ShadcnDialogContent
         hide-close
         :aria-describedby="undefined"
-        class="fixed inset-0 flex h-dvh w-full max-w-none items-center justify-center gap-0 overflow-hidden rounded-none border-0 bg-black/90 p-0 sm:max-w-none sm:p-4"
+        class="fixed inset-0 flex h-dvh w-full max-w-none items-center justify-center gap-0 overflow-hidden rounded-none border-0 bg-black/50 p-0 sm:max-w-none sm:p-4"
         @click.self="lightboxOpen = false"
         @close-auto-focus="focusTrigger"
+        @touchmove="keepPinchPan"
       >
         <ShadcnDialogTitle class="sr-only">{{ altBase }}</ShadcnDialogTitle>
         <!-- z-20: the lightbox Swiper below is `h-full` and Swiper's own
