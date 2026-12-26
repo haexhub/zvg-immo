@@ -15,6 +15,11 @@ describe('addressLines', () => {
     expect(addressLines('Stadt Pomorie, Str. Knyaz 1, Bulgarien')).toEqual(['Stadt Pomorie', 'Str. Knyaz 1, Bulgarien'])
   })
 
+  it('does not take an area for a postcode', () => {
+    expect(addressLines('Einfamilienhaus, Garage, 1220 m² Grundstück')).toEqual(['Einfamilienhaus', 'Garage, 1220 m² Grundstück'])
+    expect(addressLines('Hauptstr. 1, 12345 Marburg')).toEqual(['Hauptstr. 1', '12345 Marburg'])
+  })
+
   it('leaves the second line empty without a comma', () => {
     expect(addressLines(' Lauenburg ')).toEqual(['Lauenburg', ''])
   })

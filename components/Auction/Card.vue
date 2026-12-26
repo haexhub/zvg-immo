@@ -65,8 +65,8 @@ function onCardClick(event: MouseEvent): void {
   }
 }
 
-function formatMoney(amount: number, code: string): string {
-  return amount.toLocaleString(intlLocale.value, { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 })
+function formatMoney(amount: number, code: string, currencyDisplay: 'symbol' | 'code' = 'symbol'): string {
+  return amount.toLocaleString(intlLocale.value, { style: 'currency', currency: code, currencyDisplay, maximumFractionDigits: 0 })
 }
 
 const marketValue = computed<string | null>(() => {
@@ -76,23 +76,27 @@ const marketValue = computed<string | null>(() => {
 
 // The auction itself runs in its native currency, so that amount is named
 // whenever the price above it is a conversion. Built from the parsed amount:
-// the source's own text often carries a whole sentence around it.
+// the source's own text often carries a whole sentence around it. With the
+// currency code, since "kr" and "$" stand for several currencies.
 const originalPrice = computed<string | null>(() => {
   const a = props.auction
   const native = a.currency ?? 'EUR'
   if (native === currency.value || eurToDisplay(a.marketValueEur) == null) return null
-  return a.marketValue != null ? formatMoney(a.marketValue, native) : a.marketValueText
+  return a.marketValue != null ? formatMoney(a.marketValue, native, 'code') : a.marketValueText
 })
 
 // Online-bidding-style platforms (Biddit, si, fi, hu, pl, boe, ca,
 // us-bid4assets) additionally publish a starting/current bid — German-court-
 // style platforms (zvg-portal, at, ...) never set these. Prefer the live
 // currentBid over startingBid.
-const bid = computed<string | null>(() => {
+const bid = computed<{ amount: string; label: string } | null>(() => {
   const a = props.auction
   const converted = nativeToDisplay(a.currentBid ?? a.startingBid, a.currency)
   if (converted == null) return null
-  return t(a.currentBid != null ? 'search.currentBid' : 'search.startingBid', { value: formatMoney(converted, currency.value) })
+  return {
+    amount: formatMoney(converted, currency.value),
+    label: t(a.currentBid != null ? 'search.currentBid' : 'search.startingBid'),
+  }
 })
 
 const propertyType = computed(() => props.auction.extraction?.propertyType ? propertyTypeLabel(props.auction.extraction.propertyType) : null)
@@ -192,7 +196,11 @@ const isGallery = useMediaQuery('(min-width: 640px)')
       <div class="mt-2.5 flex flex-col gap-0.5 px-1 text-xs text-muted-foreground *:min-h-lh">
         <p class="truncate text-sm font-semibold text-foreground" :title="heading">{{ headingLines[0] }}</p>
         <p class="truncate">{{ headingLines[1] }}</p>
-        <p class="truncate text-sm font-semibold tabular-nums text-foreground" :title="marketValue ?? undefined">{{ marketValue ?? bid ?? '–' }}</p>
+        <!-- Amount before label: in a narrow card the label is what gets cut. -->
+        <p class="truncate tabular-nums" :title="marketValue ?? undefined">
+          <span class="text-sm font-semibold text-foreground">{{ marketValue ?? bid?.amount ?? '–' }}</span>
+          <span v-if="!marketValue && bid" class="ml-1">{{ bid.label }}</span>
+        </p>
         <p class="flex gap-1">
           <span v-if="propertyType" class="truncate" :title="propertyType">{{ propertyType }}</span>
           <span v-if="propertyType && auctionDay" aria-hidden="true">·</span>
@@ -202,11 +210,11 @@ const isGallery = useMediaQuery('(min-width: 640px)')
         <p class="flex max-sm:min-h-[2lh] max-sm:flex-col sm:gap-0.5">
           <template v-for="(area, i) in areas" :key="area">
             <span v-if="i > 0" aria-hidden="true" class="max-sm:hidden">·</span>
-            <span class="truncate">{{ area }}</span>
+            <span class="truncate" :title="area">{{ area }}</span>
           </template>
         </p>
-        <p v-if="originalPrice" class="truncate tabular-nums" :title="auction.marketValueText ?? undefined">{{ $t('search.original', { value: originalPrice }) }}</p>
-        <p v-if="bid && marketValue" class="truncate tabular-nums">{{ bid }}</p>
+        <p v-if="originalPrice" class="tabular-nums" :title="auction.marketValueText ?? undefined">{{ $t('search.original', { value: originalPrice }) }}</p>
+        <p v-if="bid && marketValue" class="tabular-nums">{{ bid.amount }} {{ bid.label }}</p>
       </div>
     </NuxtLink>
   </article>
