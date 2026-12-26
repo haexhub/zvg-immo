@@ -23,7 +23,8 @@ export const DETAIL_PARSER_EPOCHS: Readonly<Record<string, string>> = {
   'si-sodnedrazbe': PARSER_OVERHAUL,
   'us-bid4assets': PARSER_OVERHAUL,
   zvbawu: PARSER_OVERHAUL,
-  'zvg-portal': PARSER_OVERHAUL,
+  // Documents the court uploaded without a file ending are PDFs, too.
+  'zvg-portal': '2026-12-26T15:30:00Z',
 }
 
 /** Whether a stored detail fetch predates the platform's last parser change. */

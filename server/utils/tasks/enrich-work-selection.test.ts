@@ -258,6 +258,43 @@ describe('prepareEnrichWork needsPhotoBackfill — empty gallery despite known s
   })
 })
 
+describe('prepareEnrichWork needsPhotoBackfill — documents added after the photo check', () => {
+  const pdf = (fileId: string, filename: string) => ({
+    kind: 'appraisal' as const, label: 'Gutachten', filename, sizeBytes: null, fileId,
+    proxyUrl: `https://www.zvg-portal.de/index.php?button=showAnhang&file_id=${fileId}`,
+  })
+  async function isDue(now: Auction['attachments'], before: Auction['attachments'], state: Partial<AuctionFetchState> = {}, phase?: 'eligibility') {
+    const a = auction({ platform: 'zvg-portal', externalId: '13720', attachments: now })
+    const { needsPhotoBackfill } = await prepareEnrichWork({
+      opts: {},
+      auctions: [a],
+      fetchStates: new Map([['zvg-portal:13720', fetchState({ platform: 'zvg-portal', externalId: '13720', attachments: before, ...state })]]),
+      artifactVersions: new Map(),
+      stored: new Map([['zvg-portal:13720', summarizeRecord(recordWithPhotos(a, ['old.jpg']))]]),
+    })
+    return needsPhotoBackfill(a, phase)
+  }
+
+  it('mines a document that was uploaded later or is only now recognised', async () => {
+    expect(await isDue([pdf('1', 'a.pdf'), pdf('2', 'b.pdf')], [pdf('1', 'a.pdf')])).toBe(true)
+    expect(await isDue([pdf('1', '8 K 26.pdf')], [pdf('1', '8 K 26')])).toBe(true)
+  })
+
+  it('leaves an unchanged document set alone, also when only its links changed', async () => {
+    expect(await isDue([pdf('1', 'a.pdf')], [pdf('1', 'a.pdf')])).toBe(false)
+    expect(await isDue([pdf('9', 'a.pdf')], [pdf('1', 'a.pdf')])).toBe(false)
+  })
+
+  it('retries a failed attempt although the stored documents are up to date by then', async () => {
+    const docs = [pdf('1', 'a.pdf')]
+    expect(await isDue(docs, docs, { photoFailures: 1 })).toBe(true)
+    // The next run starts from the list crawl, which carries no documents.
+    expect(await isDue([], docs, { photoFailures: 1 }, 'eligibility')).toBe(true)
+    expect(await isDue([], docs, {}, 'eligibility')).toBe(false)
+    expect(await isDue(docs, docs, { photoFailures: 3, photoLastAttemptedAt: new Date().toISOString() })).toBe(false)
+  })
+})
+
 describe('stored auction summaries', () => {
   it('keeps only what eligibility and the EUR fallback need', () => {
     const a = auction({ currency: 'HUF', marketValue: 1_000_000, marketValueEur: 2_500 })
