@@ -62,7 +62,7 @@ const geoRails = computed(() => {
 <template>
   <main>
     <!-- Category rails -->
-    <div class="w-full px-3">
+    <div class="mx-auto w-full max-w-400 px-4 pt-3 sm:px-6">
       <p v-if="watchlistError" role="alert" class="text-sm text-destructive">{{ watchlistError }}</p>
 
       <LandingCategoryRail
@@ -71,7 +71,7 @@ const geoRails = computed(() => {
         :title="$t('landing.rails.country.title', { name: rail.name })"
         :to="{ path: '/search', query: { country: rail.code } }"
       >
-        <div v-for="a in rail.auctions" :key="`${a.platform}:${a.externalId}`" class="w-[calc(50%-0.5rem)] shrink-0 snap-start sm:w-72">
+        <div v-for="a in rail.auctions" :key="`${a.platform}:${a.externalId}`">
           <AuctionCard
             :auction="a"
             class="h-full"
@@ -87,7 +87,7 @@ const geoRails = computed(() => {
         :subtitle="$t('landing.rails.bestCondition.subtitle')"
         :to="{ path: '/search', query: { condition: 'neuwertig,gepflegt' } }"
       >
-        <div v-for="a in rails.bestCondition" :key="`${a.platform}:${a.externalId}`" class="w-[calc(50%-0.5rem)] shrink-0 snap-start sm:w-72">
+        <div v-for="a in rails.bestCondition" :key="`${a.platform}:${a.externalId}`">
           <AuctionCard
             :auction="a"
             class="h-full"
@@ -104,7 +104,7 @@ const geoRails = computed(() => {
         :subtitle="$t(`landing.rails.${geo.key}.subtitle`)"
         :to="{ path: '/search', query: geo.query }"
       >
-        <div v-for="a in geo.items" :key="`${a.platform}:${a.externalId}`" class="w-[calc(50%-0.5rem)] shrink-0 snap-start sm:w-72">
+        <div v-for="a in geo.items" :key="`${a.platform}:${a.externalId}`">
           <AuctionCard
             :auction="a"
             class="h-full"

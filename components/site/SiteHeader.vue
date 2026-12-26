@@ -10,9 +10,14 @@ const mobileOpen = ref(false)
 
 // Airbnb-style collapsing header: brand row plus a search row that hosts the
 // large SearchBar (filled via the #search slot by layouts/landing.vue and
-// layouts/search.vue). Scrolling down shrinks both rows, and the bar itself
-// drops to its compact 3-button form — see useHeaderCompact. Unless
-// `collapsible` is false, in which case the header never leaves its large form.
+// layouts/search.vue). Scrolling down turns the bar into its compact form (see
+// useHeaderCompact) and moves it up into the brand row; on phones, where the
+// two don't fit side by side, it stays below. Unless `collapsible` is false,
+// in which case the header never leaves its large form.
+//
+// The outer element keeps the full height in both forms. If the page moved up
+// when the header collapses, the scroll position would fall below the
+// threshold again and the header would flip back and forth.
 const compact = useHeaderCompact()
 const headerRef = ref<HTMLElement>()
 
@@ -55,45 +60,43 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header
-    ref="headerRef"
-    class="sticky top-0 z-40 shrink-0 border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60"
-  >
-    <div
-      class="flex items-center gap-4 px-4 transition-[height] duration-200"
-      :class="compact ? 'h-14' : 'h-16'"
+  <div class="pointer-events-none sticky top-0 z-40 shrink-0" :class="$slots.search ? 'h-39' : 'h-16'">
+    <header
+      ref="headerRef"
+      class="pointer-events-auto relative border-b bg-background bg-linear-to-b from-background to-muted/50 transition-[height] duration-200 motion-reduce:transition-none"
+      :class="!$slots.search ? 'h-16' : compact ? 'h-29 md:h-16' : 'h-39'"
     >
-      <NuxtLink to="/" class="flex items-center gap-2 font-bold tracking-tight shrink-0">
-        <SiteImmoHammerLogo
-          class="text-amber-500 transition-all duration-200"
-          :class="compact ? 'h-7 w-7' : 'h-8 w-8'"
-        />
-        {{ $t('nav.brand') }}
-      </NuxtLink>
+      <div class="flex h-16 items-center gap-4 px-4 sm:px-6">
+        <NuxtLink to="/" class="flex items-center gap-2 font-bold tracking-tight shrink-0">
+          <SiteImmoHammerLogo class="h-8 w-8 text-amber-500" />
+          {{ $t('nav.brand') }}
+        </NuxtLink>
 
-      <ShadcnSheet v-model:open="mobileOpen">
-        <ShadcnSheetTrigger as-child class="ml-auto">
-          <ShadcnButton variant="ghost" size="icon" :aria-label="$t('nav.menu')">
-            <Menu class="h-5 w-5" />
-          </ShadcnButton>
-        </ShadcnSheetTrigger>
-        <ShadcnSheetContent :close-label="$t('common.close')" side="right" class="w-72">
-          <ShadcnSheetHeader>
-            <ShadcnSheetTitle>{{ $t('nav.brand') }}</ShadcnSheetTitle>
-          </ShadcnSheetHeader>
-          <div class="px-4 pt-4">
-            <AuthStatus class="flex-col items-stretch gap-2 *:justify-center" />
-          </div>
-        </ShadcnSheetContent>
-      </ShadcnSheet>
-    </div>
+        <ShadcnSheet v-model:open="mobileOpen">
+          <ShadcnSheetTrigger as-child class="ml-auto">
+            <ShadcnButton variant="secondary" size="icon" class="rounded-full" :aria-label="$t('nav.menu')">
+              <Menu class="h-5 w-5" />
+            </ShadcnButton>
+          </ShadcnSheetTrigger>
+          <ShadcnSheetContent :close-label="$t('common.close')" side="right" class="w-72">
+            <ShadcnSheetHeader>
+              <ShadcnSheetTitle>{{ $t('nav.brand') }}</ShadcnSheetTitle>
+            </ShadcnSheetHeader>
+            <div class="px-4 pt-4">
+              <AuthStatus class="flex-col items-stretch gap-2 *:justify-center" />
+            </div>
+          </ShadcnSheetContent>
+        </ShadcnSheet>
+      </div>
 
-    <div
-      v-if="$slots.search"
-      class="px-4 transition-[padding] duration-200"
-      :class="compact ? 'pb-3' : 'pb-6'"
-    >
-      <slot name="search" />
-    </div>
-  </header>
+      <!-- Lies over the brand row when compact, so only the bar takes clicks. -->
+      <div
+        v-if="$slots.search"
+        class="pointer-events-none absolute inset-x-0 px-4 transition-[top] duration-200 *:pointer-events-auto motion-reduce:transition-none"
+        :class="compact ? 'top-16 md:top-2' : 'top-16'"
+      >
+        <slot name="search" />
+      </div>
+    </header>
+  </div>
 </template>

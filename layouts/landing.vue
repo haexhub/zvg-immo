@@ -150,8 +150,8 @@ function pickRecent(query: Record<string, string>): void {
     <SiteHeader>
       <template #search>
         <form
-          class="mx-auto flex w-full items-center gap-2 transition-all duration-200"
-          :class="compact ? 'max-w-full justify-center' : 'max-w-3xl'"
+          class="mx-auto flex"
+          :class="compact ? 'w-fit max-w-full' : 'w-full max-w-3xl'"
           @submit.prevent="submitSearch"
         >
           <SearchBar
@@ -194,15 +194,19 @@ function pickRecent(query: Record<string, string>): void {
             @select-country="toggleCountry"
             @set-nearby="setNearby"
             @pick-recent="pickRecent"
-          />
-          <ShadcnButton
-            type="submit"
-            class="shrink-0 rounded-full p-0 transition-all duration-200"
-            :class="compact ? 'size-9' : 'h-14 w-14'"
           >
-            <Search class="h-4 w-4" />
-            <span class="sr-only">{{ $t('landing.hero.searchCta') }}</span>
-          </ShadcnButton>
+            <template #action>
+              <ShadcnButton
+                type="submit"
+                size="none"
+                class="justify-center rounded-full bg-amber-600 text-white hover:bg-amber-700"
+                :class="compact ? 'size-8' : 'size-10 sm:size-12'"
+              >
+                <Search :class="compact ? 'size-4' : 'size-5'" />
+                <span class="sr-only">{{ $t('landing.hero.searchCta') }}</span>
+              </ShadcnButton>
+            </template>
+          </SearchBar>
         </form>
       </template>
     </SiteHeader>

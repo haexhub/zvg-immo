@@ -58,6 +58,8 @@
       "searchCta": "Suchen"
     },
     "rails": {
+      "back": "Zurückblättern",
+      "forward": "Weiterblättern",
       "country": {
         "title": "{name}"
       },
@@ -122,8 +124,8 @@
     "original": "Original: {value}",
     "startingBid": "Startgebot: {value}",
     "currentBid": "Aktuelles Gebot: {value}",
-    "cardLivingArea": "Wohnfläche {value}",
-    "cardLandArea": "Grundstück {value}",
+    "cardLivingArea": "Wohnen {value}",
+    "cardLandArea": "Grund {value}",
     "detailsLink": "Details →",
     "removeFromWatchlist": "Aus Favoriten entfernen",
     "addToWatchlist": "Zu Favoriten hinzufügen",

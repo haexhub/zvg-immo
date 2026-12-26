@@ -24,7 +24,7 @@
     },
     {
       "path": "components/Auction/Card.vue",
-      "reason": "Favourite heart: red is a recognised symbol, not a state. Slider arrows sit on photos.",
+      "reason": "Favourite heart: red is a recognised symbol, not a state.",
       "rules": [
         "palette-class",
         "colour-literal"
@@ -40,6 +40,13 @@
     {
       "path": "components/site/SiteHeader.vue",
       "reason": "Logo in the brand colour.",
+      "rules": [
+        "palette-class"
+      ]
+    },
+    {
+      "path": "layouts/landing.vue",
+      "reason": "Search button in the brand colour.",
       "rules": [
         "palette-class"
       ]

@@ -7,6 +7,7 @@ import 'swiper/css'
 import 'swiper/css/navigation'
 import type { AuctionSummary } from '~/server/api/auctions.get'
 import { displayAuctionAddress, displayAuctionTitle } from '~/lib/address-transliteration'
+import { formatAuctionDay } from '~/lib/auction-time'
 import { contentTargetLang } from '~/lib/content-language'
 
 const props = withDefaults(defineProps<{
@@ -74,6 +75,9 @@ function formatPrice(marketValueEur: number | null): string {
 function originalPriceText(a: AuctionSummary): string | null {
   return a.marketValueText ?? null
 }
+function hasPrice(a: AuctionSummary): boolean {
+  return eurToDisplay(a.marketValueEur) != null || !!a.marketValueText
+}
 function showOriginalPrice(a: AuctionSummary): boolean {
   return originalPriceText(a) != null
     && eurToDisplay(a.marketValueEur) != null
@@ -94,11 +98,23 @@ function bidLine(a: AuctionSummary): string | null {
   return converted.toLocaleString(intlLocale.value, { style: 'currency', currency: currency.value, maximumFractionDigits: 0 })
 }
 
+// A line breaks between its parts, never inside a date or an area.
+function joinParts(parts: string[]): string | null {
+  return parts.map((part) => part.replaceAll(' ', '\u00A0')).join(' · ') || null
+}
+
+function kindLine(a: AuctionSummary): string | null {
+  const parts: string[] = []
+  if (a.extraction?.propertyType) parts.push(propertyTypeLabel(a.extraction.propertyType))
+  if (a.auctionDateIso) parts.push(formatAuctionDay(a.auctionDateIso, intlLocale.value))
+  return joinParts(parts)
+}
+
 function sizeLine(a: AuctionSummary): string | null {
   const parts: string[] = []
   if (a.extraction?.livingAreaSqm != null) parts.push(t('search.cardLivingArea', { value: formatArea(a.extraction.livingAreaSqm) }))
   if (a.extraction?.landAreaSqm != null) parts.push(t('search.cardLandArea', { value: formatArea(a.extraction.landAreaSqm) }))
-  return parts.length ? parts.join(' · ') : null
+  return joinParts(parts)
 }
 
 const swiperModules = [Navigation, Keyboard]
@@ -165,37 +181,33 @@ const isGallery = useMediaQuery('(min-width: 640px)')
           :alt="$t('search.noPhoto')"
           class="aspect-square w-full bg-muted object-contain p-10"
         >
-        <ShadcnBadge v-if="props.auction.cancelled" variant="destructive" class="absolute z-10 left-2 top-2">{{ $t('search.cancelledBadge') }}</ShadcnBadge>
-        <ShadcnBadge v-else-if="props.auction.extraction?.condition" variant="secondary" class="absolute z-10 left-2 top-2">{{ conditionLabel(props.auction.extraction.condition) }}</ShadcnBadge>
+        <ShadcnBadge v-if="props.auction.cancelled" variant="destructive" class="absolute left-2.5 top-3 z-10 rounded-full px-2 py-1">{{ $t('search.cancelledBadge') }}</ShadcnBadge>
+        <ShadcnBadge v-else-if="props.auction.extraction?.condition" variant="secondary" class="absolute left-2.5 top-3 z-10 max-w-[calc(100%-3.25rem)] rounded-full bg-background/90 px-2 py-1">
+          <span class="truncate">{{ conditionLabel(props.auction.extraction.condition) }}</span>
+        </ShadcnBadge>
         <ShadcnButton
           variant="plain"
           size="none"
           type="button"
           data-watchlist-toggle
-          class="haex-dense absolute z-10 right-2 top-2 size-8 justify-center rounded-full bg-background/90 backdrop-blur-sm hover:bg-background"
-          :class="{ 'text-red-500': props.inWatchlist }"
+          class="haex-dense absolute right-1 top-1.5 z-10 size-9 justify-center rounded-full transition-transform hover:scale-110"
           :aria-label="props.inWatchlist ? $t('search.removeFromWatchlist') : $t('search.addToWatchlist')"
           :title="props.inWatchlist ? $t('search.removeFromWatchlist') : $t('search.addToWatchlist')"
           @click.prevent="emit('toggle-watchlist')"
         >
-          <Heart class="h-4 w-4" :class="{ 'fill-current': props.inWatchlist }" />
+          <Heart class="size-6 stroke-white" :class="props.inWatchlist ? 'fill-red-500' : 'fill-black/50'" />
         </ShadcnButton>
       </div>
 
-      <div class="mt-3 flex-1 flex flex-col gap-1">
-        <p class="text-sm font-semibold leading-tight">{{ cardText.address || cardText.title || $t('search.unknownPropertyType') }}</p>
-        <span v-if="sizeLine(props.auction)" class="text-xs text-muted-foreground">{{ sizeLine(props.auction) }}</span>
-        <span
-          v-if="props.auction.extraction?.propertyType"
-          class="w-fit rounded-full bg-muted/60 text-muted-foreground px-2 py-0.5 text-xs"
-        >{{ propertyTypeLabel(props.auction.extraction.propertyType) }}</span>
-        <p class="mt-auto pt-1 font-semibold tabular-nums">
-          {{ eurToDisplay(props.auction.marketValueEur) != null ? formatPrice(props.auction.marketValueEur) : (props.auction.marketValueText ?? '–') }}
-          <span v-if="showOriginalPrice(props.auction)" class="block text-xs font-normal text-muted-foreground">
-            {{ $t('search.original', { value: originalPriceText(props.auction) }) }}
-          </span>
+      <div class="mt-2.5 flex flex-col gap-0.5 px-1 text-xs text-muted-foreground">
+        <p class="line-clamp-2 text-sm font-semibold leading-tight text-foreground">{{ cardText.address || cardText.title || $t('search.unknownPropertyType') }}</p>
+        <p v-if="kindLine(props.auction)">{{ kindLine(props.auction) }}</p>
+        <p v-if="sizeLine(props.auction)">{{ sizeLine(props.auction) }}</p>
+        <p v-if="hasPrice(props.auction) || !bidLine(props.auction)" class="truncate tabular-nums" :title="showOriginalPrice(props.auction) ? originalPriceText(props.auction) ?? undefined : undefined">
+          <span class="text-sm font-semibold text-foreground">{{ eurToDisplay(props.auction.marketValueEur) != null ? formatPrice(props.auction.marketValueEur) : (props.auction.marketValueText ?? '–') }}</span>
+          <template v-if="showOriginalPrice(props.auction)"> · {{ originalPriceText(props.auction) }}</template>
         </p>
-        <p v-if="bidLine(props.auction)" class="text-xs font-normal text-muted-foreground">
+        <p v-if="bidLine(props.auction)" :class="{ 'text-sm font-semibold text-foreground': !hasPrice(props.auction) }">
           {{ $t(props.auction.currentBid != null ? 'search.currentBid' : 'search.startingBid', { value: bidLine(props.auction) }) }}
         </p>
       </div>
@@ -204,14 +216,31 @@ const isGallery = useMediaQuery('(min-width: 640px)')
 </template>
 
 <style scoped>
+/* Round buttons that appear with the pointer or the keyboard. */
+.auction-card-swiper {
+  --swiper-navigation-size: 0.75rem;
+  --swiper-navigation-sides-offset: 0.5rem;
+}
 .auction-card-swiper :deep(.swiper-button-prev),
 .auction-card-swiper :deep(.swiper-button-next) {
-  color: #ffffff;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+  width: 2rem;
+  height: 2rem;
+  margin-top: -1rem;
+  border-radius: 9999px;
+  background: var(--background);
+  color: var(--foreground);
+  opacity: 0;
+  transition: opacity 150ms;
 }
-.auction-card-swiper :deep(.swiper-button-prev)::after,
-.auction-card-swiper :deep(.swiper-button-next)::after {
-  font-size: 1rem;
-  font-weight: 700;
+.auction-card-swiper :deep(.swiper-button-prev svg),
+.auction-card-swiper :deep(.swiper-button-next svg) {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.group:hover .auction-card-swiper :deep(.swiper-button-prev),
+.group:hover .auction-card-swiper :deep(.swiper-button-next),
+.auction-card-swiper :deep(.swiper-button-prev:focus-visible),
+.auction-card-swiper :deep(.swiper-button-next:focus-visible) {
+  opacity: 0.9;
 }
 </style>

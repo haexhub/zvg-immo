@@ -61,6 +61,9 @@ How this project uses the layer's primitives:
 | SettingsEditPanel | editing one entry of a list in a side panel (Sheet); the list itself shows name, state and key data | saves and closes; asks before unsaved entries are lost; cannot be closed while saving; errors above the buttons | `components/settings/SettingsEditPanel.vue` |
 | SettingsNav | navigation of the admin area, defined in `lib/settings-nav.ts` | marks the current page | `components/settings/SettingsNav.vue` |
 | DetailSectionCard | a section of the auction detail page | none | `components/DetailSectionCard.vue` |
+| AuctionCard | an auction in a rail or result list | `active` (ring), cancelled (dimmed); slider arrows show on hover and keyboard focus | `components/Auction/Card.vue` |
+| LandingCategoryRail | a titled row of cards on the start page, two to seven side by side | title links to the search when `to` is set; round buttons page from `sm` on | `components/landing/CategoryRail.vue` |
+| SearchBar | location, properties and environment of a search in one pill | large, compact (see `useHeaderCompact`); slot `action` for the search button | `components/search/SearchBar.vue` |
 | AuctionDetailSummaryCard | price, date, court, calendar and files of an auction | stays in view beside the content from `xl` on, first card below that | `components/Auction/DetailSummaryCard.vue` |
 | AuctionDetailMapLayerPanel | switches and legend of the detail map in one list, grouped by topic | beside the map from `md` on, in a bottom Sheet below that; a topic can be collapsed; uses tokens, it does not sit on the map | `components/Auction/DetailMapLayerPanel.vue` |
 | TranslationPendingBadge | text whose translation is still running | none | `components/TranslationPendingBadge.vue` |
@@ -74,7 +77,7 @@ Raw `<button>`, `<select>`, `<textarea>` and `<input>` elements do not appear, e
 | Layout | Use it for | Regions | Path |
 | ------ | ---------- | ------- | ---- |
 | default | detail, account and auth pages, and the admin view of an auction | `SiteHeader`, content | `layouts/default.vue` |
-| landing | the start page | `SiteHeader` with the search bar, content | `layouts/landing.vue` |
+| landing | the start page | `SiteHeader` with the search bar, which moves into the brand row on scroll (stays below it on phones); rails of cards, at most `max-w-400` wide | `layouts/landing.vue` |
 | search | the search page | `SiteHeader` with search bar and filters, content | `layouts/search.vue` |
 | settings | every page under `/settings` | `SiteHeader`, navigation (a side panel on small screens), run indicator, content; shows the sign-in form without a session | `layouts/settings.vue` |
 
@@ -112,9 +115,8 @@ Responsive changes happen at the `sm` and `md` breakpoints. The auction detail p
 | Place | What it may do differently | Why |
 | ----- | -------------------------- | --- |
 | Map drawing, layers, legends and controls (`components/Auction/Map.client.vue`, `DetailMap.client.vue`, `DetailMapMeasureControl.vue`, `MapBaseLayerToggle.vue`, `TourismLegend.vue`, `TourismVisitorLegend.vue`, `TourismVisitorScale.vue`, `composables/useDetailMapMeasureRemoveButton.ts`, `composables/useDetailMapDistanceMeasure.ts`, `lib/auction-map-*`, `lib/map*Icon.ts`, `lib/tourism-*-categories.ts`) | literal colours and raw form elements | colours must match the map drawing; controls sit on the map |
-| Favourite heart (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`) | a red palette class | a recognised symbol, not a state |
-| Logo (`components/site/SiteHeader.vue`, `pages/index.vue`) | an amber palette class | the brand colour |
-| Slider arrows of the result cards (`components/Auction/Card.vue`) | literal colours | they sit on photos |
+| Favourite heart (`components/Auction/Card.vue`, `pages/objekt/[platform]/[id].vue`) | a red palette class; on a photo a white outline with a dark fill | a recognised symbol, not a state; it must stay visible on any photo |
+| Logo (`components/site/SiteHeader.vue`, `pages/index.vue`) and search button of the start page (`layouts/landing.vue`) | an amber palette class | the brand colour |
 | Lot popover (`components/LotPopover.vue`) | literal colours for the slider arrows and dots | they sit on photos |
 | Full-screen photo view (`components/Auction/PhotoGallery.vue`) | a dark backdrop and white controls, in both themes | photos are judged against a dark surface |
 | Title of the auction detail page | a larger `CardTitle` | it is the subject of the page |

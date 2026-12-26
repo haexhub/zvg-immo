@@ -132,8 +132,8 @@ const environmentSummary = computed(() => {
 
 <template>
   <div
-    class="flex min-w-0 items-stretch rounded-full border bg-muted/40 shadow-sm"
-    :class="compact ? 'w-auto' : 'flex-1'"
+    class="flex min-w-0 items-stretch rounded-full border transition-colors"
+    :class="[compact ? 'w-auto shadow-md' : 'flex-1 shadow-lg', activeSegment ? 'bg-muted' : 'bg-background']"
   >
     <SearchBarSegment
       v-model:open="locationOpen"
@@ -158,7 +158,7 @@ const environmentSummary = computed(() => {
       />
     </SearchBarSegment>
 
-    <ShadcnSeparator orientation="vertical" class="h-auto" :class="compact ? 'my-1.5' : 'my-2'" />
+    <span aria-hidden="true" class="w-px shrink-0 self-center bg-border" :class="compact ? 'h-5' : 'h-8'" />
 
     <SearchBarSegment
       v-model:open="propertiesOpen"
@@ -193,7 +193,7 @@ const environmentSummary = computed(() => {
       />
     </SearchBarSegment>
 
-    <ShadcnSeparator orientation="vertical" class="h-auto" :class="compact ? 'my-1.5' : 'my-2'" />
+    <span aria-hidden="true" class="w-px shrink-0 self-center bg-border" :class="compact ? 'h-5' : 'h-8'" />
 
     <SearchBarSegment
       v-model:open="environmentOpen"
@@ -214,5 +214,9 @@ const environmentSummary = computed(() => {
         v-model:urban-rural="urbanRural"
       />
     </SearchBarSegment>
+
+    <div v-if="$slots.action" class="flex shrink-0 items-center" :class="compact ? 'pr-1.5' : 'pr-2'">
+      <slot name="action" />
+    </div>
   </div>
 </template>

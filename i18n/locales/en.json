@@ -58,6 +58,8 @@
       "searchCta": "Search"
     },
     "rails": {
+      "back": "Scroll back",
+      "forward": "Scroll forward",
       "country": {
         "title": "{name}"
       },
@@ -122,7 +124,7 @@
     "original": "Original: {value}",
     "startingBid": "Starting bid: {value}",
     "currentBid": "Current bid: {value}",
-    "cardLivingArea": "Living area {value}",
+    "cardLivingArea": "Living {value}",
     "cardLandArea": "Plot {value}",
     "detailsLink": "Details →",
     "removeFromWatchlist": "Remove from favorites",
