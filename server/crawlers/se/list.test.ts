@@ -1,33 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   fetchAllListings,
-  fetchListingById,
   extractKronofogdenPhotoUrls,
   extractListingIds,
   extractNextStartAtHit,
   extractTotalHits,
 } from './list'
+import { detailHtml, detailHtmlWithShowingAddress, searchHtml } from './test-fixtures'
 
 const BASE = 'https://auktionstorget.kronofogden.se'
-
-function searchHtml(ids: string[], total: number, nextStartAtHit?: number): string {
-  const links = ids
-    .map((id) => `<a href="/${id}.html" class="h3rubrik" id="svlrid_${id}">Listing ${id}</a>`)
-    .join('\n')
-  const next = nextStartAtHit != null
-    ? `<a href="?query=*&amp;startAtHit=${nextStartAtHit}">Visa nästa 10 &raquo;</a>`
-    : ''
-  return `${links}<span>Visar 1-10 av totalt ${total} träffar</span>${next}`
-}
-
-function detailHtml(id: string): string {
-  return `
-    <h3 id="h-Adress">Adress</h3><p class="normal">Testgatan ${id}</p>
-    <h3 id="h-Kommun">Kommun</h3><p class="normal">Umeå kommun</p>
-    <h2 id="h-Upplatelseform">Upplatelseform</h2><p class="normal">Äganderätt.</p>
-    <div id="datumet">2026-08-27</div>
-  `
-}
 
 function detailHtmlWithGallery(id: string): string {
   return `
@@ -41,28 +22,6 @@ function detailHtmlWithGallery(id: string): string {
       <img style="display:none" src="/images/200.def/1782824511166/Bild%202.jpg">
       <img style="display:none" src="/images/200.abc/1782824511083/Bild%201.jpg">
     </div>
-  `
-}
-
-function detailHtmlWithShowingAddress(id: string): string {
-  return `
-    <h3 id="h-Adress">Adress</h3><p class="normal">Kvarnbyn 76, Burträsk</p>
-    <h3 id="h-Kommun">Kommun</h3><p class="normal">Skellefteå kommun</p>
-    <h3 id="h-Arendenummer">Ärendenummer</h3><p class="normal">F-${id}-25</p>
-    <h2 id="h-Upplatelseform">Upplatelseform</h2><p class="normal">Äganderätt.</p>
-    <div id="datumet">2026-08-27</div>
-    <script>
-      AppRegistry.registerInitialState('booking-${id}', {"showingAddress":"Kvarnbyn 76, 93794, Burtr\\u00e4sk"});
-    </script>
-  `
-}
-
-function withdrawnDetailHtml(id: string): string {
-  return `
-    <h3 id="h-Status">Status</h3><p class="normal">Utgår</p>
-    <h3 id="h-Adress">Adress</h3><p class="normal">Testgatan ${id}</p>
-    <h3 id="h-Kommun">Kommun</h3><p class="normal">Umeå kommun</p>
-    <div id="datumet">2026-08-27</div>
   `
 }
 
@@ -526,47 +485,5 @@ describe('fetchAllListings', () => {
       `${BASE}/images/200.def/1782824511166/Bild%202.jpg`,
     ])
     expect(result.auctions[0]?.photoCount).toBe(2)
-  })
-})
-
-describe('fetchListingById', () => {
-  it('fetches and maps a single Kronofogden detail page without walking search pages', async () => {
-    const fetchMock = vi.fn(async (url: string | URL | Request) => {
-      const href = String(url)
-      if (href === `${BASE}/101743.html`) {
-        return new Response(detailHtmlWithShowingAddress('101743'), { status: 200 })
-      }
-      return new Response('not found', { status: 404 })
-    })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const auction = await fetchListingById('101743', 'se-kronofogden')
-
-    expect(auction?.externalId).toBe('101743')
-    expect(auction?.address).toBe('Kvarnbyn 76, 937 94 Burträsk')
-    expect(fetchMock).toHaveBeenCalledOnce()
-  })
-
-  it('marks a listing withdrawn when Kronofogden reports the status Utgår', async () => {
-    const fetchMock = vi.fn(async (url: string | URL | Request) => {
-      if (String(url) === `${BASE}/101867.html`) {
-        return new Response(withdrawnDetailHtml('101867'), { status: 200 })
-      }
-      return new Response('not found', { status: 404 })
-    })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const auction = await fetchListingById('101867', 'se-kronofogden')
-
-    expect(auction?.cancelled).toBe(true)
-  })
-
-  it('rejects non-numeric ids before fetching', async () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-
-    await expect(fetchListingById('../nope', 'se-kronofogden')).resolves.toBeNull()
-
-    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
