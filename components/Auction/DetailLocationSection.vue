@@ -323,6 +323,11 @@ const {
               </div>
             </DetailSectionCard>
 
+            <!-- Before the tall climate card, so the first column fills up. -->
+            <DetailSectionCard v-if="leisureTourismAvailable" class="break-inside-avoid" :title="$t('objektDetail.leisureTourismTitle')">
+              <AuctionLeisureTourismProfiles :profiles="props.auction.leisureTourism" />
+            </DetailSectionCard>
+
             <DetailSectionCard v-if="climateNormals" class="break-inside-avoid" :title="$t('objektDetail.climateTitle')">
               <AuctionClimateNormalsChart :normals="climateNormals" />
             </DetailSectionCard>
@@ -430,7 +435,8 @@ const {
         </DetailSectionCard>
       </div>
     </template>
-    <DetailSectionCard v-if="leisureTourismAvailable" :title="$t('objektDetail.leisureTourismTitle')">
+    <!-- Stands among the cards above when there are any. -->
+    <DetailSectionCard v-if="leisureTourismAvailable && !(locationContext && auction.lat != null && auction.lng != null)" :title="$t('objektDetail.leisureTourismTitle')">
       <AuctionLeisureTourismProfiles :profiles="props.auction.leisureTourism" />
     </DetailSectionCard>
     <DetailSectionCard v-if="auction.lat == null || auction.lng == null" :title="$t('objektDetail.nearbyPlaces')">
