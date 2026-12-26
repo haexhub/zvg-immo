@@ -13,7 +13,8 @@ vi.mock('node:dns/promises', () => ({
 }))
 vi.mock('./pdf-images', () => ({ extractPdfPhotos: vi.fn(async () => ['pdf-photo.jpg']) }))
 
-const { extractDocumentPhotos, extractHtmlImageUrls, pickDocumentImageCandidates } = await import('./document-images')
+const { extractDocumentPhotos, extractHtmlImageUrls } = await import('./document-images')
+const { pickDocumentImageCandidates } = await import('./document-image-candidates')
 const { extractPdfPhotos } = await import('./pdf-images')
 
 function attachment(overrides: Partial<Attachment>): Attachment {
