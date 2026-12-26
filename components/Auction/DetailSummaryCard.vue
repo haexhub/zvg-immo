@@ -142,7 +142,7 @@ function attachmentHref(att: Attachment): string | undefined {
           <ShadcnDropdownMenuItem v-for="{ att, groupLabel } in flatAttachments" :key="att.fileId" as-child>
             <a :href="attachmentHref(att)" target="_blank" rel="noopener">
               <FileText class="size-4" />
-              <span class="min-w-0 truncate">{{ att.label || att.filename || groupLabel }}</span>
+              <span class="min-w-0 wrap-anywhere">{{ att.label || att.filename || groupLabel }}</span>
             </a>
           </ShadcnDropdownMenuItem>
         </ShadcnDropdownMenuContent>

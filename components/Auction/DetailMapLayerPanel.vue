@@ -24,7 +24,6 @@ const topics = computed(() => DETAIL_MAP_TOPICS
   .map((topic) => ({ topic, rows: props.rows.filter((row) => row.topic === topic) }))
   .filter((group) => group.rows.length > 0))
 
-
 function activeCount(rows: DetailMapLayerRow[]): number {
   return rows.filter((row) => row.visible).length
 }
@@ -50,6 +49,7 @@ function activeCount(rows: DetailMapLayerRow[]): number {
             <div class="flex items-center gap-2">
               <img v-if="row.icon" :src="row.icon" alt="" class="-mx-0.5 size-6 shrink-0">
               <span v-else-if="row.color" class="mx-1 size-3.5 shrink-0 rounded-sm" :style="{ backgroundColor: row.color }" />
+              <span v-else class="mx-1 w-3.5 shrink-0" />
               <label :for="`${baseId}-${row.id}`" class="min-w-0 flex-1 cursor-pointer">
                 {{ row.label }}
                 <span v-if="row.count != null" class="text-xs tabular-nums text-muted-foreground">{{ row.count }}</span>
