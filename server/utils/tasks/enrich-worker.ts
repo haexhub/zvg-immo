@@ -110,7 +110,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
     // and past a container restart — unlike a bare console.warn. Best-effort;
     // never blocks the run itself.
     function pushRunError(category: string, message: string, identity?: { platform?: string; externalId?: string }) {
-      runErrors.push(message)
+      runErrors[category === 'finalize' ? 'unshift' : 'push'](message) // finalize errors come last but must survive the warning preview
       if (identity?.platform && identity.externalId) failedAuctions.add(cacheKey(identity.platform, identity.externalId))
       void recordTaskRunError('enrich', { category, message, platform: identity?.platform, externalId: identity?.externalId })
     }

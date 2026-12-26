@@ -232,3 +232,15 @@ describe('withStatementTimeout', () => {
     expect(vi.mocked(client.release).mock.calls[0]?.[0]).toBeInstanceOf(Error)
   })
 })
+
+describe('isQueryReadTimeout', () => {
+  it('recognises the pool timeout directly and wrapped by drizzle, and nothing else', async () => {
+    const { isQueryReadTimeout } = await import('./db')
+    const timeout = new Error('Query read timeout')
+
+    expect(isQueryReadTimeout(timeout)).toBe(true)
+    expect(isQueryReadTimeout(new Error('Failed query: select 1', { cause: timeout }))).toBe(true)
+    expect(isQueryReadTimeout(new Error('duplicate key'))).toBe(false)
+    expect(isQueryReadTimeout(undefined)).toBe(false)
+  })
+})

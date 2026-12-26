@@ -3,7 +3,7 @@
 // hint only, useful for multiple units in one building or related proceedings.
 
 import type { Pool, PoolClient } from 'pg'
-import { getPool } from './db'
+import { getPool, isQueryReadTimeout } from './db'
 import { redactAffectedPersonNames } from './public-auction-redaction'
 
 export type AuctionRelationshipKind = 'same_proceeding' | 'same_address'
@@ -177,6 +177,7 @@ export async function rebuildAutomaticAuctionRelationships(countries: string[]):
   if (!db || uniqueCountries.length === 0) return
 
   const client = await db.connect()
+  let failure: Error | undefined
   try {
     await client.query('BEGIN')
     const { rows } = await client.query<RelationshipCandidateRow>(`
@@ -203,10 +204,15 @@ export async function rebuildAutomaticAuctionRelationships(countries: string[]):
     await insertAutomaticRelationships(client, relationships)
     await client.query('COMMIT')
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {})
+    failure = err as Error
+    // After a read timeout the statement still occupies the connection, so a
+    // ROLLBACK would only wait behind it.
+    if (!isQueryReadTimeout(err)) await client.query('ROLLBACK').catch(() => {})
     throw err
   } finally {
-    client.release()
+    // Passing the error closes the connection instead of returning it to the
+    // pool, which also ends a transaction that could not be rolled back.
+    client.release(failure)
   }
 }
 
