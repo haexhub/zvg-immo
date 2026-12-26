@@ -82,6 +82,8 @@ export interface LlmBatchJobsOverview {
   // fetch, but still detached (see the trigger route) so failures land here
   // instead of vanishing with the promise.
   eurostatTourismNutsImportStatus: TaskRunStatus
+  geoFeaturesStatus: TaskRunStatus
+  geoMetricsStatus: TaskRunStatus
 }
 
 // Also caps each job's own requestKeys array below (a real Batch API
@@ -138,6 +140,8 @@ async function computeOverview(): Promise<LlmBatchJobsOverview> {
     copernicusEffisImportStatus,
     euFloodRiskImportStatus,
     eurostatTourismNutsImportStatus,
+    geoFeaturesStatus,
+    geoMetricsStatus,
   ] = await Promise.all([
     listPendingLlmBatchJobs(),
     listRecentLlmBatchJobs(20),
@@ -149,6 +153,8 @@ async function computeOverview(): Promise<LlmBatchJobsOverview> {
     getTaskRunStatus('import-copernicus-effis-cache'),
     getTaskRunStatus('import-eu-flood-risk-cache'),
     getTaskRunStatus('import-eurostat-tourism-nuts-cache'),
+    getTaskRunStatus('build-geo-features'),
+    getTaskRunStatus('build-auction-geo-metrics'),
   ])
   // supportsLlmBatch() gates gemini-native on isGeminiBatchTierPaid() (see
   // llm-batch.ts), so on the free tier a real batch submit never happens and
@@ -212,6 +218,8 @@ async function computeOverview(): Promise<LlmBatchJobsOverview> {
     copernicusEffisImportStatus,
     euFloodRiskImportStatus,
     eurostatTourismNutsImportStatus,
+    geoFeaturesStatus,
+    geoMetricsStatus,
   }
   cachedOverview = { data: result, expiresAt: Date.now() + OVERVIEW_CACHE_TTL_MS }
   return result

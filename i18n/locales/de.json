@@ -438,16 +438,19 @@
     },
     "geoMetrics": {
       "title": "Umgebungsfilter-Berechnung",
-      "description": "Berechnet Entfernungen zu Meer/See/Fluss/Berg/Flughafen/Ski (aus den OSM-Daten der Länder) pro Auktion vor — die Umgebungsfilter in der Suche lesen nur aus diesen vorberechneten Werten. Läuft täglich automatisch, kann hier aber auch sofort angestoßen werden, z. B. nach einem manuellen OSM-Reimport.",
+      "description": "Berechnet pro Auktion die Entfernungen zu Meer, See, Fluss, Berg, Flughafen und Ski. Die Umgebungsfilter der Suche lesen nur diese Werte. Neue und verschobene Auktionen werden täglich ergänzt. Der vollständige Aufbau startet nur hier und ist nach einem OSM-Reimport nötig.",
       "loadError": "Status konnte nicht geladen werden.",
       "rebuildError": "Neuberechnung fehlgeschlagen.",
       "refresh": "Status aktualisieren",
-      "geoFeaturesRows": "Vorberechnete Umgebungspunkte",
+      "geoFeaturesRows": "Vorberechnete Umgebungspunkte (ungefähr)",
       "auctionGeoMetricsRows": "Auktionen mit Umgebungsdaten",
       "latestEpoch": "Letzter vollständiger Aufbau",
-      "rebuild": "Jetzt neu berechnen",
-      "rebuilding": "Berechne …",
-      "rebuildStarted": "Neuberechnung gestartet — läuft im Hintergrund und kann mehrere Minuten dauern. Fortschritt über \"Status aktualisieren\" prüfen."
+      "rebuild": "Vollständig neu berechnen",
+      "stepFeatures": "Schritt 1 von 2: Umgebungsdaten aufbauen",
+      "stepMetrics": "Schritt 2 von 2: Auktionen vermessen",
+      "oldValues": "Bis eine Auktion neu vermessen ist, gelten in der Suche ihre bisherigen Werte.",
+      "failed": "Letzter Lauf fehlgeschlagen: {message}",
+      "alreadyRunning": "Es läuft bereits eine Berechnung. Sie läuft weiter."
     },
     "externalData": {
       "title": "Externe Datenquellen",
@@ -790,7 +793,9 @@
         "euFloodRisk": "Import Hochwasserzonen",
         "copernicusEffis": "Import Brandflächen",
         "eurostatTourismNuts": "Import Tourismusdaten",
-        "offloadImages": "Foto-Auslagerung"
+        "offloadImages": "Foto-Auslagerung",
+        "geoFeatures": "Umgebungsdaten aufbauen",
+        "geoMetrics": "Auktionen vermessen"
       },
       "descriptions": {
         "enrich": "Holt Listings, Dokumente und Fotos von den Portalen.",
@@ -799,7 +804,9 @@
         "euFloodRisk": "Lädt die EU-Hochwasserrisikogebiete neu.",
         "copernicusEffis": "Lädt die Waldbrandflächen von Copernicus neu.",
         "eurostatTourismNuts": "Lädt die Übernachtungszahlen je Region neu.",
-        "offloadImages": "Verschiebt Fotos beendeter Auktionen in den Bildspeicher. Läuft nur nach Zeitplan."
+        "offloadImages": "Verschiebt Fotos beendeter Auktionen in den Bildspeicher. Läuft nur nach Zeitplan.",
+        "geoFeatures": "Baut Seen, Küsten, Berge und andere Ziele aus den OSM-Daten neu auf. Danach werden alle Auktionen neu vermessen.",
+        "geoMetrics": "Misst die Entfernungen jeder Auktion für die Umgebungsfilter. Läuft täglich und nach jedem Aufbau."
       },
       "result": {
         "enrich": "{crawled} Listings gelesen, {archived} archiviert, {failed} fehlgeschlagen",
@@ -808,7 +815,9 @@
         "euFloodRisk": "{normalized} von {fetched} Zonen übernommen",
         "copernicusEffis": "{normalized} von {fetched} Brandflächen übernommen",
         "eurostatTourismNuts": "{regionsWithData} von {regionCount} Regionen mit Daten",
-        "offloadImages": "{uploaded} Fotos hochgeladen, {failed} fehlgeschlagen"
+        "offloadImages": "{uploaded} Fotos hochgeladen, {failed} fehlgeschlagen",
+        "geoFeatures": "{inserted} Umgebungspunkte geschrieben",
+        "geoMetrics": "{computed} Auktionen vermessen, {skipped} übersprungen"
       }
     },
     "ai": {

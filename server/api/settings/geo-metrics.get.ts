@@ -1,9 +1,9 @@
-// Feeds SettingsGeoMetricsCard.vue: how far the WP-4/WP-5 precompute chain
-// (build-geo-features.ts -> build-auction-geo-metrics.ts) has progressed,
-// since neither task has a production trigger of its own (see geo-
-// metrics.post.ts).
+// Feeds SettingsGeoMetricsCard.vue: what build-geo-features.ts and
+// build-auction-geo-metrics.ts have produced so far. Whether they are running is
+// part of GET /api/settings/llm-batch-jobs, like every tracked task.
 
 export interface GeoMetricsStatus {
+  /** Approximate. */
   geoFeaturesRows: number
   latestEpoch: number | null
   latestEpochCompletedAt: string | null
@@ -17,7 +17,9 @@ export default defineEventHandler(async (event): Promise<GeoMetricsStatus> => {
   }
 
   const [{ rows: featureRows }, { rows: epochRows }, { rows: metricRows }] = await Promise.all([
-    db.query<{ count: string }>('SELECT count(*) FROM geo_features'),
+    // The planner's estimate (refreshed by every rebuild's ANALYZE): counting
+    // millions of rows can take longer than a request may.
+    db.query<{ count: string }>("SELECT GREATEST(reltuples, 0)::bigint AS count FROM pg_class WHERE oid = 'geo_features'::regclass"),
     db.query<{ epoch: number; completed_at: string }>(
       'SELECT epoch, completed_at FROM geo_features_epochs ORDER BY epoch DESC LIMIT 1',
     ),

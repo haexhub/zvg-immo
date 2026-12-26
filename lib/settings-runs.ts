@@ -41,6 +41,17 @@ export const SETTINGS_RUNS = [
   { key: 'euFloodRisk', status: 'euFloodRiskImportStatus', start: '/api/settings/external-data/eu-flood-risk-cache' },
   { key: 'copernicusEffis', status: 'copernicusEffisImportStatus', start: '/api/settings/external-data/copernicus-effis-cache' },
   { key: 'eurostatTourismNuts', status: 'eurostatTourismNutsImportStatus', start: '/api/settings/external-data/eurostat-tourism-nuts-cache' },
+  {
+    key: 'geoFeatures',
+    status: 'geoFeaturesStatus',
+    start: '/api/settings/geo-metrics',
+    progress: (p) => ({ done: count(p.kindsDone), total: count(p.kindsTotal) }),
+  },
+  {
+    key: 'geoMetrics',
+    status: 'geoMetricsStatus',
+    progress: (p) => ({ done: count(p.done), total: count(p.total) }),
+  },
   { key: 'offloadImages', status: 'offloadImagesStatus' },
 ] as const satisfies readonly SettingsRun[]
 

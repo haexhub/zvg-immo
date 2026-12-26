@@ -17,6 +17,8 @@ export type TrackedTask =
   | 'import-copernicus-effis-cache'
   | 'import-eu-flood-risk-cache'
   | 'import-eurostat-tourism-nuts-cache'
+  | 'build-geo-features'
+  | 'build-auction-geo-metrics'
 
 // enrich.ts (crawl/archive) and reprocess.ts (extraction) report differently
 // shaped, purely-numeric result summaries — kept generic here rather than a
