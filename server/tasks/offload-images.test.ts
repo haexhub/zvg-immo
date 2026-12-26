@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getPool } from '../utils/db'
 import { imagePublicUrl, imagesBucketConfigured, uploadImage } from '../utils/image-storage'
@@ -13,20 +14,22 @@ vi.mock('../utils/image-storage', () => ({
 
 vi.stubGlobal('defineTask', (def: unknown) => def)
 
-// Real cwd cache dir, like pdf-text.test.ts — IMAGES_DIR is resolved at module
-// load, so a mocked process.cwd() would not be picked up. The platform prefix is
-// unique to this file so a developer's genuinely cached photos are never touched.
-const IMAGES_DIR = join(process.cwd(), '.cache_zvg', 'images')
+// The task walks the whole image cache and deletes what it uploaded, so every
+// test gets a cache of its own instead of the developer's. The task resolves the
+// directory from process.cwd() at module load, which works because each test
+// imports it afresh (see resetModules below).
 const PLATFORM = 'test-offload-images'
+let root: string
+const imagesDir = () => join(root, '.cache_zvg', 'images')
 
 async function seedImage(externalId: string, name: string, bytes = 'x'): Promise<void> {
-  const dir = join(IMAGES_DIR, PLATFORM, externalId)
+  const dir = join(imagesDir(), PLATFORM, externalId)
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, name), bytes)
 }
 
 async function remaining(externalId: string): Promise<string[]> {
-  return await readdir(join(IMAGES_DIR, PLATFORM, externalId)).catch(() => [])
+  return await readdir(join(imagesDir(), PLATFORM, externalId)).catch(() => [])
 }
 
 /** `rows` = auctions in the serving table, `endedRows` = those past the cutoff. */
@@ -47,13 +50,16 @@ function auction(externalId: string) {
 
 // clearAllMocks() clears calls but keeps implementations, so a mockReturnValue
 // from one test would otherwise leak into the next.
-beforeEach(() => {
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'offload-images-'))
+  vi.spyOn(process, 'cwd').mockReturnValue(root)
   vi.mocked(imagesBucketConfigured).mockReturnValue(true)
   vi.mocked(uploadImage).mockResolvedValue(true)
 })
 
 afterEach(async () => {
-  await rm(join(IMAGES_DIR, PLATFORM), { recursive: true, force: true })
+  vi.mocked(process.cwd).mockRestore()
+  await rm(root, { recursive: true, force: true })
   vi.resetModules()
   vi.clearAllMocks()
 })
@@ -98,7 +104,7 @@ describe('runOffloadImages', () => {
     expect(result.freedBytes).toBe('photo-bytes'.length)
     expect(await remaining('42')).toEqual([])
     // The emptied auction directory goes too, so later runs stop revisiting it.
-    expect(await readdir(join(IMAGES_DIR, PLATFORM))).not.toContain('42')
+    expect(await readdir(join(imagesDir(), PLATFORM))).not.toContain('42')
   })
 
   it('keeps the local file when the upload was not confirmed', async () => {
