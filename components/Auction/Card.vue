@@ -199,7 +199,7 @@ const isGallery = useMediaQuery('(min-width: 640px)')
         <p class="truncate text-sm font-semibold text-foreground" :title="heading">{{ headingLines[0] }}</p>
         <p class="truncate" :title="heading">{{ headingLines[1] }}</p>
         <!-- Amount before label: in a narrow card the label is what gets cut. -->
-        <p class="truncate tabular-nums" :title="marketValue ?? undefined">
+        <p class="truncate tabular-nums" :title="auction.marketValueText ?? marketValue ?? undefined">
           <span class="text-sm font-semibold text-foreground">{{ marketValue ?? bid?.amount ?? '–' }}</span>
           <span v-if="!marketValue && bid" class="ml-1">{{ bid.label }}</span>
         </p>
