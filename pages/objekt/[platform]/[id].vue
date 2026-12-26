@@ -19,6 +19,11 @@ const { data: a, error, pending } = await useFetch<AuctionDetail | null>(
   `/api/auction/${encodeURIComponent(platform)}/${encodeURIComponent(id)}`,
   { default: () => null },
 )
+// The page renders its own error text, so without this a missing auction would
+// answer 200 and search engines would keep it indexed.
+if (import.meta.server && error.value) {
+  setResponseStatus(useRequestEvent()!, error.value.statusCode ?? 500)
+}
 
 const watchlistError = ref<string | null>(null)
 const { watchlistIds, toggleWatchlist } = useAuctionWatchlist({
