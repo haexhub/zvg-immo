@@ -157,6 +157,12 @@ export const geoFeaturesEpochs = pgTable('geo_features_epochs', {
   completedAt: timestamp('completed_at', { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS()
 
+/** The kinds build-auction-geo-metrics.ts measures against. */
+export const MEASURED_GEO_FEATURE_KINDS = [
+  'sea', 'lake', 'river', 'peak', 'airport', 'ski_area', 'ski_downhill', 'ski_nordic',
+  'hiking_route', 'swimming', 'tourism_supply', 'attraction',
+] as const
+
 export const geoFeatures = pgTable('geo_features', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),
   kind: text('kind').notNull(),
@@ -176,6 +182,12 @@ export const geoFeatures = pgTable('geo_features', {
   index('idx_geo_features_geom_3035').using('gist', table.geom3035),
   index('idx_geo_features_kind').on(table.kind),
   index('idx_geo_features_kind_country').on(table.kind, table.country),
+  // One small index per kind. With only the shared one above, looking for the
+  // nearest feature of a rare kind (no coast within 200 km) reads every lake,
+  // hotel and trail in that radius first: seconds per auction instead of
+  // milliseconds (docs/plans/2026-12-27-geo-features-kind-indexes.md).
+  ...MEASURED_GEO_FEATURE_KINDS.map((kind) =>
+    index(`idx_geo_features_geom_${kind}`).using('gist', table.geom3035).where(sql.raw(`kind = '${kind}'`))),
 ]).enableRLS()
 
 // Schicht 2 (auction_geo_metrics): one wide row per auction with the
