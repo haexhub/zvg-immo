@@ -31,6 +31,8 @@ function handleScroll(event: Event): void {
   // Scrolling inside a search popover (or the menu sheet) must not collapse
   // the header out from under the user.
   if (target instanceof Node && headerRef.value?.contains(target)) return
+  // Popovers and sheets are rendered outside the header.
+  if (target instanceof Element && target.closest('[role="dialog"], [data-reka-popper-content-wrapper]')) return
   if (target === document || target === window) {
     compact.value = window.scrollY > COMPACT_FROM
     return
