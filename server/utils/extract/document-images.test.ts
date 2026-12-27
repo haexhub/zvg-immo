@@ -208,11 +208,12 @@ describe('extractDocumentPhotos', () => {
     expect(await extractDocumentPhotos(pdfs, { destDir, cropPages: true })).toEqual(['page-photo.jpg'])
   })
 
-  it('does not fetch a document again whose first read failed', async () => {
-    vi.mocked(extractPdfPhotos).mockRejectedValueOnce(new Error('fetch failed'))
+  it('reports a failed document instead of settling for crops of another one', async () => {
+    vi.mocked(extractPdfPhotos).mockRejectedValueOnce(new Error('fetch failed')).mockResolvedValueOnce([])
 
     await expect(extractDocumentPhotos([
       attachment({ filename: 'report.pdf', proxyUrl: 'https://example.test/report.pdf' }),
+      attachment({ filename: 'expose.pdf', proxyUrl: 'https://example.test/expose.pdf' }),
     ], { destDir, cropPages: true })).rejects.toThrow('fetch failed')
     expect(extractPdfPagePhotos).not.toHaveBeenCalled()
   })

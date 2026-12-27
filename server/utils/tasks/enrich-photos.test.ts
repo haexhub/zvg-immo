@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Auction } from '~/types/auction'
+import { extractDocumentPhotos } from '../extract/document-images'
 import { downloadNativeImages } from '../extract/native-images'
 import { archivePhotoBlob } from '../raw-archive'
 import { processEnrichPhotos } from './enrich-photos'
@@ -43,5 +44,17 @@ describe('processEnrichPhotos', () => {
     expect(archivePhotoBlob).not.toHaveBeenCalled()
     expect(outcome.error).toContain('unbekannter Bildtyp: front.gif')
     expect(outcome.photoState).toMatchObject({ photoFailures: 1, photosCheckedAt: null, photoAttempted: true })
+  })
+
+  it('lets documents fall back to page crops only without a gallery of the source', async () => {
+    const identity = { platform: 'test-platform', country: 'de', region: 'Berlin', externalId: '42', caseNumber: null, authority: null }
+    const attachments = [{ kind: 'brochure', filename: 'expose.pdf', proxyUrl: 'https://example.test/expose.pdf' }]
+    vi.mocked(downloadNativeImages).mockRejectedValue(new Error('image host down'))
+    vi.mocked(extractDocumentPhotos).mockResolvedValue([])
+
+    await processEnrichPhotos({ ...listing, attachments } as Auction, undefined, undefined, identity, ctx)
+    await processEnrichPhotos({ ...listing, attachments, photoUrls: [] } as Auction, undefined, undefined, identity, ctx)
+
+    expect(vi.mocked(extractDocumentPhotos).mock.calls.map(([, opts]) => opts.cropPages)).toEqual([false, true])
   })
 })

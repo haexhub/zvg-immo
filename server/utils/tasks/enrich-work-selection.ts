@@ -20,6 +20,7 @@ const PHOTO_FAILURE_RETRY_COOLDOWN_HOURS = 24
 const PHOTO_PIPELINE_VERSION = 7
 // Same, but only for auctions that show no photo. 8: photos cropped from the
 // rendered pages of scanned documents, which only run when nothing else is found.
+// The next PHOTO_PIPELINE_VERSION has to be higher than this one.
 const EMPTY_GALLERY_PIPELINE_VERSION = 8
 
 /** What the run-start eligibility check (and the EUR-conversion fallback) needs
