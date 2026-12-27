@@ -38,6 +38,8 @@ _GENERATED_ATTRIBUTION = re.compile(
 )
 # Git prefixes the verbose-commit scissors line with core.commentChar/commentString.
 _SCISSORS = " ------------------------ >8 ------------------------"
+# The prefixes Git tries for ``core.commentChar=auto``, in its order.
+_AUTO_PREFIXES = "#;@!$%^&|:"
 
 # Conventional Commits v1.0.0 with the standard types: ``type(scope)!: description``.
 _HEADER = re.compile(
@@ -54,7 +56,8 @@ def _git_setting(root: Path | None, *keys: str) -> str | None:
         result = subprocess.run(
             ["git", "config", "--get", key], cwd=root, capture_output=True, text=True, check=False
         )
-        value = result.stdout.strip() if result.returncode == 0 else ""
+        # Only the newline goes: a comment string may end in a space, as in "# ".
+        value = result.stdout.removesuffix("\n") if result.returncode == 0 else ""
         if value:
             return value
     return None
@@ -73,6 +76,34 @@ def git_cleanup(root: Path | None) -> dict:
         # Git sets this for its hooks when no editor is used (``-m``, ``-F``).
         "edited": os.environ.get("GIT_EDITOR") != ":",
     }
+
+
+def _auto_comment(message: str) -> str:
+    """The prefix Git picked for ``core.commentChar=auto``, read off its own template.
+
+    The template ends the edited message, or stands above the scissors line of a verbose
+    one. A trailing block counts as the template only with three lines or more and a bare
+    prefix line among them, which Git writes and prose rarely does; and only with a prefix
+    Git had a reason to pick: it takes the first one that starts no line of the message, so
+    every earlier one has to start a line. Empty otherwise.
+    """
+    scissors = re.search(rf"(?m)^([{_AUTO_PREFIXES}]){re.escape(_SCISSORS)}[ \t]*$", message)
+    if scissors:
+        return scissors[1]
+    lines = message.rstrip().splitlines()
+    last = re.match(rf"([{_AUTO_PREFIXES}])(?:[ \t]|$)", lines[-1]) if lines else None
+    if not last:
+        return ""
+    prefix = last[1]
+    starts = {line[:1] for line in lines}
+    if not starts.issuperset(_AUTO_PREFIXES[: _AUTO_PREFIXES.index(prefix)]):
+        return ""
+    block = []
+    for line in reversed(lines):
+        if not line.startswith(prefix):
+            break
+        block.append(line.rstrip())
+    return prefix if len(block) >= 3 and prefix in block else ""
 
 
 def _attribution_findings(message: str) -> list[str]:
@@ -153,16 +184,18 @@ def message_findings(
     verbose commit, and comment lines only in ``strip`` mode. ``--commits`` checks the entire
     stored message, including any diff Git retained.
     """
-    if not edited and cleanup in ("default", "scissors"):
-        cleanup = "whitespace"
-    strip_comments = not stored and cleanup in ("default", "strip")
     scissors_message = message
     below: list[str] = []
     if not stored:
+        comment = comment or (_auto_comment(message) if edited else "")
         # Match the configured prefix exactly; only an unknown prefix uses a wildcard.
         prefix = re.escape(comment) if comment else "."
         scissors = re.compile(rf"(?m)^{prefix}{re.escape(_SCISSORS)}[ \t]*$")
         above, *below = scissors.split(message, maxsplit=1)
+    if not edited and cleanup in ("default", "scissors"):
+        cleanup = "whitespace"
+    strip_comments = not stored and cleanup in ("default", "strip")
+    if not stored:
         # ``git commit -v``: a patch, or a submodule log with ``diff.submodule=log``.
         verbose_diff = (
             edited
