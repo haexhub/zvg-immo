@@ -44,13 +44,8 @@ async function rebuild(): Promise<void> {
   }, 'settings.geoMetrics.rebuildError')
 }
 
-watch(busyStep, (step, before) => {
-  // Each finished step changes the counts below.
-  void loadStatus()
-  // The second step starts right after the first, but the overview may answer
-  // in between: without this, polling would stop there.
-  if (!step && before?.key === 'geoFeatures' && !llmBatchJobs.value?.geoFeaturesStatus?.lastError) startProgressPolling('geoMetrics')
-})
+// Each finished step changes the counts below.
+watch(busyStep, () => void loadStatus())
 onMounted(load)
 </script>
 

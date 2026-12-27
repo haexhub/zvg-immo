@@ -204,9 +204,16 @@ export function useSettingsTaskOverview() {
     loadLlmBatchJobsInFlight = (async () => {
       llmBatchJobsPending.value = true
       try {
+        const featuresBefore = llmBatchJobs.value?.geoFeaturesStatus?.status
         llmBatchJobs.value = await $fetch<LlmBatchJobsOverview>('/api/settings/llm-batch-jobs', { cache: 'no-store' })
         llmBatchJobsError.value = null
         settleStartingRuns()
+        // Measuring follows a finished build, but this answer may fall in
+        // between: without this, polling would stop there.
+        const features = llmBatchJobs.value.geoFeaturesStatus
+        if (featuresBefore === 'running' && features?.status !== 'running' && !features?.lastError && !isRunBusy('geoMetrics')) {
+          startProgressPolling('geoMetrics')
+        }
         if (!progressPollTimer && anyTrackedTaskRunning()) {
           startProgressPolling()
           // Running was already observed here, so no grace window is needed.
