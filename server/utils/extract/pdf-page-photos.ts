@@ -60,13 +60,17 @@ async function renderSearchPages(inputPath: string, workDir: string): Promise<st
 /** Crops the photos printed on the PDF's first pages into `destDir`, in page
  *  order, and returns their filenames. */
 export async function extractPdfPagePhotos(proxyUrl: string, opts: ExtractPhotosOptions): Promise<string[]> {
-  const pdf = await fetchPdfBuffer(proxyUrl)
-  if (!pdf) throw new Error(`failed to fetch PDF for photo extraction: ${proxyUrl}`)
-  return serialize(() => cropPagePhotos(pdf, opts))
+  return serialize(async () => {
+    // Fetched in turn, so waiting documents do not pile up in memory.
+    const pdf = await fetchPdfBuffer(proxyUrl)
+    if (!pdf) throw new Error(`failed to fetch PDF for photo extraction: ${proxyUrl}`)
+    return cropPagePhotos(pdf, opts)
+  })
 }
 
 async function cropPagePhotos(pdf: Buffer, opts: ExtractPhotosOptions): Promise<string[]> {
-  const maxPhotos = Math.min(opts.maxPhotos ?? MAX_CROPS, MAX_CROPS)
+  const maxPhotos = opts.maxPhotos ?? MAX_CROPS
+  let attempts = 0
   const workDir = await mkdtemp(join(tmpdir(), 'zvg-pdfpages-'))
   try {
     const inputPath = join(workDir, 'in.pdf')
@@ -78,7 +82,7 @@ async function cropPagePhotos(pdf: Buffer, opts: ExtractPhotosOptions): Promise<
       if (!page) continue
       const pageNumber = String(Number(name.slice('page-'.length, -'.pgm'.length)))
       for (const region of findPictureRegions(page)) {
-        if (written.length >= maxPhotos) return written
+        if (written.length >= maxPhotos || attempts++ >= MAX_CROPS) break
         const crop = [region.left, region.top, region.width, region.height].map((v) => String(Math.round(v * CROP_FACTOR)))
         const output = join(workDir, 'crop')
         try {
