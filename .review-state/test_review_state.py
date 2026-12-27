@@ -91,7 +91,7 @@ class ReviewStateTests(unittest.TestCase):
         self.assertEqual(canonical["fingerprint"], dotted["fingerprint"])
 
     def test_removed_anchor_stays_open_until_thread_is_resolved(self):
-        removed = self.parse("deleted_call()", anchor_side="removed")
+        removed = self.parse("deleted_call()", removed_code=True)
         ledger = self.empty_ledger()
         result = review_state.record(ledger, [removed], 7, "a" * 40)
         entry = ledger["findings"][0]
@@ -100,13 +100,14 @@ class ReviewStateTests(unittest.TestCase):
         self.assertEqual(entry["status"], review_state.OPEN)
         entry["thread"] = "thread-removed"
         settled = review_state.apply_threads(
-            ledger, [{"thread": "thread-removed", "resolved": True, "resolved_by": "author"}]
+            ledger, [{"thread": "thread-removed", "resolved": True, "resolved_by": "author"}], review_state._located
         )
-        self.assertEqual(settled["fixed"][0]["id"], entry["id"])
+        self.assertEqual(settled["ambiguous"][0]["id"], entry["id"])
+        self.assertEqual(entry["status"], review_state.OPEN)
 
     def test_removed_file_can_be_canonicalized_but_paths_outside_repo_are_rejected(self):
         (self.root / "code.py").unlink()
-        finding = self.parse("deleted_call()", file="./code.py")
+        finding = self.parse("deleted_call()", file="./code.py", removed_code=True)
         self.assertEqual(finding["file"], "code.py")
         with self.assertRaisesRegex(review_state.LedgerError, "leaves the repository"):
             self.parse(file="../outside.py")
@@ -116,7 +117,7 @@ class ReviewStateTests(unittest.TestCase):
         finding = self.parse()
         review_state.record(ledger, [finding], 7, "a" * 40)
         entry = ledger["findings"][0]
-        review_state._resolve(ledger, entry, review_state.FIXED, "operator", "fixed")
+        review_state.resolve(ledger, entry, review_state.FIXED, "operator", "fixed")
         result = review_state.record(ledger, [finding], 7, "b" * 40)
         self.assertEqual(entry["reopened"], 1)
         self.assertIsNone(result["reopened"][0]["resolution"])
@@ -127,17 +128,17 @@ class ReviewStateTests(unittest.TestCase):
         review_state.record(ledger, [finding], 7, "a" * 40)
         entry = ledger["findings"][0]
         entry["thread"] = "thread-1"
-        review_state._resolve(ledger, entry, review_state.FIXED, "operator", "fixed")
+        review_state.resolve(ledger, entry, review_state.FIXED, "operator", "fixed")
         review_state.record(ledger, [finding], 7, "b" * 40)
         self.assertIsNone(entry["thread"])
         old_snapshot = review_state.apply_threads(
-            ledger, [{"thread": "thread-1", "resolved": True, "resolved_by": "author"}]
+            ledger, [{"thread": "thread-1", "resolved": True, "resolved_by": "author"}], review_state._located
         )
         self.assertEqual(old_snapshot["unknown"], ["thread-1"])
         self.assertEqual(entry["status"], review_state.OPEN)
         review_state.link(ledger, entry, "thread-2")
         new_resolution = review_state.apply_threads(
-            ledger, [{"thread": "thread-2", "resolved": True, "resolved_by": "author"}]
+            ledger, [{"thread": "thread-2", "resolved": True, "resolved_by": "author"}], review_state._located
         )
         self.assertEqual(new_resolution["rejected"][0]["id"], entry["id"])
 
@@ -146,7 +147,7 @@ class ReviewStateTests(unittest.TestCase):
         old = self.parse("old_call()")
         review_state.record(ledger, [old], 7, "a" * 40)
         entry = ledger["findings"][0]
-        review_state._resolve(ledger, entry, review_state.REJECTED, "operator", "not a defect")
+        review_state.resolve(ledger, entry, review_state.REJECTED, "operator", "not a defect")
         moved = self.parse("new_call()", matches=entry["id"])
         review_state.record(ledger, [moved], 7, "b" * 40)
         replay = review_state.record(ledger, [old], 7, "c" * 40)
