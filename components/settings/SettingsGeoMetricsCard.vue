@@ -49,7 +49,7 @@ watch(busyStep, (step, before) => {
   void loadStatus()
   // The second step starts right after the first, but the overview may answer
   // in between: without this, polling would stop there.
-  if (!step && before?.key === 'geoFeatures' && !lastError.value) startProgressPolling('geoMetrics')
+  if (!step && before?.key === 'geoFeatures' && !llmBatchJobs.value?.geoFeaturesStatus?.lastError) startProgressPolling('geoMetrics')
 })
 onMounted(load)
 </script>

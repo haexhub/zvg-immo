@@ -25,7 +25,7 @@ import { sql } from 'drizzle-orm'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { pgErrorCode, pgErrorMessage, readDatabaseUrl } from '../utils/db'
 import { runExclusiveTask, throwIfTaskAborted } from '../utils/exclusive-task'
-import { KIND_MAPPINGS, type KindMapping } from '../utils/geo-feature-kinds'
+import { GEO_FEATURES_DEFINITION, GEOMETRY_PIECE_JOIN, KIND_MAPPINGS, kindWhere, type KindMapping } from '../utils/geo-feature-kinds'
 import {
   clearUnfinishedGeoBuild,
   readUnfinishedGeoBuild,
@@ -39,21 +39,6 @@ const BUILD_POOL_MAX_CONNECTIONS = 2
 // finish, while still bounding a genuinely stuck query instead of holding a
 // connection (and a lock on the destination rows) forever.
 const BUILD_STATEMENT_TIMEOUT_MS = 20 * 60 * 1000
-
-// Transform before subdivide, not after (subdividing in 4326 first and then
-// projecting introduces inaccuracies at segment boundaries — see the WP-4
-// doc's pitfalls section). MakeValid guards against self-intersecting OSM
-// polygons breaking ST_Subdivide. Points/multipoints skip both MakeValid and
-// ST_Subdivide entirely: subdividing a point is a no-op that only costs time.
-const GEOMETRY_PIECE_JOIN = `
-  CROSS JOIN LATERAL (
-    SELECT CASE
-      WHEN GeometryType(o.geom) IN ('POINT', 'MULTIPOINT') THEN ARRAY[ST_Transform(o.geom, 3035)]
-      ELSE (SELECT array_agg(piece) FROM ST_Subdivide(ST_Transform(ST_MakeValid(o.geom), 3035), 128) AS piece)
-    END AS pieces
-  ) _pieces
-  CROSS JOIN LATERAL unnest(_pieces.pieces) AS geom_3035
-`
 
 export default defineTask({
   meta: {
@@ -119,7 +104,7 @@ async function buildTracked(
 }
 
 export interface BuildGeoFeaturesOptions {
-  /** Continue an interrupted build under its own epoch, or do nothing. */
+  /** Continue an interrupted build, or do nothing when there is none. */
   resumeOnly?: boolean
   /** Called once it is clear that there is something to build. */
   onStart?: () => Promise<void>
@@ -164,11 +149,14 @@ export async function buildGeoFeatures(
     const unfinished = resumeOnly ? await readUnfinishedGeoBuild(db) : null
     if (resumeOnly && !unfinished) return null
     await onStart?.()
-    const epoch = unfinished?.epoch ?? await nextFeaturesEpoch(db)
-    const startedIso = unfinished?.startedAt ?? new Date().toISOString()
-    const kindsDone = [...unfinished?.kindsDone ?? []]
-    console.log(`[build-geo-features] ${unfinished ? 'resume' : 'start'}, epoch=${epoch}, kinds done=${kindsDone.length}`)
-    await saveUnfinishedGeoBuild(db, { epoch, startedAt: startedIso, kindsDone, resumes: (unfinished?.resumes ?? -1) + 1 })
+    // Outdated rows stay unpublished; the swap at the end removes them.
+    const reused = unfinished?.outdated ? null : unfinished
+    const epoch = reused?.epoch ?? await nextFeaturesEpoch(db)
+    const startedIso = reused?.startedAt ?? new Date().toISOString()
+    const kindsDone = [...reused?.kindsDone ?? []]
+    const definition = GEO_FEATURES_DEFINITION
+    console.log(`[build-geo-features] ${reused ? 'resume' : 'start'}, epoch=${epoch}, kinds done=${kindsDone.length}`)
+    await saveUnfinishedGeoBuild(db, { epoch, startedAt: startedIso, definition, kindsDone, resumes: (unfinished?.resumes ?? -1) + 1 })
     await onProgress?.(kindsDone.length, KIND_MAPPINGS.length)
 
     const perKind: Record<string, { inserted: number; skipped: number }> = {}
@@ -177,7 +165,7 @@ export async function buildGeoFeatures(
       throwIfTaskAborted(signal)
       // The interrupted run may have written this kind, fully or in part,
       // without getting to note it down.
-      if (unfinished) {
+      if (reused) {
         await db.execute(sql`DELETE FROM geo_features WHERE kind = ${mapping.kind} AND features_epoch = ${epoch}`)
       }
       const kindStartedAt = Date.now()
@@ -188,7 +176,7 @@ export async function buildGeoFeatures(
         + `in ${((Date.now() - kindStartedAt) / 1000).toFixed(1)}s`,
       )
       kindsDone.push(mapping.kind)
-      await saveUnfinishedGeoBuild(db, { epoch, startedAt: startedIso, kindsDone, resumes: 0 })
+      await saveUnfinishedGeoBuild(db, { epoch, startedAt: startedIso, definition, kindsDone, resumes: 0 })
       await onProgress?.(kindsDone.length, KIND_MAPPINGS.length)
     }
 
@@ -280,7 +268,7 @@ async function swapInEpoch(db: NodePgDatabase, epoch: number): Promise<number> {
 }
 
 function whereSql(mapping: KindMapping, epoch: number) {
-  return sql.raw(typeof mapping.where === 'string' ? mapping.where : mapping.where(epoch))
+  return sql.raw(kindWhere(mapping, epoch))
 }
 
 // One INSERT ... SELECT per kind (committed as its own implicit transaction,

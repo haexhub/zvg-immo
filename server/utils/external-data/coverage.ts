@@ -1,4 +1,5 @@
 import type { Pool, QueryConfig } from 'pg'
+import { withStatementTimeout } from '../db'
 
 // Which of configurableExternalDataSources()'s sources have a real presence
 // check below. The other EXTERNAL_DATA_SOURCES entries are discovery/
@@ -70,8 +71,10 @@ const COVERAGE_QUERY = `
 `
 
 // Still a full pass over all enrichments, so it gets more time than a request
-// query (see getPool in db.ts).
-const COVERAGE_QUERY_TIMEOUT_MS = 2 * 60 * 1000
+// query (see getPool in db.ts). Postgres has to give up first: the client
+// timeout only stops waiting and would leave the scan running.
+const COVERAGE_STATEMENT_TIMEOUT_MS = 2 * 60 * 1000
+const COVERAGE_QUERY_TIMEOUT_MS = COVERAGE_STATEMENT_TIMEOUT_MS + 5_000
 
 const COVERAGE_COLUMN_BY_SOURCE_ID: Record<CoverageSourceId, string> = {
   'cams-air-quality': 'cams_air_quality',
@@ -91,10 +94,10 @@ const LAST_SUCCESS_COLUMN_BY_SOURCE_ID: Partial<Record<CoverageSourceId, string>
 type CoverageRow = { country: string; geocoded_total: string } & Record<string, string | null>
 
 export async function computeExternalDataCoverage(db: Pool): Promise<ExternalDataSourceCoverage[]> {
-  const { rows } = await db.query<CoverageRow>({
+  const { rows } = await withStatementTimeout(db, COVERAGE_STATEMENT_TIMEOUT_MS, (client) => client.query<CoverageRow>({
     text: COVERAGE_QUERY,
     query_timeout: COVERAGE_QUERY_TIMEOUT_MS,
-  } as QueryConfig)
+  } as QueryConfig))
 
   const bySource = new Map<CoverageSourceId, ExternalDataSourceCoverage>(
     COVERAGE_SOURCE_IDS.map((id) => [id, { id, total: 0, covered: 0, byCountry: [], lastSuccessAt: null }]),

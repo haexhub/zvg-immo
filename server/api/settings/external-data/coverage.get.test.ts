@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('~/server/utils/db', () => ({ getPool: vi.fn(() => null) }))
+vi.mock('~/server/utils/db', () => ({
+  getPool: vi.fn(() => null),
+  withStatementTimeout: (db: unknown, _timeoutMs: number, fn: (client: unknown) => unknown) => fn(db),
+}))
 
 afterEach(() => {
   vi.unstubAllGlobals()
