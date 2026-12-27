@@ -1,6 +1,8 @@
 // Which OSM tags count as which geo_features kind (GIS WP-4). Read by
 // server/tasks/build-geo-features.ts, which builds the kinds in this order.
 
+import { createHash } from 'node:crypto'
+
 // A marked piste alone does not distinguish a mountain resort from a ski
 // hall or an artificial slope in flat country. This uses the same 300m peak
 // definition as the `peak` kind below, so both filters share one terrain rule.
@@ -191,3 +193,28 @@ export const KIND_MAPPINGS: KindMapping[] = [
       OR o.tags ->> 'leisure' IN ('golf_course', 'water_park', 'nature_reserve'))`,
   },
 ]
+
+// Transform before subdivide, not after (subdividing in 4326 first and then
+// projecting introduces inaccuracies at segment boundaries — see the WP-4
+// doc's pitfalls section). MakeValid guards against self-intersecting OSM
+// polygons breaking ST_Subdivide. Points/multipoints skip both MakeValid and
+// ST_Subdivide entirely: subdividing a point is a no-op that only costs time.
+export const GEOMETRY_PIECE_JOIN = `
+  CROSS JOIN LATERAL (
+    SELECT CASE
+      WHEN GeometryType(o.geom) IN ('POINT', 'MULTIPOINT') THEN ARRAY[ST_Transform(o.geom, 3035)]
+      ELSE (SELECT array_agg(piece) FROM ST_Subdivide(ST_Transform(ST_MakeValid(o.geom), 3035), 128) AS piece)
+    END AS pieces
+  ) _pieces
+  CROSS JOIN LATERAL unnest(_pieces.pieces) AS geom_3035
+`
+
+export function kindWhere(mapping: KindMapping, epoch: number): string {
+  return typeof mapping.where === 'string' ? mapping.where : mapping.where(epoch)
+}
+
+/** Changes with the rules above: kinds built under other rules must not end up
+ *  in the same epoch. */
+export const GEO_FEATURES_DEFINITION = createHash('sha256')
+  .update(JSON.stringify([GEOMETRY_PIECE_JOIN, ...KIND_MAPPINGS.map((mapping) => [mapping.kind, kindWhere(mapping, 0)])]))
+  .digest('hex').slice(0, 16)

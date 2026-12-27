@@ -6,7 +6,7 @@ vi.stubGlobal('defineTask', (definition: unknown) => definition)
 
 const { buildGeoFeatures } = await import('./build-geo-features')
 const { readUnfinishedGeoBuild, saveUnfinishedGeoBuild } = await import('../utils/geo-build-progress')
-const { KIND_MAPPINGS } = await import('../utils/geo-feature-kinds')
+const { GEO_FEATURES_DEFINITION: definition, KIND_MAPPINGS } = await import('../utils/geo-feature-kinds')
 
 // Needs a disposable database and no other suite beside it, see the header of
 // build-geo-features.test.ts.
@@ -66,7 +66,7 @@ describeDb('resuming a geo_features build (real Postgres)', () => {
     await insert('sea', 1)
     // Written, but the process died before it could note the kind down.
     await insert('lake', 910002)
-    await saveUnfinishedGeoBuild(db(), { epoch: 7, startedAt: new Date().toISOString(), kindsDone: ['sea'], resumes: 0 })
+    await saveUnfinishedGeoBuild(db(), { epoch: 7, startedAt: new Date().toISOString(), definition, kindsDone: ['sea'], resumes: 0 })
 
     const progress: number[] = []
     const result = await buildGeoFeatures(db(), new AbortController().signal, {
@@ -83,23 +83,29 @@ describeDb('resuming a geo_features build (real Postgres)', () => {
   })
 
   it('gives up on an old build and on one that never gets further', async () => {
-    const build = { epoch: 7, startedAt: new Date().toISOString(), kindsDone: [], resumes: 2 }
+    const build = { epoch: 7, startedAt: new Date().toISOString(), definition, kindsDone: [], resumes: 2 }
     await saveUnfinishedGeoBuild(db(), build)
-    expect(await readUnfinishedGeoBuild(db())).toEqual(build)
+    expect(await readUnfinishedGeoBuild(db())).toEqual({ ...build, outdated: false })
     expect(await readUnfinishedGeoBuild(db(), Date.now() + 25 * 60 * 60 * 1000)).toBeNull()
     await saveUnfinishedGeoBuild(db(), { ...build, resumes: 3 })
     expect(await readUnfinishedGeoBuild(db())).toBeNull()
   })
 
-  it('starts over instead of mixing data from two OSM imports', async () => {
-    await saveUnfinishedGeoBuild(db(), {
-      epoch: 7, startedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), kindsDone: ['sea'], resumes: 0,
-    })
-    expect(await readUnfinishedGeoBuild(db())).toBeNull()
+  it.each([
+    ['an OSM import', { startedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), definition }],
+    ['changed rules', { startedAt: new Date().toISOString(), definition: 'other' }],
+  ])('starts over after %s instead of mixing old and new kinds', async (_, note) => {
+    await pool.query(
+      `INSERT INTO geo_features (kind, country, osm_type, osm_id, geom_3035, features_epoch)
+       VALUES ('sea', $1, 'node', 1, ST_SetSRID(ST_MakePoint(4500000, 3300000), 3035), 7)`, [COUNTRY])
+    await saveUnfinishedGeoBuild(db(), { epoch: 7, ...note, kindsDone: ['sea'], resumes: 0 })
+    const result = await buildGeoFeatures(db(), new AbortController().signal, { resumeOnly: true })
+    expect(result).toMatchObject({ epoch: 8, inserted: 2 })
+    expect(await features()).toEqual([{ kind: 'lake', features_epoch: 8 }, { kind: 'sea', features_epoch: 8 }])
   })
 
   it('does not touch an epoch that is already published', async () => {
-    await saveUnfinishedGeoBuild(db(), { epoch: 7, startedAt: new Date().toISOString(), kindsDone: ['sea'], resumes: 0 })
+    await saveUnfinishedGeoBuild(db(), { epoch: 7, startedAt: new Date().toISOString(), definition, kindsDone: ['sea'], resumes: 0 })
     await pool.query('INSERT INTO geo_features_epochs (epoch) VALUES (7)')
     await pool.query(
       `INSERT INTO geo_features (kind, country, osm_type, osm_id, geom_3035, features_epoch)

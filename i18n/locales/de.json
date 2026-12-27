@@ -446,8 +446,8 @@
       "auctionGeoMetricsRows": "Auktionen mit Umgebungsdaten",
       "latestEpoch": "Letzter vollständiger Aufbau",
       "rebuild": "Vollständig neu berechnen",
-      "stepFeatures": "Schritt 1 von 2: Umgebungsdaten aufbauen",
-      "stepMetrics": "Schritt 2 von 2: Auktionen vermessen",
+      "stepFeatures": "Umgebungsdaten werden aufgebaut, danach werden die Auktionen vermessen",
+      "stepMetrics": "Auktionen werden vermessen",
       "oldValues": "Bis eine Auktion neu vermessen ist, gelten in der Suche ihre bisherigen Werte.",
       "failed": "Letzter Lauf fehlgeschlagen: {message}",
       "alreadyRunning": "Es läuft bereits eine Berechnung. Sie läuft weiter."

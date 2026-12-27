@@ -6,6 +6,7 @@ import { eq, gte, sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { appSettings, geoFeaturesEpochs } from '../db/schema'
 import { upsertSetting } from './app-settings-store'
+import { GEO_FEATURES_DEFINITION } from './geo-feature-kinds'
 
 const UNFINISHED_BUILD_KEY = 'geo_features_unfinished_build'
 
@@ -18,6 +19,8 @@ const MAX_AGE_MS = 24 * 60 * 60 * 1000
 export interface UnfinishedGeoBuild {
   epoch: number
   startedAt: string
+  /** GEO_FEATURES_DEFINITION the finished kinds were built with. */
+  definition: string
   kindsDone: string[]
   /** Resumes since the last finished kind. */
   resumes: number
@@ -26,12 +29,17 @@ export interface UnfinishedGeoBuild {
 function isUnfinishedGeoBuild(value: unknown): value is UnfinishedGeoBuild {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
-  return typeof v.epoch === 'number' && typeof v.startedAt === 'string'
+  return typeof v.epoch === 'number' && typeof v.startedAt === 'string' && typeof v.definition === 'string'
     && Array.isArray(v.kindsDone) && typeof v.resumes === 'number'
 }
 
-/** The build to continue, or null when there is none worth continuing. */
-export async function readUnfinishedGeoBuild(db: NodePgDatabase, now = Date.now()): Promise<UnfinishedGeoBuild | null> {
+/** The build to continue, or null when there is none worth continuing.
+ *  `outdated`: its finished kinds do not fit the ones still to be built, so it
+ *  has to start over. */
+export async function readUnfinishedGeoBuild(
+  db: NodePgDatabase,
+  now = Date.now(),
+): Promise<(UnfinishedGeoBuild & { outdated: boolean }) | null> {
   const [row] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, UNFINISHED_BUILD_KEY))
   const build = row?.value
   if (!isUnfinishedGeoBuild(build)) return null
@@ -44,11 +52,9 @@ export async function readUnfinishedGeoBuild(db: NodePgDatabase, now = Date.now(
   const published = await db.select({ epoch: geoFeaturesEpochs.epoch }).from(geoFeaturesEpochs)
     .where(gte(geoFeaturesEpochs.epoch, build.epoch)).limit(1)
   if (published.length > 0) return null
-  if (await osmImportedSince(db, build.startedAt)) {
-    console.log(`[build-geo-features] not resuming epoch ${build.epoch}: OSM data was imported meanwhile`)
-    return null
-  }
-  return build
+  const outdated = build.definition !== GEO_FEATURES_DEFINITION || await osmImportedSince(db, build.startedAt)
+  if (outdated) console.log(`[build-geo-features] epoch ${build.epoch} is outdated: rules or OSM data changed meanwhile`)
+  return { ...build, outdated }
 }
 
 /** An import replaces all rows of a country, so one row per country tells.

@@ -8,6 +8,7 @@ const { t, locale } = useI18n()
 const { llmBatchJobs, llmBatchJobsPending, llmBatchJobsError, formatBatchDate, loadLlmBatchJobs, startProgressPolling, isRunBusy } = useSettingsTaskOverview()
 const { pending: startPending, error: startError, run: runStart } = useSettingsAction()
 const starting = ref<SettingsRunKey | null>(null)
+const alreadyRunning = ref(false)
 
 const rows = computed(() => SETTINGS_RUNS.map((run) => {
   const status = llmBatchJobs.value?.[run.status] ?? null
@@ -36,9 +37,11 @@ function resultText(key: SettingsRunKey, result: Record<string, any>): string {
 
 async function start(key: SettingsRunKey, endpoint: string): Promise<void> {
   starting.value = key
+  alreadyRunning.value = false
   await runStart(async () => {
-    await $fetch(endpoint, { method: 'POST', body: {} })
-    startProgressPolling(key)
+    const { started } = await $fetch<{ started: boolean }>(endpoint, { method: 'POST', body: {} })
+    alreadyRunning.value = !started
+    startProgressPolling(started ? key : undefined)
     await loadLlmBatchJobs()
   }, 'settings.runs.startError')
   starting.value = null
@@ -66,6 +69,7 @@ const STATE_CLASS: Record<string, string> = {
     <ShadcnCardContent class="space-y-3">
       <p v-if="llmBatchJobsError" role="alert" class="text-sm text-destructive">{{ llmBatchJobsError }}</p>
       <p v-if="startError" role="alert" class="text-sm text-destructive">{{ startError }}</p>
+      <p v-if="alreadyRunning" role="status" class="text-sm text-muted-foreground">{{ $t('settings.geoMetrics.alreadyRunning') }}</p>
       <ul class="divide-y rounded-lg border">
         <li v-for="row in rows" :key="row.key" class="grid gap-x-4 gap-y-2 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_8rem] md:items-start">
           <div class="space-y-1">

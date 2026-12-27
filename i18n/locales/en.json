@@ -446,8 +446,8 @@
       "auctionGeoMetricsRows": "Auctions with environment data",
       "latestEpoch": "Last complete rebuild",
       "rebuild": "Rebuild completely",
-      "stepFeatures": "Step 1 of 2: building environment data",
-      "stepMetrics": "Step 2 of 2: measuring auctions",
+      "stepFeatures": "Building environment data, then measuring the auctions",
+      "stepMetrics": "Measuring auctions",
       "oldValues": "Until an auction has been measured again, the search uses its previous values.",
       "failed": "Last run failed: {message}",
       "alreadyRunning": "A calculation is already running. It continues."

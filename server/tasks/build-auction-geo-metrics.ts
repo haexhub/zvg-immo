@@ -133,7 +133,16 @@ async function buildTracked(
     let result = await run()
     // A rebuild finished meanwhile and left everything stale: go on with its
     // epoch now rather than leaving that to tomorrow's run.
-    while ('epochSuperseded' in result && result.epochSuperseded) result = await run()
+    while (!('reason' in result) && result.epochSuperseded) {
+      const { computed, skipped, durationMs } = result
+      const next = await run()
+      result = 'reason' in next ? next : {
+        ...next,
+        computed: computed + next.computed,
+        skipped: skipped + next.skipped,
+        durationMs: durationMs + next.durationMs,
+      }
+    }
     await recordTaskRunEnd('build-auction-geo-metrics', 'reason' in result
       ? { result: {}, warning: result.reason }
       : { result: { computed: result.computed, skipped: result.skipped, durationMs: result.durationMs } })

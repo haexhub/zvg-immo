@@ -8,12 +8,18 @@ afterEach(() => {
 
 const row = (total: string) => ({ country: 'de', geocoded_total: total })
 
+/** Only the coverage scan reaches `scan`, not BEGIN, SET LOCAL and COMMIT. */
+function poolOf(scan: () => Promise<unknown>): Pool {
+  const query = async (config: { text: string }) => config.text.includes('location_enrichment') ? scan() : { rows: [] }
+  return { connect: async () => ({ query, release: () => {} }) } as unknown as Pool
+}
+
 describe('readExternalDataCoverage', () => {
   it('shares one scan between requests and serves the old answer while renewing it', async () => {
     vi.useFakeTimers()
     const { readExternalDataCoverage } = await import('./coverage')
     const query = vi.fn().mockResolvedValueOnce({ rows: [row('1')] }).mockResolvedValueOnce({ rows: [row('2')] })
-    const db = { query } as unknown as Pool
+    const db = poolOf(query)
 
     const [first] = await Promise.all([readExternalDataCoverage(db), readExternalDataCoverage(db)])
     expect(first[0]!.total).toBe(1)
@@ -29,7 +35,7 @@ describe('readExternalDataCoverage', () => {
   it('does not remember a failure', async () => {
     const { readExternalDataCoverage } = await import('./coverage')
     const query = vi.fn().mockRejectedValueOnce(new Error('Query read timeout')).mockResolvedValueOnce({ rows: [row('1')] })
-    const db = { query } as unknown as Pool
+    const db = poolOf(query)
     await expect(readExternalDataCoverage(db)).rejects.toThrow('Query read timeout')
     expect((await readExternalDataCoverage(db))[0]!.total).toBe(1)
   })
