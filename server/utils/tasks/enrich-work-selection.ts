@@ -18,6 +18,9 @@ const PHOTO_FAILURE_RETRY_COOLDOWN_HOURS = 24
 // Bumping this re-mines every current auction's photos once. 7: cover-page
 // photos, pictures stored as strips, no more scan layers.
 const PHOTO_PIPELINE_VERSION = 7
+// Same, but only for auctions that show no photo. 8: photos cropped from the
+// rendered pages of scanned documents, which only run when nothing else is found.
+const EMPTY_GALLERY_PIPELINE_VERSION = 8
 
 /** What the run-start eligibility check (and the EUR-conversion fallback) needs
  *  from a stored auction. The full record — extraction, photos, description —
@@ -148,7 +151,10 @@ export async function prepareEnrichWork({
       .map((att) => att.proxyUrl),
     ...(a.photoUrls ?? []),
   ]
-  const targetPhotoPipelineVersion = (_a: Auction): number => PHOTO_PIPELINE_VERSION
+  const targetPhotoPipelineVersion = (a: Auction): number =>
+    (stored.get(cacheKey(a.platform, a.externalId))?.photoCount ?? 0) === 0
+      ? EMPTY_GALLERY_PIPELINE_VERSION
+      : PHOTO_PIPELINE_VERSION
   // Whether a locked-out listing (photoFailures >= MAX_PHOTO_FAILURES) or an
   // empty gallery (galleryMissing below) is past its cooldown and can retry
   // again — see PHOTO_FAILURE_RETRY_COOLDOWN_HOURS. A never-attempted timestamp (older

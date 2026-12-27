@@ -107,6 +107,8 @@ export async function processEnrichPhotos(
     try {
       const documentPhotos = await extractDocumentPhotos(a.attachments, {
         destDir,
+        // A gallery that already shows something gains only lower-quality repeats.
+        cropPages: photos.length === 0,
       })
       addNewlyDownloadedPhotos(documentPhotos)
       addDisplayedPhotos(

@@ -70,7 +70,7 @@ function fetchState(overrides: Partial<AuctionFetchState> = {}): AuctionFetchSta
     photosCheckedAt: '2026-08-19T18:30:49.000Z',
     photoFailures: 0,
     photoLastAttemptedAt: null,
-    photoPipelineVersion: 7,
+    photoPipelineVersion: 8,
     updatedAt: '2026-08-19T18:30:49.000Z',
     ...overrides,
   }
@@ -120,6 +120,22 @@ describe('prepareEnrichWork needsPhotoBackfill — dga-ag stale-version backfill
 
     expect(needsPhotoBackfill(a, 'eligibility')).toBe(true)
     expect(todo).toContain(a)
+  })
+
+  it('revisits only auctions without photos for the page crops of version 8', async () => {
+    const a = auction()
+    const key = 'dga-ag:S26-03-009'
+    const due = async (photos: string[], photoPipelineVersion: number) => (await prepareEnrichWork({
+      opts: {},
+      auctions: [a],
+      fetchStates: new Map([[key, fetchState({ photoPipelineVersion })]]),
+      artifactVersions: new Map([[key, artifactVersion('dga-ag', 'S26-03-009')]]),
+      stored: new Map([[key, summarizeRecord(recordWithPhotos(a, photos))]]),
+    })).needsPhotoBackfill(a, 'eligibility')
+
+    expect(await due([], 7)).toBe(true)
+    expect(await due(['0.jpg'], 7)).toBe(false)
+    expect(await due([], 8)).toBe(false)
   })
 
   it('is not eligible once photoPipelineVersion matches the target', async () => {
