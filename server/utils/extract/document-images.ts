@@ -6,6 +6,7 @@ import { documentImageFormat, pickDocumentImageCandidates } from './document-ima
 import { detectImageExt, imageContentFilename, imageContentHash, imageSize } from './image-bytes'
 import { downloadNativeImages } from './native-images'
 import { extractPdfPhotos } from './pdf-images'
+import { extractPdfPagePhotos } from './pdf-page-photos'
 import { resolveAttachmentSource } from './pdf-text'
 import { fetchPublicUrl, isPublicHost, readCappedBody } from './public-fetch'
 
@@ -22,6 +23,8 @@ interface ZipEntry {
 export interface ExtractDocumentPhotosOptions {
   destDir: string
   maxPhotos?: number
+  /** Crop photos out of rendered pages when no document holds one as an image. */
+  cropPages?: boolean
 }
 
 function maxPhotosLimit(maxPhotos: number | undefined): number {
@@ -237,6 +240,7 @@ export async function extractDocumentPhotos(
 ): Promise<string[]> {
   const candidates = pickDocumentImageCandidates(attachments)
   const photos: string[] = []
+  const unreadable = new Set<Attachment>()
   let failed = false
   let lastError: string | null = null
   const maxPhotos = maxPhotosLimit(opts.maxPhotos)
@@ -256,7 +260,25 @@ export async function extractDocumentPhotos(
       for (const name of found) if (!photos.includes(name)) photos.push(name)
     } catch (err) {
       failed = true
+      unreadable.add(candidate)
       lastError = (err as Error).message
+    }
+  }
+
+  // Only without any other photo: the crops would repeat pictures a second
+  // document already delivered in full quality.
+  if (photos.length === 0 && opts.cropPages) {
+    for (const candidate of candidates) {
+      if (documentImageFormat(candidate) !== 'pdf' || unreadable.has(candidate)) continue
+      if (photos.length >= maxPhotos) break
+      const remainingPhotos = Number.isFinite(maxPhotos) ? maxPhotos - photos.length : undefined
+      try {
+        const found = await extractPdfPagePhotos(candidate.proxyUrl, childPhotoOptions(opts.destDir, remainingPhotos))
+        for (const name of found) if (!photos.includes(name)) photos.push(name)
+      } catch (err) {
+        failed = true
+        lastError = (err as Error).message
+      }
     }
   }
 

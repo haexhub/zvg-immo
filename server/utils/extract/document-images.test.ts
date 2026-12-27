@@ -12,10 +12,12 @@ vi.mock('node:dns/promises', () => ({
   }),
 }))
 vi.mock('./pdf-images', () => ({ extractPdfPhotos: vi.fn(async () => ['pdf-photo.jpg']) }))
+vi.mock('./pdf-page-photos', () => ({ extractPdfPagePhotos: vi.fn(async () => ['page-photo.jpg']) }))
 
 const { extractDocumentPhotos, extractHtmlImageUrls } = await import('./document-images')
 const { pickDocumentImageCandidates } = await import('./document-image-candidates')
 const { extractPdfPhotos } = await import('./pdf-images')
+const { extractPdfPagePhotos } = await import('./pdf-page-photos')
 
 function attachment(overrides: Partial<Attachment>): Attachment {
   return {
@@ -174,6 +176,7 @@ describe('extractDocumentPhotos', () => {
   beforeEach(async () => {
     destDir = await mkdtemp(join(tmpdir(), 'document-images-test-'))
     vi.mocked(extractPdfPhotos).mockClear()
+    vi.mocked(extractPdfPagePhotos).mockClear()
   })
 
   afterEach(async () => {
@@ -188,6 +191,30 @@ describe('extractDocumentPhotos', () => {
 
     expect(files).toEqual(['pdf-photo.jpg'])
     expect(extractPdfPhotos).toHaveBeenCalledWith('https://example.test/report.pdf', { destDir })
+  })
+
+  it('crops rendered pages only when asked to and no document holds a photo', async () => {
+    const pdfs = [
+      attachment({ filename: 'expose.pdf', proxyUrl: 'https://example.test/expose.pdf' }),
+      attachment({ filename: 'report.pdf', proxyUrl: 'https://example.test/report.pdf' }),
+    ]
+
+    expect(await extractDocumentPhotos(pdfs, { destDir, cropPages: true })).toEqual(['pdf-photo.jpg'])
+    vi.mocked(extractPdfPhotos).mockResolvedValueOnce([]).mockResolvedValueOnce([])
+    expect(await extractDocumentPhotos(pdfs, { destDir })).toEqual([])
+    expect(extractPdfPagePhotos).not.toHaveBeenCalled()
+
+    vi.mocked(extractPdfPhotos).mockResolvedValueOnce([]).mockResolvedValueOnce([])
+    expect(await extractDocumentPhotos(pdfs, { destDir, cropPages: true })).toEqual(['page-photo.jpg'])
+  })
+
+  it('does not fetch a document again whose first read failed', async () => {
+    vi.mocked(extractPdfPhotos).mockRejectedValueOnce(new Error('fetch failed'))
+
+    await expect(extractDocumentPhotos([
+      attachment({ filename: 'report.pdf', proxyUrl: 'https://example.test/report.pdf' }),
+    ], { destDir, cropPages: true })).rejects.toThrow('fetch failed')
+    expect(extractPdfPagePhotos).not.toHaveBeenCalled()
   })
 
   it('extracts embedded DOCX media from word/media into content-addressable image files', async () => {
