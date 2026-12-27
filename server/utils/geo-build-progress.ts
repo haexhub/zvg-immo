@@ -2,9 +2,9 @@
 // the build without ending it, so a note that outlives its process lets the
 // boot plugin continue it instead of scanning all of osm_local_elements again.
 
-import { eq } from 'drizzle-orm'
+import { eq, gte, sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
-import { appSettings } from '../db/schema'
+import { appSettings, geoFeaturesEpochs } from '../db/schema'
 import { upsertSetting } from './app-settings-store'
 
 const UNFINISHED_BUILD_KEY = 'geo_features_unfinished_build'
@@ -12,8 +12,7 @@ const UNFINISHED_BUILD_KEY = 'geo_features_unfinished_build'
 // A build that keeps dying on the same kind must not repeat that on each boot.
 const MAX_RESUMES_WITHOUT_PROGRESS = 3
 
-// The kinds already built come from the OSM data of that time; mixing them with
-// much newer data is worse than a fresh build.
+// An interruption this long is no deploy any more.
 const MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 export interface UnfinishedGeoBuild {
@@ -40,7 +39,35 @@ export async function readUnfinishedGeoBuild(db: NodePgDatabase, now = Date.now(
     console.log(`[build-geo-features] not resuming epoch ${build.epoch}: too old or interrupted too often`)
     return null
   }
+  // Already published, by the run that wrote the note or a later one: readers
+  // use it, so its rows must not be touched any more.
+  const published = await db.select({ epoch: geoFeaturesEpochs.epoch }).from(geoFeaturesEpochs)
+    .where(gte(geoFeaturesEpochs.epoch, build.epoch)).limit(1)
+  if (published.length > 0) return null
+  if (await osmImportedSince(db, build.startedAt)) {
+    console.log(`[build-geo-features] not resuming epoch ${build.epoch}: OSM data was imported meanwhile`)
+    return null
+  }
   return build
+}
+
+/** An import replaces all rows of a country, so one row per country tells.
+ *  Hops from country to country through the index: the table has tens of
+ *  millions of rows. */
+async function osmImportedSince(db: NodePgDatabase, since: string): Promise<boolean> {
+  const { rows } = await db.execute(sql`
+    WITH RECURSIVE imports AS (
+      (SELECT country, imported_at FROM osm_local_elements ORDER BY country LIMIT 1)
+      UNION ALL
+      SELECT next.country, next.imported_at
+      FROM imports, LATERAL (
+        SELECT o.country, o.imported_at FROM osm_local_elements o
+        WHERE o.country > imports.country ORDER BY o.country LIMIT 1
+      ) next
+    )
+    SELECT 1 FROM imports WHERE imported_at > ${since}::timestamptz LIMIT 1
+  `)
+  return rows.length > 0
 }
 
 export async function saveUnfinishedGeoBuild(db: NodePgDatabase, build: UnfinishedGeoBuild): Promise<void> {

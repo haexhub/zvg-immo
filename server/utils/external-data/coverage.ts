@@ -51,21 +51,21 @@ export interface ExternalDataSourceCoverage {
 const COVERAGE_QUERY = `
   SELECT
     a.country,
-    count(*) AS geocoded_total,
-    count(*) FILTER (WHERE nullif(env."airQuality", 'null'::jsonb) IS NOT NULL) AS cams_air_quality,
+    count(*) FILTER (WHERE geo.coded) AS geocoded_total,
+    count(*) FILTER (WHERE geo.coded AND nullif(env."airQuality", 'null'::jsonb) IS NOT NULL) AS cams_air_quality,
     max(env."airQuality"->>'checkedAt') AS cams_air_quality_last_success_at,
-    count(*) FILTER (WHERE env."climateNormals" IS NOT NULL) AS open_meteo_climate_normals,
+    count(*) FILTER (WHERE geo.coded AND env."climateNormals" IS NOT NULL) AS open_meteo_climate_normals,
     max(env."climateNormals"->>'checkedAt') AS open_meteo_climate_normals_last_success_at,
-    count(*) FILTER (WHERE jsonb_array_length(coalesce(env."reportedNoise", '[]'::jsonb)) > 0) AS eea_environmental_noise_directive,
+    count(*) FILTER (WHERE geo.coded AND jsonb_array_length(coalesce(env."reportedNoise", '[]'::jsonb)) > 0) AS eea_environmental_noise_directive,
     max((SELECT max(n->>'checkedAt') FROM jsonb_array_elements(coalesce(env."reportedNoise", '[]'::jsonb)) n)) AS eea_environmental_noise_directive_last_success_at,
-    count(*) FILTER (WHERE e.hazards @> '[{"hazard":"flood"}]') AS eu_flood_risk_areas,
-    count(*) FILTER (WHERE e.hazards @> '[{"hazard":"wildfire"}]') AS copernicus_effis,
-    count(*) FILTER (WHERE e."marketComparison"->'sources' @> '[{"id":"fr-dvf-geolocated"}]') AS fr_dvf_geolocated
+    count(*) FILTER (WHERE geo.coded AND e.hazards @> '[{"hazard":"flood"}]') AS eu_flood_risk_areas,
+    count(*) FILTER (WHERE geo.coded AND e.hazards @> '[{"hazard":"wildfire"}]') AS copernicus_effis,
+    count(*) FILTER (WHERE geo.coded AND e."marketComparison"->'sources' @> '[{"id":"fr-dvf-geolocated"}]') AS fr_dvf_geolocated
   FROM auctions a
+  CROSS JOIN LATERAL (SELECT a.lat IS NOT NULL AND a.lng IS NOT NULL AS coded) geo
   LEFT JOIN location_enrichment le ON le.platform = a.platform AND le.external_id = a.external_id
   LEFT JOIN LATERAL jsonb_to_record(le.enrichment) AS e("locationContext" jsonb, hazards jsonb, "marketComparison" jsonb) ON true
   LEFT JOIN LATERAL jsonb_to_record(e."locationContext"->'environment') AS env("airQuality" jsonb, "climateNormals" jsonb, "reportedNoise" jsonb) ON true
-  WHERE a.lat IS NOT NULL AND a.lng IS NOT NULL
   GROUP BY a.country
 `
 

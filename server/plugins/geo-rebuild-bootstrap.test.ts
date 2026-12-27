@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const startGeoRebuild = vi.hoisted(() => vi.fn())
+const startGeoRebuild = vi.hoisted(() => vi.fn(() => true))
 vi.mock('../utils/tasks/geo-rebuild', () => ({ startGeoRebuild }))
 
 afterEach(() => {
@@ -25,6 +25,15 @@ describe('geo rebuild bootstrap', () => {
     expect(startGeoRebuild).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(startGeoRebuild).toHaveBeenCalledWith({ resume: true })
+  })
+
+  it('tries again while another run is in the way, then stops', async () => {
+    startGeoRebuild.mockReturnValueOnce(false)
+    await boot('')
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+    expect(startGeoRebuild).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
+    expect(startGeoRebuild).toHaveBeenCalledTimes(2)
   })
 
   it('stays off when boot tasks are disabled', async () => {

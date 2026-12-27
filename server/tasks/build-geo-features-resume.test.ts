@@ -16,7 +16,8 @@ const COUNTRY = 'zz-geo-resume-test'
 
 describeDb('resuming a geo_features build (real Postgres)', () => {
   let pool: Pool
-  let client: PoolClient
+  let client: PoolClient | undefined
+  const db = () => drizzle(client!)
 
   async function clean(): Promise<void> {
     await pool.query('DELETE FROM geo_features WHERE country = $1', [COUNTRY])
@@ -28,30 +29,35 @@ describeDb('resuming a geo_features build (real Postgres)', () => {
   beforeAll(async () => {
     const { Pool } = await import('pg')
     pool = new Pool({ connectionString: TEST_DB })
-    const { rows } = await pool.query('SELECT 1 FROM osm_local_elements WHERE country <> $1 LIMIT 1', [COUNTRY])
-    if (rows.length > 0) throw new Error('TEST_DATABASE_URL must point at a disposable database')
+    for (const table of ['osm_local_elements', 'geo_features']) {
+      const { rows } = await pool.query(`SELECT 1 FROM ${table} WHERE country <> $1 LIMIT 1`, [COUNTRY])
+      if (rows.length > 0) throw new Error(`${table} holds other rows: TEST_DATABASE_URL must point at a disposable database`)
+    }
     client = await pool.connect()
   })
   beforeEach(async () => {
     await clean()
     await pool.query(
-      `INSERT INTO osm_local_elements (osm_type, osm_id, country, tags, geom) VALUES
-         ('node', 910001, $1, '{"natural":"coastline"}', ST_SetSRID(ST_MakePoint(13, 54), 4326)),
-         ('node', 910002, $1, '{"natural":"water"}', ST_SetSRID(ST_MakePoint(13, 52), 4326))`,
+      `INSERT INTO osm_local_elements (osm_type, osm_id, country, tags, geom, imported_at) VALUES
+         ('node', 910001, $1, '{"natural":"coastline"}', ST_SetSRID(ST_MakePoint(13, 54), 4326), now() - interval '1 hour'),
+         ('node', 910002, $1, '{"natural":"water"}', ST_SetSRID(ST_MakePoint(13, 52), 4326), now() - interval '1 hour')`,
       [COUNTRY],
     )
   })
   afterAll(async () => {
-    await clean()
-    client.release()
-    await pool.end()
+    try {
+      // Without a client the check above failed: not our data to clean up.
+      if (client) await clean()
+    } finally {
+      client?.release()
+      await pool.end()
+    }
   })
 
   const features = async () => (await pool.query<{ kind: string; features_epoch: number }>(
     'SELECT kind, features_epoch FROM geo_features WHERE country = $1 ORDER BY kind', [COUNTRY])).rows
 
   it('keeps finished kinds, replaces a half-written one and completes the same epoch', async () => {
-    const db = drizzle(client)
     const insert = (kind: string, osmId: number) => pool.query(
       `INSERT INTO geo_features (kind, country, osm_type, osm_id, geom_3035, features_epoch)
        VALUES ($1, $2, 'node', $3, ST_SetSRID(ST_MakePoint(4500000, 3300000), 3035), 7)`,
@@ -60,38 +66,55 @@ describeDb('resuming a geo_features build (real Postgres)', () => {
     await insert('sea', 1)
     // Written, but the process died before it could note the kind down.
     await insert('lake', 910002)
-    await saveUnfinishedGeoBuild(db, { epoch: 7, startedAt: new Date().toISOString(), kindsDone: ['sea'], resumes: 0 })
+    await saveUnfinishedGeoBuild(db(), { epoch: 7, startedAt: new Date().toISOString(), kindsDone: ['sea'], resumes: 0 })
 
     const progress: number[] = []
-    const result = await buildGeoFeatures(db, new AbortController().signal, {
-      unfinished: await readUnfinishedGeoBuild(db),
+    const result = await buildGeoFeatures(db(), new AbortController().signal, {
+      resumeOnly: true,
       onProgress: async (done) => { progress.push(done) },
     })
 
     expect(result).toMatchObject({ epoch: 7, inserted: 1 })
-    expect(result.perKind).not.toHaveProperty('sea')
+    expect(result!.perKind).not.toHaveProperty('sea')
     expect(await features()).toEqual([{ kind: 'lake', features_epoch: 7 }, { kind: 'sea', features_epoch: 7 }])
     expect(progress[0]).toBe(1)
     expect(progress.at(-1)).toBe(KIND_MAPPINGS.length)
-    expect(await readUnfinishedGeoBuild(db)).toBeNull()
+    expect(await readUnfinishedGeoBuild(db())).toBeNull()
   })
 
   it('gives up on an old build and on one that never gets further', async () => {
-    const db = drizzle(client)
     const build = { epoch: 7, startedAt: new Date().toISOString(), kindsDone: [], resumes: 2 }
-    await saveUnfinishedGeoBuild(db, build)
-    expect(await readUnfinishedGeoBuild(db)).toEqual(build)
-    expect(await readUnfinishedGeoBuild(db, Date.now() + 25 * 60 * 60 * 1000)).toBeNull()
-    await saveUnfinishedGeoBuild(db, { ...build, resumes: 3 })
-    expect(await readUnfinishedGeoBuild(db)).toBeNull()
+    await saveUnfinishedGeoBuild(db(), build)
+    expect(await readUnfinishedGeoBuild(db())).toEqual(build)
+    expect(await readUnfinishedGeoBuild(db(), Date.now() + 25 * 60 * 60 * 1000)).toBeNull()
+    await saveUnfinishedGeoBuild(db(), { ...build, resumes: 3 })
+    expect(await readUnfinishedGeoBuild(db())).toBeNull()
+  })
+
+  it('starts over instead of mixing data from two OSM imports', async () => {
+    await saveUnfinishedGeoBuild(db(), {
+      epoch: 7, startedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), kindsDone: ['sea'], resumes: 0,
+    })
+    expect(await readUnfinishedGeoBuild(db())).toBeNull()
+  })
+
+  it('does not touch an epoch that is already published', async () => {
+    await saveUnfinishedGeoBuild(db(), { epoch: 7, startedAt: new Date().toISOString(), kindsDone: ['sea'], resumes: 0 })
+    await pool.query('INSERT INTO geo_features_epochs (epoch) VALUES (7)')
+    await pool.query(
+      `INSERT INTO geo_features (kind, country, osm_type, osm_id, geom_3035, features_epoch)
+       VALUES ('lake', $1, 'node', 1, ST_SetSRID(ST_MakePoint(4500000, 3300000), 3035), 7)`, [COUNTRY])
+    const onStart = vi.fn()
+    expect(await buildGeoFeatures(db(), new AbortController().signal, { resumeOnly: true, onStart })).toBeNull()
+    expect(onStart).not.toHaveBeenCalled()
+    expect(await features()).toEqual([{ kind: 'lake', features_epoch: 7 }])
   })
 
   it('leaves nothing to resume after a build that failed on its own', async () => {
-    const db = drizzle(client)
     const abort = new AbortController()
-    await expect(buildGeoFeatures(db, abort.signal, {
+    await expect(buildGeoFeatures(db(), abort.signal, {
       onProgress: async (done) => { if (done === 1) abort.abort(new Error('stop')) },
     })).rejects.toThrow('stop')
-    expect(await readUnfinishedGeoBuild(db)).toBeNull()
+    expect(await readUnfinishedGeoBuild(db())).toBeNull()
   })
 })

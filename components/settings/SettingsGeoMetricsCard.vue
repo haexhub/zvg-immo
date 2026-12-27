@@ -38,13 +38,19 @@ async function rebuild(): Promise<void> {
   await runRebuild(async () => {
     const { started } = await $fetch<GeoMetricsRebuildResult>('/api/settings/geo-metrics', { method: 'POST' })
     alreadyRunning.value = !started
-    if (started) startProgressPolling('geoFeatures')
+    // Refused means a run is on that this page may not have seen yet.
+    startProgressPolling(started ? 'geoFeatures' : undefined)
     await loadLlmBatchJobs()
   }, 'settings.geoMetrics.rebuildError')
 }
 
-// Each finished step changes the counts below.
-watch(busyStep, () => void loadStatus())
+watch(busyStep, (step, before) => {
+  // Each finished step changes the counts below.
+  void loadStatus()
+  // The second step starts right after the first, but the overview may answer
+  // in between: without this, polling would stop there.
+  if (!step && before?.key === 'geoFeatures' && !lastError.value) startProgressPolling('geoMetrics')
+})
 onMounted(load)
 </script>
 
@@ -99,7 +105,7 @@ onMounted(load)
         </template>
       </dl>
 
-      <ShadcnButton type="button" variant="outline" size="sm" :disabled="rebuildPending || busy || !llmBatchJobs" @click="rebuild">
+      <ShadcnButton type="button" variant="outline" size="sm" :disabled="rebuildPending || busy || (!llmBatchJobs && !llmBatchJobsError)" @click="rebuild">
         <Loader2 v-if="rebuildPending || busy" class="h-4 w-4 animate-spin" />
         <RefreshCw v-else class="h-4 w-4" />
         {{ $t('settings.geoMetrics.rebuild') }}

@@ -19,6 +19,7 @@ const PLATFORM = 'zz-geo-order-test'
 
 describeDb('order of the measuring run (real Postgres)', () => {
   let pool: Pool
+  let disposable = false
 
   async function clean(): Promise<void> {
     await pool.query('DELETE FROM auctions WHERE platform = $1', [PLATFORM])
@@ -29,12 +30,17 @@ describeDb('order of the measuring run (real Postgres)', () => {
     const { Pool } = await import('pg')
     pool = new Pool({ connectionString: TEST_DB })
     const { rows } = await pool.query('SELECT 1 FROM auctions WHERE lat IS NOT NULL AND platform <> $1 LIMIT 1', [PLATFORM])
-    if (rows.length > 0) throw new Error('TEST_DATABASE_URL must point at a disposable database')
+    const { rows: epochs } = await pool.query('SELECT 1 FROM geo_features_epochs LIMIT 1')
+    if (rows.length > 0 || epochs.length > 0) throw new Error('TEST_DATABASE_URL must point at a disposable database')
+    disposable = true
   })
   beforeEach(clean)
   afterAll(async () => {
-    await clean()
-    await pool.end()
+    try {
+      if (disposable) await clean()
+    } finally {
+      await pool.end()
+    }
   })
 
   it('measures new and moved auctions first, then the ones still listed', async () => {
