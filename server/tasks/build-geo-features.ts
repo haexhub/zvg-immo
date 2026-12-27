@@ -30,7 +30,6 @@ import {
   clearUnfinishedGeoBuild,
   readUnfinishedGeoBuild,
   saveUnfinishedGeoBuild,
-  type UnfinishedGeoBuild,
 } from '../utils/geo-build-progress'
 import { recordTaskRunEnd, recordTaskRunProgress, recordTaskRunStart } from '../utils/task-runs'
 
@@ -87,9 +86,7 @@ async function runBuildGeoFeatures(signal: AbortSignal, resumeOnly: boolean): Pr
     const client = await pool.connect()
     try {
       const db = drizzle(client)
-      const unfinished = resumeOnly ? await readUnfinishedGeoBuild(db) : null
-      if (resumeOnly && !unfinished) return { result: { skipped: true as const } }
-      return { result: await buildTracked(db, signal, unfinished) }
+      return { result: await buildTracked(db, signal, resumeOnly) ?? { skipped: true as const } }
     } finally {
       client.release()
     }
@@ -101,15 +98,16 @@ async function runBuildGeoFeatures(signal: AbortSignal, resumeOnly: boolean): Pr
 async function buildTracked(
   db: NodePgDatabase,
   signal: AbortSignal,
-  unfinished: UnfinishedGeoBuild | null,
-): Promise<BuildGeoFeaturesResult> {
-  await recordTaskRunStart('build-geo-features')
+  resumeOnly: boolean,
+): Promise<BuildGeoFeaturesResult | null> {
   try {
     const result = await buildGeoFeatures(db, signal, {
-      unfinished,
+      resumeOnly,
+      onStart: () => recordTaskRunStart('build-geo-features'),
       onProgress: (kindsDone, kindsTotal) =>
         recordTaskRunProgress('build-geo-features', { kindsDone, kindsTotal }, { flush: true }),
     })
+    if (!result) return null
     await recordTaskRunEnd('build-geo-features', {
       result: { inserted: result.inserted, durationMs: result.durationMs },
     })
@@ -121,8 +119,10 @@ async function buildTracked(
 }
 
 export interface BuildGeoFeaturesOptions {
-  /** Continues this build under its own epoch instead of starting a new one. */
-  unfinished?: UnfinishedGeoBuild | null
+  /** Continue an interrupted build under its own epoch, or do nothing. */
+  resumeOnly?: boolean
+  /** Called once it is clear that there is something to build. */
+  onStart?: () => Promise<void>
   onProgress?: (kindsDone: number, kindsTotal: number) => Promise<void>
 }
 
@@ -145,11 +145,25 @@ export interface BuildGeoFeaturesResult {
 export async function buildGeoFeatures(
   db: NodePgDatabase,
   signal: AbortSignal,
-  { unfinished = null, onProgress }: BuildGeoFeaturesOptions = {},
-): Promise<BuildGeoFeaturesResult> {
+  options?: BuildGeoFeaturesOptions & { resumeOnly?: false },
+): Promise<BuildGeoFeaturesResult>
+export async function buildGeoFeatures(
+  db: NodePgDatabase,
+  signal: AbortSignal,
+  options: BuildGeoFeaturesOptions,
+): Promise<BuildGeoFeaturesResult | null>
+export async function buildGeoFeatures(
+  db: NodePgDatabase,
+  signal: AbortSignal,
+  { resumeOnly = false, onStart, onProgress }: BuildGeoFeaturesOptions = {},
+): Promise<BuildGeoFeaturesResult | null> {
   const startedAt = Date.now()
   await acquireRebuildLock(db)
   try {
+    // Read under the lock: until then another process may still be finishing it.
+    const unfinished = resumeOnly ? await readUnfinishedGeoBuild(db) : null
+    if (resumeOnly && !unfinished) return null
+    await onStart?.()
     const epoch = unfinished?.epoch ?? await nextFeaturesEpoch(db)
     const startedIso = unfinished?.startedAt ?? new Date().toISOString()
     const kindsDone = [...unfinished?.kindsDone ?? []]

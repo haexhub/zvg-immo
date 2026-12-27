@@ -83,12 +83,17 @@ describeDb('computeExternalDataCoverage (real Postgres)', () => {
     await seed('nulls', { hazards: null, marketComparison: null, locationContext: { environment: { airQuality: null, reportedNoise: [] } } })
     await seed('no-context', { hazards: [], locationContext: null })
     await seed('unchecked', null)
-    await seed('not-geocoded', { hazards: [{ hazard: 'flood' }] }, null)
+    // Coordinates can be withdrawn later; the source still succeeded then.
+    await seed('not-geocoded', {
+      hazards: [{ hazard: 'flood' }],
+      locationContext: { environment: { airQuality: { checkedAt: '2026-12-09' } } },
+    }, null)
 
     const { computeExternalDataCoverage } = await import('./coverage')
     const sources = await computeExternalDataCoverage(pool)
     const own = sources.map((source) => [source.id, source.byCountry.find((entry) => entry.country === COUNTRY)])
     expect(own).toEqual(sources.map((source) => [source.id, { country: COUNTRY, total: 4, covered: 1 }]))
     expect(sources.find((source) => source.id === 'eea-environmental-noise-directive')!.lastSuccessAt).toBe('2026-12-04')
+    expect(sources.find((source) => source.id === 'cams-air-quality')!.lastSuccessAt).toBe('2026-12-09')
   })
 })

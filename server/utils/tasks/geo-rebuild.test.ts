@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const active = vi.hoisted(() => new Set<string>())
 vi.mock('../exclusive-task', () => ({ isTaskActive: (task: string) => active.has(task) }))
 
-const { startGeoRebuild } = await import('./geo-rebuild')
+let startGeoRebuild: typeof import('./geo-rebuild').startGeoRebuild
 const runTask = vi.fn()
 
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules()
+  ;({ startGeoRebuild } = await import('./geo-rebuild'))
   active.clear()
   runTask.mockReset().mockResolvedValue({ result: {} })
   vi.stubGlobal('runTask', runTask)
@@ -20,11 +22,14 @@ describe('startGeoRebuild', () => {
     runTask.mockImplementationOnce(() => new Promise((resolve) => { finishBuild = () => resolve({}) }))
 
     expect(startGeoRebuild()).toBe(true)
+    // No task has registered as active yet.
+    expect(startGeoRebuild()).toBe(false)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(runTask.mock.calls).toEqual([['build-geo-features']])
 
     finishBuild()
     await vi.waitFor(() => expect(runTask).toHaveBeenLastCalledWith('build-auction-geo-metrics'))
+    await vi.waitFor(() => expect(startGeoRebuild()).toBe(true))
   })
 
   it.each(['build-geo-features', 'build-auction-geo-metrics'])('leaves a running %s alone', (task) => {
