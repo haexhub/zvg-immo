@@ -240,7 +240,6 @@ export async function extractDocumentPhotos(
 ): Promise<string[]> {
   const candidates = pickDocumentImageCandidates(attachments)
   const photos: string[] = []
-  const unreadable = new Set<Attachment>()
   let failed = false
   let lastError: string | null = null
   const maxPhotos = maxPhotosLimit(opts.maxPhotos)
@@ -260,16 +259,16 @@ export async function extractDocumentPhotos(
       for (const name of found) if (!photos.includes(name)) photos.push(name)
     } catch (err) {
       failed = true
-      unreadable.add(candidate)
       lastError = (err as Error).message
     }
   }
 
   // Only without any other photo: the crops would repeat pictures a second
-  // document already delivered in full quality.
-  if (photos.length === 0 && opts.cropPages) {
+  // document already delivered in full quality. After a failed document the
+  // error below has to stand, or its photos would never be tried again.
+  if (photos.length === 0 && !failed && opts.cropPages) {
     for (const candidate of candidates) {
-      if (documentImageFormat(candidate) !== 'pdf' || unreadable.has(candidate)) continue
+      if (documentImageFormat(candidate) !== 'pdf') continue
       if (photos.length >= maxPhotos) break
       const remainingPhotos = Number.isFinite(maxPhotos) ? maxPhotos - photos.length : undefined
       try {

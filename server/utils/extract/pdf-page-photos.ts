@@ -18,10 +18,27 @@ const exec = promisify(execFile)
 
 /** Same bound as OCR and the page images for vision models. */
 const MAX_PAGES = 20
+const MAX_CROPS = 30
 /** Pages are fitted into a pixel box, so an untrusted MediaBox cannot blow up
  *  the bitmap. Crops are rendered larger than the page they were found on. */
 const SEARCH_SCALE = 800
 const CROP_FACTOR = 2.5
+
+/** One document at a time process-wide: enrich works on several auctions at
+ *  once and the host has little memory to spare. */
+let queue: Promise<unknown> = Promise.resolve()
+function serialize<T>(run: () => Promise<T>): Promise<T> {
+  const next = queue.then(run, run)
+  queue = next.catch(() => undefined)
+  return next
+}
+
+/** Whether poppler itself gave up on the document (it exits with 2 when it
+ *  cannot write its output). Timeouts, kills and spawn errors may pass. */
+function documentUnreadable(err: unknown): boolean {
+  const { code, signal } = err as { code?: unknown; signal?: unknown }
+  return typeof code === 'number' && code !== 2 && !signal
+}
 
 async function renderSearchPages(inputPath: string, workDir: string): Promise<string[]> {
   try {
@@ -31,8 +48,7 @@ async function renderSearchPages(inputPath: string, workDir: string): Promise<st
       { timeout: 120_000, maxBuffer: 10 * 1024 * 1024 },
     )
   } catch (err) {
-    // A timeout may pass next time; a document poppler cannot read never will.
-    if ((err as { killed?: boolean }).killed) throw new Error(`PDF page render failed: ${execErrorMessage(err)}`)
+    if (!documentUnreadable(err)) throw new Error(`PDF page render failed: ${execErrorMessage(err)}`)
     console.warn(`[extract/pdf-page-photos] unreadable pages: ${execErrorMessage(err).slice(0, 200)}`)
   }
   const pageNumber = (name: string) => Number(/^page-(\d+)\.pgm$/.exec(name)?.[1])
@@ -46,12 +62,17 @@ async function renderSearchPages(inputPath: string, workDir: string): Promise<st
 export async function extractPdfPagePhotos(proxyUrl: string, opts: ExtractPhotosOptions): Promise<string[]> {
   const pdf = await fetchPdfBuffer(proxyUrl)
   if (!pdf) throw new Error(`failed to fetch PDF for photo extraction: ${proxyUrl}`)
-  const maxPhotos = opts.maxPhotos ?? Number.POSITIVE_INFINITY
+  return serialize(() => cropPagePhotos(pdf, opts))
+}
+
+async function cropPagePhotos(pdf: Buffer, opts: ExtractPhotosOptions): Promise<string[]> {
+  const maxPhotos = Math.min(opts.maxPhotos ?? MAX_CROPS, MAX_CROPS)
   const workDir = await mkdtemp(join(tmpdir(), 'zvg-pdfpages-'))
   try {
     const inputPath = join(workDir, 'in.pdf')
     await writeFile(inputPath, pdf)
     const written: string[] = []
+    let cropError: string | null = null
     for (const name of await renderSearchPages(inputPath, workDir)) {
       const page = parsePgm(await readFile(join(workDir, name)))
       if (!page) continue
@@ -72,7 +93,8 @@ export async function extractPdfPagePhotos(proxyUrl: string, opts: ExtractPhotos
             { timeout: 30_000, maxBuffer: 10 * 1024 * 1024 },
           )
         } catch (err) {
-          throw new Error(`PDF photo crop failed: ${execErrorMessage(err)}`)
+          cropError = execErrorMessage(err)
+          continue
         }
         const bytes = await readFile(`${output}.jpg`)
         const file = imageContentFilename(bytes, 'jpg')
@@ -82,6 +104,7 @@ export async function extractPdfPagePhotos(proxyUrl: string, opts: ExtractPhotos
         written.push(file)
       }
     }
+    if (written.length === 0 && cropError) throw new Error(`PDF photo crop failed: ${cropError}`)
     return written
   } finally {
     await rm(workDir, { recursive: true, force: true })
