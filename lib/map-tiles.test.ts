@@ -21,32 +21,32 @@ describe('localizeVectorStyleLanguage', () => {
     return { version: 8, sources: {}, layers }
   }
 
-  it('rewrites a place-label layer to prefer the target language, falling back to native name', () => {
+  it('rewrites a place-label layer to prefer the target language, falling back to Latin transliteration', () => {
     const result = localizeVectorStyleLanguage(style([
       { id: 'place-city', type: 'symbol', layout: { 'text-field': ['get', 'name'] } },
     ]), 'en')
-    expect(result.layers![0]!.layout!['text-field']).toEqual(['coalesce', ['get', 'name:en'], ['get', 'name']])
+    expect(result.layers![0]!.layout!['text-field']).toEqual(['coalesce', ['get', 'name:en'], ['get', 'name:latin']])
   })
 
   it('rewrites a layer that already coalesces different name fields', () => {
     const result = localizeVectorStyleLanguage(style([
       { id: 'place-town', type: 'symbol', layout: { 'text-field': ['coalesce', ['get', 'name:de'], ['get', 'name']] } },
     ]), 'en')
-    expect(result.layers![0]!.layout!['text-field']).toEqual(['coalesce', ['get', 'name:en'], ['get', 'name']])
+    expect(result.layers![0]!.layout!['text-field']).toEqual(['coalesce', ['get', 'name:en'], ['get', 'name:latin']])
   })
 
   it('rewrites a legacy string-template text-field (MapTiler streets-v2 Country/City/Continent labels)', () => {
     const result = localizeVectorStyleLanguage(style([
       { id: 'country-labels', type: 'symbol', layout: { 'text-field': '{name:en}' } },
     ]), 'de')
-    expect(result.layers![0]!.layout!['text-field']).toEqual(['coalesce', ['get', 'name:de'], ['get', 'name']])
+    expect(result.layers![0]!.layout!['text-field']).toEqual(['coalesce', ['get', 'name:de'], ['get', 'name:latin']])
   })
 
   it('rewrites a bare "{name}" string-template text-field', () => {
     const result = localizeVectorStyleLanguage(style([
       { id: 'place-labels', type: 'symbol', layout: { 'text-field': '{name}' } },
     ]), 'de')
-    expect(result.layers![0]!.layout!['text-field']).toEqual(['coalesce', ['get', 'name:de'], ['get', 'name']])
+    expect(result.layers![0]!.layout!['text-field']).toEqual(['coalesce', ['get', 'name:de'], ['get', 'name:latin']])
   })
 
   it('leaves an unrelated string-template text-field untouched', () => {
@@ -65,7 +65,7 @@ describe('localizeVectorStyleLanguage', () => {
       stops: [
         [8, ' '],
         [9, '{iata}'],
-        [12, ['coalesce', ['get', 'name:de'], ['get', 'name']]],
+        [12, ['coalesce', ['get', 'name:de'], ['get', 'name:latin']]],
       ],
     })
   })
