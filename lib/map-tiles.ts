@@ -57,12 +57,15 @@ function referencesNameField(value: unknown): boolean {
 }
 
 function localizedNameField(lang: string): unknown[] {
-  return ['coalesce', ['get', `name:${lang}`], ['get', 'name']]
+  // `name` is the local/native name and makes labels unexpectedly switch to
+  // Cyrillic, Arabic, etc. when a translation is missing. Prefer the selected
+  // UI language, then a Latin transliteration so the map remains readable.
+  return ['coalesce', ['get', `name:${lang}`], ['get', 'name:latin']]
 }
 
 /** Rewrites every place-name label layer's `text-field` to prefer the given
- *  language's OpenMapTiles `name:{lang}` field, falling back to the feature's
- *  native `name` when untranslated — the same technique the
+ *  language's OpenMapTiles `name:{lang}` field, falling back to its Latin
+ *  transliteration when untranslated — the same technique the
  *  maplibre-gl-language plugin uses, applied here because OpenLayers has no
  *  equivalent of MapLibre GL JS's live `map.setLayoutProperty`: the style
  *  must be re-localized and the vector layer re-applied on locale change.
