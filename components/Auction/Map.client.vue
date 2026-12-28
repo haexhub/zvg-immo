@@ -11,16 +11,12 @@ import { auctionKey } from '~/lib/auction-key'
 import { clusterStyle } from '~/lib/auction-map-marker-style'
 import { boundsForCountries } from '~/lib/country-bounds'
 import type { ContentTargetLang } from '~/lib/content-language'
-import { OSM_ATTRIBUTION, mapTilerSatelliteStyleUrl, mapTilerStreetsStyleUrl } from '~/lib/map-tiles'
+import { SATELLITE_IMAGERY_ATTRIBUTION, SATELLITE_IMAGERY_URL } from '~/lib/map-tiles'
 import { createMarkerClusterer, type ClusterPoint } from '~/lib/marker-clusterer'
-import { useMapTilerVectorBaseLayer } from '~/composables/useMapTilerVectorBaseLayer'
+import { useLocalizedMapBaseLayer } from '~/composables/useLocalizedMapBaseLayer'
 import { useTourismGridLayer } from '~/composables/useTourismGridLayer'
 import { useTourismVisitorLayer } from '~/composables/useTourismVisitorLayer'
 
-const ESRI_IMAGERY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-const ESRI_LABELS_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
-const ESRI_ATTRIBUTION = 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
-const ESRI_LABELS_ATTRIBUTION = 'Tiles &copy; Esri'
 // Only used before any auction data has loaded and no country is selected —
 // once either is available, refreshMarkers()/fitFallbackView() below take
 // over with a real fit (auction extent, or the selected country's bounds).
@@ -56,8 +52,6 @@ const emit = defineEmits<{
 }>()
 
 const { locale, t } = useI18n()
-const runtimeConfig = useRuntimeConfig()
-const mapTilerApiKey = computed(() => String(runtimeConfig.public.maptilerApiKey || '').trim())
 
 // Only 'de'/'en' have LLM translation support (see lib/content-language.ts);
 // any other UI locale falls back to showing the auction's original title.
@@ -72,19 +66,6 @@ const initialCenter = props.initialView
   : fromLonLat(EUROPE_CENTER_LONLAT)
 const initialZoom = props.initialView?.zoom ?? 4
 
-// The MapTiler base layer renders as vector tiles (see
-// useMapTilerVectorBaseLayer) with labels re-localized to the UI locale — one
-// style per mode covers every language, unlike raster tiles which bake the
-// label language into the style. No key configured -> empty URL -> the
-// composable stays inert and the raster OSM/Esri fallback below renders
-// instead.
-const vectorStyleUrl = computed(() => {
-  if (!mapTilerApiKey.value) return ''
-  return baseLayer.value === 'streets'
-    ? mapTilerStreetsStyleUrl(mapTilerApiKey.value, String(runtimeConfig.public.maptilerStreetsMapId || '') || undefined)
-    : mapTilerSatelliteStyleUrl(mapTilerApiKey.value, String(runtimeConfig.public.maptilerSatelliteMapId || '') || undefined)
-})
-
 const mapRef = ref<any>(null)
 // Must not be named `olMap`: the template compiler camelizes the `<ol-map>`
 // tag to `olMap` and prefers a same-named setup binding over
@@ -92,7 +73,7 @@ const mapRef = ref<any>(null)
 // see the guard in Map.client.test.ts.
 const mapInstance = shallowRef<OlMap | null>(null)
 watch(() => mapRef.value?.map, (m) => { mapInstance.value = m ?? null }, { immediate: true })
-useMapTilerVectorBaseLayer({ map: mapInstance, styleUrl: vectorStyleUrl, lang: locale })
+const { hasMapTilerApiKey, showSatelliteImagery } = useLocalizedMapBaseLayer({ map: mapInstance, mode: baseLayer, lang: locale })
 const vectorSourceRef = ref<any>(null)
 const vectorLayerRef = ref<any>(null)
 
@@ -415,16 +396,11 @@ function onPointerMove(evt: any): void {
          interfering with genuine drags. -->
     <ol-map ref="mapRef" class="h-full w-full" :move-tolerance="8" @click="onMapClick" @pointermove="onPointerMove" @moveend="onMoveEnd">
       <ol-view :center="initialCenter" :zoom="initialZoom" projection="EPSG:3857" />
-      <!-- Keep both raster layers mounted and toggle visibility: replacing sources can break vue3-openlayers cleanup and blank the map. -->
-      <template v-if="!mapTilerApiKey">
-        <ol-tile-layer :visible="baseLayer === 'streets'">
-          <ol-source-osm :attributions="OSM_ATTRIBUTION" />
-        </ol-tile-layer>
-        <ol-tile-layer :visible="baseLayer === 'satellite'">
-          <ol-source-xyz :url="ESRI_IMAGERY_URL" :attributions="ESRI_ATTRIBUTION" />
-        </ol-tile-layer>
-        <ol-tile-layer :visible="baseLayer === 'satellite'">
-          <ol-source-xyz :url="ESRI_LABELS_URL" :attributions="ESRI_LABELS_ATTRIBUTION" />
+      <!-- Keep imagery mounted for satellite mode. Streets and localized labels
+           are rendered by the vector base layer above. -->
+      <template v-if="!hasMapTilerApiKey">
+        <ol-tile-layer :visible="showSatelliteImagery">
+          <ol-source-xyz :url="SATELLITE_IMAGERY_URL" :attributions="SATELLITE_IMAGERY_ATTRIBUTION" />
         </ol-tile-layer>
       </template>
       <!-- Tourism-intensity choropleth, below the marker layer so pins/

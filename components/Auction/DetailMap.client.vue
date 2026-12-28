@@ -5,7 +5,6 @@ import TileLayer from 'ol/layer/Tile'
 import VectorLayer from 'ol/layer/Vector'
 import VectorSource from 'ol/source/Vector'
 import XYZ from 'ol/source/XYZ'
-import OSM from 'ol/source/OSM'
 import { Feature } from 'ol'
 import Point from 'ol/geom/Point'
 import { fromLonLat } from 'ol/proj'
@@ -15,7 +14,8 @@ import { defaults as defaultInteractions } from 'ol/interaction/defaults'
 import type BaseLayer from 'ol/layer/Base'
 import { Layers } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
-import { OSM_ATTRIBUTION, mapTilerSatelliteStyleUrl, mapTilerStreetsStyleUrl } from '~/lib/map-tiles'
+import { SATELLITE_IMAGERY_ATTRIBUTION, SATELLITE_IMAGERY_URL } from '~/lib/map-tiles'
+import { useLocalizedMapBaseLayer } from '~/composables/useLocalizedMapBaseLayer'
 import { mapPinDataUri, MAP_PIN_ANCHOR } from '~/lib/mapPinIcon'
 import type { DetailMapLayerRow, DetailMapTopic } from '~/lib/detail-map-layers'
 import type { TourismCategory } from '~/lib/tourism-grid-categories'
@@ -31,26 +31,13 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
-const runtimeConfig = useRuntimeConfig()
-const mapTilerApiKey = computed(() => String(runtimeConfig.public.maptilerApiKey || '').trim())
 const baseLayer = ref<'streets' | 'satellite'>('streets')
 // Same blue as Auction/Map.client.vue's PIN_COLOR (Tailwind's blue-600).
 const SUBJECT_PIN_COLOR = '#2563eb'
 const controlClass = 'haex-dense inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-900/15 bg-white/95 px-2.5 py-1 text-xs font-semibold text-gray-900 shadow-sm'
 
-// The MapTiler base layer renders as vector tiles (see
-// useMapTilerVectorBaseLayer) with labels re-localized to the UI locale — one
-// style per mode covers every language. No key configured -> empty URL -> the
-// composable stays inert and the raster OSM/Esri fallback below renders
-// instead.
-const vectorStyleUrl = computed(() => {
-  if (!mapTilerApiKey.value) return ''
-  return baseLayer.value === 'streets'
-    ? mapTilerStreetsStyleUrl(mapTilerApiKey.value, String(runtimeConfig.public.maptilerStreetsMapId || '') || undefined)
-    : mapTilerSatelliteStyleUrl(mapTilerApiKey.value, String(runtimeConfig.public.maptilerSatelliteMapId || '') || undefined)
-})
 const olMapRef = shallowRef<OlMap | null>(null)
-useMapTilerVectorBaseLayer({ map: olMapRef, styleUrl: vectorStyleUrl, lang: locale })
+const { hasMapTilerApiKey } = useLocalizedMapBaseLayer({ map: olMapRef, mode: baseLayer, lang: locale })
 const {
   layers: tourismLayers,
   category: tourismCategory,
@@ -112,36 +99,22 @@ onMounted(async () => {
   await nextTick()
   if (!mapEl.value || !popupEl.value) return
 
-  // The MapTiler vector base layer (useMapTilerVectorBaseLayer, wired up
-  // above) is inserted imperatively at the bottom of the layer stack once a
-  // key is configured; this raster fallback only renders without one.
+  // The vector base layer is inserted imperatively at the bottom. Without a
+  // MapTiler key it comes from OpenFreeMap; only satellite imagery needs a
+  // raster fallback here.
   const rasterFallbackLayers: BaseLayer[] = []
-  if (!mapTilerApiKey.value) {
-    const streets = new TileLayer({ source: new OSM({ attributions: OSM_ATTRIBUTION }) })
+  if (!hasMapTilerApiKey.value) {
     const esriImagery = new TileLayer({
       source: new XYZ({
-        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        attributions: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+        url: SATELLITE_IMAGERY_URL,
+        attributions: SATELLITE_IMAGERY_ATTRIBUTION,
       }),
     })
-    // A dedicated labels/boundaries overlay with a transparent background,
-    // paired with satellite imagery (a full opaque basemap blended at low
-    // opacity over it would just look washed out).
-    const placeLabels = new TileLayer({
-      source: new XYZ({
-        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-        attributions: 'Tiles &copy; Esri',
-      }),
-    })
-    streets.setVisible(baseLayer.value === 'streets')
     esriImagery.setVisible(baseLayer.value !== 'streets')
-    placeLabels.setVisible(baseLayer.value !== 'streets')
     watch(baseLayer, (value) => {
-      streets.setVisible(value === 'streets')
       esriImagery.setVisible(value !== 'streets')
-      placeLabels.setVisible(value !== 'streets')
     })
-    rasterFallbackLayers.push(streets, esriImagery, placeLabels)
+    rasterFallbackLayers.push(esriImagery)
   }
 
   const markerFeature = new Feature({ geometry: new Point(fromLonLat([props.lng, props.lat])) })

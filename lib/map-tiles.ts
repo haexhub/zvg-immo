@@ -1,4 +1,8 @@
 export const OSM_ATTRIBUTION = '&copy; OpenStreetMap contributors'
+export const OPENFREEMAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+export const OPENFREEMAP_ATTRIBUTION = '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+export const SATELLITE_IMAGERY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+export const SATELLITE_IMAGERY_ATTRIBUTION = 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
 
 // 'basic-v2' instead of the richer 'streets-v2': the latter's 90 style layers
 // (33 of them symbol/label layers) cost 200-350ms of main-thread Canvas2D
@@ -57,15 +61,15 @@ function referencesNameField(value: unknown): boolean {
 }
 
 function localizedNameField(lang: string): unknown[] {
-  // `name` is the local/native name and makes labels unexpectedly switch to
-  // Cyrillic, Arabic, etc. when a translation is missing. Prefer the selected
-  // UI language, then a Latin transliteration so the map remains readable.
-  return ['coalesce', ['get', `name:${lang}`], ['get', 'name:latin']]
+  // Providers use both OpenMapTiles (`name:de`) and OpenFreeMap
+  // (`name_de`) keys. Never fall back to `name`, which is the local/native
+  // value and switches to Cyrillic, Arabic, etc. for many places.
+  return ['coalesce', ['get', `name:${lang}`], ['get', `name_${lang}`], ['get', 'name:latin']]
 }
 
 /** Rewrites every place-name label layer's `text-field` to prefer the given
- *  language's OpenMapTiles `name:{lang}` field, falling back to its Latin
- *  transliteration when untranslated — the same technique the
+ *  language's OpenMapTiles `name:{lang}` or `name_{lang}` field, falling
+ *  back to its Latin transliteration when untranslated — the same technique the
  *  maplibre-gl-language plugin uses, applied here because OpenLayers has no
  *  equivalent of MapLibre GL JS's live `map.setLayoutProperty`: the style
  *  must be re-localized and the vector layer re-applied on locale change.
@@ -93,4 +97,15 @@ export function localizeVectorStyleLanguage(style: MapboxStyle, lang: string): M
     }
   }
   return cloned
+}
+
+/** Reduces a base style to named symbol layers, for readable labels over
+ *  satellite imagery without a second raster layer baking in local names. */
+export function placeNameLabelStyle(style: MapboxStyle): MapboxStyle {
+  return {
+    ...style,
+    layers: (style.layers ?? []).filter((layer) =>
+      layer.type === 'symbol' && referencesNameField(layer.layout?.['text-field']),
+    ),
+  }
 }
