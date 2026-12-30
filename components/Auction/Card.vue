@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { statesOfficialValue } from '~/lib/official-value'
 import { useMediaQuery } from '@vueuse/core'
 import { Heart } from '@lucide/vue'
 import { Swiper, SwiperSlide } from 'swiper/vue'
@@ -202,6 +203,7 @@ const isGallery = useMediaQuery('(min-width: 640px)')
         <p class="truncate tabular-nums" :title="auction.marketValueText ?? marketValue ?? undefined">
           <span class="text-sm font-semibold text-foreground">{{ marketValue ?? bid?.amount ?? '–' }}</span>
           <span v-if="!marketValue && bid" class="ml-1">{{ bid.label }}</span>
+          <span v-else-if="marketValue && statesOfficialValue(auction.platform)" class="ml-1">{{ $t('search.officialValue') }}</span>
         </p>
         <p class="flex gap-1">
           <span v-if="propertyType" class="truncate" :title="propertyType">{{ propertyType }}</span>

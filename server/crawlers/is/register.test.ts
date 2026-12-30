@@ -47,7 +47,9 @@ describe('sýslumenn register facts', () => {
 
     expect(a!.sourceLivingAreaSqm).toBe(86.6)
     expect(a!.sourceLandAreaSqm).toBeUndefined()
-    expect(a!.marketValueEur).toBeNull()
+    expect(a).toMatchObject({
+      marketValueEur: null, marketValue: 63_450_000, currency: 'ISK', marketValueText: '63.450.000 ISK',
+    })
     expect(a!.description).toContain('Amtlicher Immobilienwert (fasteignamat, kein Gutachtenwert): 63.450.000 ISK')
     expect(a!.description).toContain('HMS')
     expect(rules(a!)).toMatchObject({ propertyType: 'eigentumswohnung', yearBuilt: 1996 })
@@ -90,6 +92,7 @@ describe('sýslumenn register facts', () => {
     expect(a!.sourceLivingAreaSqm).toBeUndefined()
     expect(a!.sourceLandAreaSqm).toBeUndefined()
     expect(a!.description).toContain('gesamte Objekt')
+    expect(a!.marketValue).toBeUndefined()
     expect(rules(a!)).toMatchObject({ livingAreaSqm: null, landAreaSqm: null })
   })
 
@@ -100,6 +103,7 @@ describe('sýslumenn register facts', () => {
 
     expect(a!.sourceLivingAreaSqm).toBeUndefined()
     expect(a!.description).toContain('12.900.000 ISK')
+    expect(a!.marketValue).toBeUndefined()
     expect(a!.description).not.toContain('Baujahr')
   })
 

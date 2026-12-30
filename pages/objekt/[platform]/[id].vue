@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { statesOfficialValue } from '~/lib/official-value'
 import { classifyPropertyType } from '~/lib/property-type'
 import type { AuctionDetail } from '~/server/api/auction/[platform]/[id].get'
 import { auctionPhotoUrls } from '~/lib/auction-photos'
@@ -138,7 +139,7 @@ function auctionJsonLd(auction: AuctionDetail): Record<string, unknown> {
     ...(auction.lat != null && auction.lng != null ? {
       geo: { '@type': 'GeoCoordinates', latitude: auction.lat, longitude: auction.lng },
     } : {}),
-    ...(auction.marketValueEur != null ? {
+    ...(auction.marketValueEur != null && !statesOfficialValue(auction.platform) ? {
       offers: {
         '@type': 'Offer',
         price: auction.marketValueEur,

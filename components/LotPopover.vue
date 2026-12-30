@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { statesOfficialValue } from '~/lib/official-value'
 import { formatAuctionDate } from '~/lib/auction-time'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import { Navigation, Pagination, Keyboard } from 'swiper/modules'
@@ -159,7 +160,7 @@ const swiperModules = [Navigation, Pagination, Keyboard]
         {{ formatDate(detail?.auctionDateIso ?? null, detail?.auctionDateText ?? null) }}
       </div>
       <div>
-        <div class="text-[10px] uppercase text-muted-foreground">{{ t('lotPopover.marketValue') }}</div>
+        <div class="text-[10px] uppercase text-muted-foreground">{{ t(statesOfficialValue(auction.platform) ? 'lotPopover.officialValue' : 'lotPopover.marketValue') }}</div>
         {{ detail ? (eurToDisplay(detail.marketValueEur) != null ? formatPrice(eurToDisplay(detail.marketValueEur)) : (detail.marketValueText ?? '–')) : '–' }}
       </div>
     </div>

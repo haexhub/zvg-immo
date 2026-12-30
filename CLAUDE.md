@@ -115,7 +115,7 @@ Fotos, die eine Quelle als `data:`-URL einbettet (`pl-komornik`), dienen nur der
 
 ## Island: Objektdaten aus dem HMS-Kaufregister
 
-Der Feed von island.is nennt weder Preis noch Fläche oder Fotos. `is-syslumenn` streamt deshalb bei jedem Crawl die Kaufpreisdatei von HMS (`server/crawlers/is/register.ts`, ~50 MB, `lotId` = `FASTNUM`, nur schon einmal verkaufte Objekte) und ergänzt Objektart, Fläche, Baujahr und den amtlichen Immobilienwert (fasteignamat). Der Wert steht nur in der Beschreibung, nie als Marktwert (auch nicht aus der LLM-Extraktion, `auction-extraction.ts`). Ist die Datei nicht ladbar, läuft der Crawl ohne diese Angaben weiter.
+Der Feed von island.is nennt weder Preis noch Fläche oder Fotos. `is-syslumenn` streamt deshalb bei jedem Crawl die Kaufpreisdatei von HMS (`server/crawlers/is/register.ts`, ~50 MB, `lotId` = `FASTNUM`, nur schon einmal verkaufte Objekte) und ergänzt Objektart, Fläche, Baujahr und den amtlichen Immobilienwert (fasteignamat). Er ist der Preis der Auktion (ISK, EZB-Kurs) und heißt in der Oberfläche „Amtlicher Wert“ (`lib/official-value.ts`); bei Anteilen und veralteten Zeilen bleibt der Preis leer. Die LLM-Extraktion setzt dort nie einen Marktwert. Ist die Datei nicht ladbar, läuft der Crawl ohne diese Angaben weiter.
 
 ## Marktwert bei Startpreis-Plattformen
 
