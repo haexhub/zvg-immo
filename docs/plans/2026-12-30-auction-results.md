@@ -185,7 +185,7 @@ export function parseLvResult(html: string): FetchedResult {
 
 **Files:** Create `server/utils/tasks/results-run.ts`, `results-run.test.ts`, `server/tasks/results.ts`; Modify `nuxt.config.ts` (`scheduledTasks`: `'45 */3 * * *': ['results']`).
 
-Tests first, with a stubbed `getPool` as in `server/utils/tasks/geocode-run` tests: (a) pending result increments `attempts` and schedules +6h, +1d, +3d, +7d, +14d; (b) sixth pending stores `unknown` and `next_check_at` NULL; (c) a final result stores outcome, price, currency and `rental`; (d) a thrown fetch counts a failure but no attempt, waits 24 h, schedules nothing after 14 failures in a row, and the run continues; (e) abort signal stops the loop.
+Tests first, with a stubbed `getPool` as in `server/utils/tasks/geocode-run` tests: (a) pending result increments `attempts` and schedules +6h, +1d, +3d, +7d, +14d; (b) sixth pending stores `unknown` and `next_check_at` NULL; (c) a final result stores outcome, price, currency and `rental`; (d) a thrown fetch counts a failure but no attempt, waits 24 h, waits 30 days from the 14th failure in a row on, and the run continues; (e) abort signal stops the loop.
 
 ```ts
 const RETRY_HOURS = [6, 24, 72, 168, 336]
@@ -220,7 +220,7 @@ SELECT a.external_id, fs.detail_url_upstream, COALESCE(r.attempts, 0) AS attempt
 
 (The one-day margin covers time zones and extended bidding.) Upsert per auction on `(platform, external_id)`, including `rental`, with `attempts + 1` and `checked_at = now()`.
 
-The parsers also throw on a 200 page that is not a lot page (a removed lot). Catch per auction, `console.warn`, continue: increment `failures` and set `next_check_at` 24 h ahead, without an attempt. The 14th failure in a row sets `next_check_at` NULL and leaves `outcome` NULL; a successful fetch resets `failures`. Skip the rest of a platform on `SourceRateLimitedError` without writing.
+The parsers also throw on a 200 page that is not a lot page (a removed lot). Catch per auction, `console.warn`, continue: increment `failures` and set `next_check_at` 24 h ahead, without an attempt. From the 14th failure in a row on, `next_check_at` is 30 days ahead and `outcome` stays NULL; a successful fetch resets `failures`. Skip the rest of a platform on `SourceRateLimitedError` without writing.
 
 `server/tasks/results.ts` mirrors `server/tasks/geocode.ts`: `isAutomaticCrawlingEnabled()` gate, `runExclusiveTask('results', ...)`. Commit `feat(results): fetch outcomes of ended auctions on a schedule`.
 

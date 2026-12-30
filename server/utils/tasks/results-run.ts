@@ -11,8 +11,10 @@ const RETRY_HOURS = [6, 24, 72, 168, 336]
 // A failed fetch says nothing about the outcome, so it costs no try. It only
 // steps out of the queue, or lots the portal removed would block the rest.
 const ERROR_RETRY_HOURS = 24
-// A page that fails this often in a row (about two weeks) is not coming back.
+// A page that failed this often in a row (about two weeks) is asked monthly.
+// Never dropped: a broken or unreachable portal would lose its results for good.
 const MAX_FAILURES = 14
+const RARE_RETRY_HOURS = 30 * 24
 export const RESULTS_PER_RUN = 200
 
 const hoursAfter = (now: Date, hours: number) => new Date(now.getTime() + hours * 3_600_000)
@@ -72,12 +74,12 @@ async function storeResult(db: Pool, platform: string, externalId: string, resul
   )
 }
 
-/** Records the `failures`th failed fetch in a row. After MAX_FAILURES no next
- *  check is scheduled. The outcome stays empty, so nothing is shown: 'unknown'
- *  is only for pages that were read and state nothing. */
+/** Records the `failures`th failed fetch in a row. The outcome stays empty, so
+ *  nothing is shown: 'unknown' is only for pages that were read and state
+ *  nothing. */
 async function postpone(db: Pool, platform: string, externalId: string, failures: number): Promise<void> {
   const now = new Date()
-  const nextCheckAt = failures >= MAX_FAILURES ? null : hoursAfter(now, ERROR_RETRY_HOURS)
+  const nextCheckAt = hoursAfter(now, failures >= MAX_FAILURES ? RARE_RETRY_HOURS : ERROR_RETRY_HOURS)
   await db.query(
     `INSERT INTO auction_results (platform, external_id, attempts, failures, checked_at, next_check_at)
      VALUES ($1, $2, 0, $3, $4, $5)

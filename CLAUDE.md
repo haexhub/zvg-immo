@@ -145,8 +145,8 @@ nur kürzer).
 Der Task `results` (alle 3 h, `server/utils/tasks/results-run.ts`, unterliegt dem
 Automatik-Schalter für Crawls und pausierten Ländern) speichert in `auction_results`.
 `fetchResult` wirft, wenn die Seite keine Losseite ist: ein Fehler zählt nicht als Versuch,
-die Auktion rückt 24 h nach hinten, nach 14 Fehlern in Folge wird sie ohne `outcome` nicht mehr
-abgerufen. Bei 429 (oder 503 mit `Retry-After`) wirft es `SourceRateLimitedError`
+die Auktion rückt 24 h nach hinten, ab 14 Fehlern in Folge 30 Tage (nie aufgeben: sonst gingen
+bei einem Portalausfall Ergebnisse verloren). Bei 429 (oder 503 mit `Retry-After`) wirft es `SourceRateLimitedError`
 (`throwIfRateLimited`): nichts wird geschrieben, die Plattform ruht bis zum nächsten Lauf.
 Zeilen ohne `outcome` werden nie angezeigt.
 

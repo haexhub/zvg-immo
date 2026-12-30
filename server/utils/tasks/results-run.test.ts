@@ -112,8 +112,9 @@ describe('runResults', () => {
 
   it.each([
     [12, new Date('2026-12-31T12:00:00.000Z')],
-    // Given up: never fetched again, and no outcome, since no page was read.
-    [13, null],
+    // A whole portal can be broken for weeks: rarer, but never dropped.
+    [13, new Date('2027-01-29T12:00:00.000Z')],
+    [40, new Date('2027-01-29T12:00:00.000Z')],
   ])('after %i earlier failures schedules %s', async (failures, nextCheckAt) => {
     registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => { throw new Error('HTTP 404') } })
     rows['lt-x'] = [candidate('gone', 0, failures)]
