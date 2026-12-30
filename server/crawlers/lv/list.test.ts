@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { deriveMarketValuesEur } from '~/server/utils/exchange-rate'
 import { fetchAllListings } from './list'
 
 const ROW = (uuid: string) => `<tr>
@@ -58,5 +59,15 @@ describe('fetchAllListings', () => {
     ))])
     const [auction] = (await fetchAllListings('lv-eizsoles')).auctions
     expect(auction).toMatchObject({ thumbnailUrl: null, photoCount: 0 })
+  })
+
+  it('keeps the valuation through the EUR derivation of a crawl', async () => {
+    stub([new Response(page('00000000-0000-0000-0000-000000000001').replace(
+      '<td class="__state">',
+      '<td class="number">€ 7 700.00</td><td class="number __start_price">€ 5 775.00</td><td class="__state">',
+    ))])
+    const { auctions } = await fetchAllListings('lv-eizsoles')
+    await deriveMarketValuesEur(auctions)
+    expect(auctions[0]).toMatchObject({ marketValue: 7700, marketValueEur: 7700, startingBid: 5775 })
   })
 })

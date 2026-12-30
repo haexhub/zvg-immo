@@ -97,6 +97,7 @@ function parseListPage(html: string, platformId: string): Auction[] {
       // The portal names a lot only by its address; the notice says what it is.
       title: facts.kind,
       address,
+      marketValue: parseLvPrice(marketValueText),
       marketValueEur: parseLvPrice(marketValueText),
       marketValueText,
       startingBid: parseLvPrice(startPriceText),
