@@ -62,13 +62,18 @@ export function sha256Hex(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
+/** Supabase Storage rejects keys with non-ASCII characters ("Österreich"). */
+export function asciiStorageKey(key: string): string {
+  return key.normalize('NFD').replace(/\p{M}/gu, '')
+}
+
 /** Sharded storage key, e.g. `Deutschland/ab/ab12…ef.json.gz` — country
  *  folder for manual browsing, then a hash-prefix shard so no single
  *  "directory" ends up with millions of keys. */
 export function shardedKey(hash: string, contentType: BlobContentType, country: string): string {
   const gzip = TEXT_TYPES.has(contentType)
   const ext = EXT[contentType] + (gzip ? '.gz' : '')
-  return `${countryDisplayName(country)}/${hash.slice(0, 2)}/${hash}${ext}`
+  return asciiStorageKey(`${countryDisplayName(country)}/${hash.slice(0, 2)}/${hash}${ext}`)
 }
 
 export function storedContentType(contentType: BlobContentType): string {
@@ -169,7 +174,7 @@ export async function archiveBlob(
     byteSize: stored.length,
     firstSeenAt: sql`now()`,
     uploadedAt: null,
-  }).onConflictDoUpdate({ target: artifactBlobs.contentHash, set: { uploadedAt: null } })
+  }).onConflictDoUpdate({ target: artifactBlobs.contentHash, set: { uploadedAt: null, s3Key: key } })
   return hash
 }
 

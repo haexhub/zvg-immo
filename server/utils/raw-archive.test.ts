@@ -218,6 +218,11 @@ describe('shardedKey', () => {
     expect(shardedKey(hash, 'application/vnd.docx', 'de')).toBe(`Deutschland/ab/${hash}.docx`)
   })
 
+  it('keeps the key ASCII, which Supabase Storage requires', () => {
+    const hash = 'ab'.padEnd(64, '0')
+    expect(shardedKey(hash, 'application/pdf', 'at')).toBe(`Osterreich/ab/${hash}.pdf`)
+  })
+
   it('falls back to the uppercased code for an unmapped country', () => {
     const hash = 'cd'.padEnd(64, '0')
     expect(shardedKey(hash, 'application/pdf', 'xx')).toBe(`XX/cd/${hash}.pdf`)

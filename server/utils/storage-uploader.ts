@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { eq, isNull } from 'drizzle-orm'
 import { artifactBlobs } from '../db/schema'
 import { getDb } from './db'
+import { asciiStorageKey } from './raw-archive'
 import { getServiceClient } from './supabase'
 
 function bucketName(): string | null {
@@ -65,11 +66,14 @@ export async function drainOutbox(): Promise<DrainResult> {
           }
           throw err
         }
+        // Rows written before keys were ASCII-only still carry the old key,
+        // which is also the outbox file's path.
+        const key = asciiStorageKey(row.s3_key)
         const { error } = await supabase.storage
           .from(bucket)
-          .upload(row.s3_key, body, { contentType: row.content_type, upsert: true })
+          .upload(key, body, { contentType: row.content_type, upsert: true })
         if (error) throw new Error(error.message)
-        await db.update(artifactBlobs).set({ uploadedAt: new Date() }).where(eq(artifactBlobs.contentHash, row.content_hash))
+        await db.update(artifactBlobs).set({ uploadedAt: new Date(), s3Key: key }).where(eq(artifactBlobs.contentHash, row.content_hash))
         await rm(join(dir, row.s3_key), { force: true })
         uploaded++
       } catch (err) {
