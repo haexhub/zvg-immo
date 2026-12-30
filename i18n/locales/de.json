@@ -851,6 +851,10 @@
       "stages": "Verarbeitungsschritte",
       "states": "Zustand",
       "unknown": "Dieses Land gibt es nicht.",
+      "crawlState": {
+        "running": "Crawl läuft",
+        "queued": "Crawl wartet, bis ein anderer Lauf fertig ist"
+      },
       "crawlNow": "Jetzt crawlen",
       "crawlTitle": "Jetzt crawlen?",
       "force": "Alles neu verarbeiten",

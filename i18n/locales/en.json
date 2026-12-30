@@ -851,6 +851,10 @@
       "stages": "Processing steps",
       "states": "State",
       "unknown": "This country does not exist.",
+      "crawlState": {
+        "running": "Crawl running",
+        "queued": "Crawl is waiting for another run to finish"
+      },
       "crawlNow": "Crawl now",
       "crawlTitle": "Crawl now?",
       "force": "Reprocess everything",

@@ -138,6 +138,8 @@ onMounted(async () => {
       </div>
     </div>
 
+    <SettingsCountryRunStatus :country="country" @finished="refresh" />
+
     <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
     <p v-if="sourcesError" role="alert" class="text-sm text-destructive">{{ sourcesError }}</p>
     <p v-if="automationError" role="alert" class="text-sm text-destructive">{{ automationError }}</p>
