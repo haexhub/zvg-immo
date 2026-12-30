@@ -19,11 +19,12 @@ export default defineNuxtPlugin(() => {
   function flush() {
     const umami = (window as Window & { umami?: Umami }).umami
     if (!umami) return
-    for (const view of queue.splice(0)) umami.track((props) => ({ ...props, ...view }))
+    // No title: at navigation time the document still has the previous page's.
+    for (const view of queue.splice(0)) umami.track((props) => ({ ...props, title: undefined, ...view }))
   }
 
-  router.afterEach((to) => {
-    if (to.path === lastPath) return
+  router.afterEach((to, _from, failure) => {
+    if (failure || to.path === lastPath) return
     lastPath = to.path
     if (!isTrackedPath(to.path)) return
     queue.push({ url: toAnalyticsUrl(to.fullPath), referrer })

@@ -4,7 +4,9 @@
 const UNTRACKED_PREFIXES = ['/settings', '/admin', '/reset-password']
 
 export function isTrackedPath(path: string): boolean {
-  return !UNTRACKED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+  // The router matches case-insensitively, so /Settings renders the real page.
+  const lower = path.toLowerCase()
+  return !UNTRACKED_PREFIXES.some((prefix) => lower === prefix || lower.startsWith(`${prefix}/`))
 }
 
 /** Keeps only campaign (`utm_*`) parameters. Accepts app paths and absolute referrers. */

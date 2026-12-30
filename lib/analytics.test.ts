@@ -3,7 +3,7 @@ import { isTrackedPath, toAnalyticsUrl } from './analytics'
 
 describe('isTrackedPath', () => {
   it('excludes admin, settings and password reset pages', () => {
-    for (const path of ['/settings', '/settings/runs', '/admin/auktion/de/1', '/reset-password']) {
+    for (const path of ['/settings', '/settings/runs', '/admin/auktion/de/1', '/reset-password', '/Settings/runs', '/Reset-Password']) {
       expect(isTrackedPath(path)).toBe(false)
     }
   })
