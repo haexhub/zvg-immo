@@ -853,7 +853,7 @@
       },
       "retryErrors": "{count} fehlerhafte Auktion erneut versuchen | {count} fehlerhafte Auktionen erneut versuchen",
       "processOpen": "{count} offene Auktion verarbeiten | {count} offene Auktionen verarbeiten",
-      "requestOsmImport": "OSM-Daten neu anfordern",
+      "requestOsmImport": "OSM-Daten anfordern",
       "started": "Gestartet. Die Zahlen aktualisieren sich, sobald der Lauf fertig ist.",
       "osmImportRequested": "Angefordert. Der Import läuft beim nächsten täglichen Lauf.",
       "forceLimited": "Bis zu {limit} neu verarbeiten",

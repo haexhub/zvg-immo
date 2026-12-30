@@ -853,7 +853,7 @@
       },
       "retryErrors": "Retry {count} failed auction | Retry {count} failed auctions",
       "processOpen": "Process {count} open auction | Process {count} open auctions",
-      "requestOsmImport": "Request OSM data again",
+      "requestOsmImport": "Request OSM data",
       "started": "Started. The numbers update once the run has finished.",
       "osmImportRequested": "Requested. The import happens with the next daily run.",
       "forceLimited": "Reprocess up to {limit}",
