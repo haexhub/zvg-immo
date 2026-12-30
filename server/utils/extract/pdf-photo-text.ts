@@ -60,7 +60,9 @@ export async function countImageWords(path: string, languages: string, hash: str
   if (tesseractMissing) return null
   try {
     const { stdout } = await inSlot(() =>
-      exec('tesseract', [path, 'stdout', '-l', languages, '--psm', '3', 'tsv'], {
+      // --psm 1 detects the orientation first: pages photographed sideways
+      // otherwise read as having next to no words.
+      exec('tesseract', [path, 'stdout', '-l', languages, '--psm', '1', 'tsv'], {
         timeout: OCR_TIMEOUT_MS,
         maxBuffer: 16 * 1024 * 1024,
         env: { ...process.env, OMP_THREAD_LIMIT: '1' },

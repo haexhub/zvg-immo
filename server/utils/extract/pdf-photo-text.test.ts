@@ -37,6 +37,22 @@ describe('isNearGrey', () => {
 })
 
 describe('countImageWords', () => {
+  it('asks for orientation detection, so sideways pages are read too', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zvg-fake-tesseract-'))
+    const log = join(dir, 'log')
+    const bin = join(dir, 'tesseract')
+    await writeFile(bin, `#!/bin/sh\necho "$@" >> ${log}\n`)
+    await chmod(bin, 0o755)
+    vi.stubEnv('PATH', `${dir}${delimiter}${process.env.PATH}`)
+    try {
+      await countImageWords('x.jpg', 'eng', 'orientation')
+      expect(await readFile(log, 'utf8')).toContain('--psm 1 ')
+    } finally {
+      vi.unstubAllEnvs()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('runs no more than two recognitions at once', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'zvg-fake-tesseract-'))
     const log = join(dir, 'log')
