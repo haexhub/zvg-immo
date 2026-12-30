@@ -33,6 +33,11 @@ export async function reprocessAuction(
      *  rate-limited/over quota or otherwise unavailable (see
      *  isLlmProviderUnavailable) — not on a caller-side error. */
     fallbackConfigs?: LlmConfig[]
+    /** Fires when an attempted call failed and the next config takes over. Such
+     *  a call costs no budget: otherwise a rate-limited primary uses up each
+     *  platform's share, the fallback gets no slot and the primary's error
+     *  stops the whole run. */
+    onLlmFallback?: () => void
     /** Fires when a config turned out to be over its *daily* quota, which no
      *  amount of waiting fixes within this run. Lets the caller drop it from
      *  the chain for every remaining candidate instead of paying the failed
@@ -265,6 +270,7 @@ export async function reprocessAuction(
         const isLast = attemptIndex === eligibleConfigs.length - 1
         if (isLast || !isLlmProviderUnavailable(err)) throw err
         previousError = err
+        if (attemptStarted) opts.onLlmFallback?.()
         console.warn(
           `[reprocess] ${config.provider ?? 'openai-compatible'}/${config.model} unavailable for ${platform}:${externalId}, trying next configured model: ${(err as Error).message}`,
         )
