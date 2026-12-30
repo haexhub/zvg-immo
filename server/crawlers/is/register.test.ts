@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { extractByRules } from '~/server/utils/extract/rules'
 import { fetchAllListings } from './list'
 
-const HEADER = 'FASTNUM;UTGDAG;FASTEIGNAMAT;FASTEIGNAMAT_GILDANDI;BYGGAR;EINFLM;LOD_FLM;TEGUND'
+const HEADER = 'FASTNUM;UTGDAG;FASTEIGNAMAT;FASTEIGNAMAT_GILDANDI;BYGGAR;EINFLM;LOD_FLM;LOD_FLMEIN;TEGUND'
 
 function lot(lotId: string, lotName: string) {
   return {
@@ -40,23 +40,23 @@ afterEach(() => {
 describe('sýslumenn register facts', () => {
   it('adds type, size, year and valuation from the latest register row', async () => {
     const [a] = await crawl([lot('2225899', 'Berjarimi 36')], () => registerResponse([
-      '2225899;2024-04-10 00:00:00.0;57700;63450;1996;86.6;6566;Fjölbýli',
-      '2225899;2010-01-01 00:00:00.0;20000;63450;1995;80;6566;Fjölbýli',
-      '9999999;2024-01-01 00:00:00.0;1;1;1900;1;1;Einbýli',
+      '2225899;2024-04-10 00:00:00.0;57700;63450;1996;86.6;6566;m²;Fjölbýli',
+      '2225899;2010-01-01 00:00:00.0;20000;63450;1995;80;6566;m²;Fjölbýli',
+      '9999999;2024-01-01 00:00:00.0;1;1;1900;1;1;m²;Einbýli',
     ]))
 
     expect(a!.sourceLivingAreaSqm).toBe(86.6)
     expect(a!.sourceLandAreaSqm).toBeUndefined()
     expect(a!.marketValueEur).toBeNull()
-    expect(a!.description).toContain('63.450.000 ISK')
+    expect(a!.description).toContain('Amtlicher Immobilienwert (fasteignamat, kein Gutachtenwert): 63.450.000 ISK')
     expect(a!.description).toContain('HMS')
     expect(rules(a!)).toMatchObject({ propertyType: 'eigentumswohnung', yearBuilt: 1996 })
   })
 
   it('takes the plot area only for detached houses and no living area for commercial units', async () => {
     const [house, shop] = await crawl([lot('1', 'Hús 1'), lot('2', 'Búð 2')], () => registerResponse([
-      '1;2022-08-31 00:00:00.0;53550;89350;1908;239.4;566;Einbýli',
-      '2;2016-07-15 00:00:00.0;16100;46350;1977;124.5;2562;Atvinnuhúsnæði',
+      '1;2022-08-31 00:00:00.0;53550;89350;1908;239.4;566;m²;Einbýli',
+      '2;2016-07-15 00:00:00.0;16100;46350;1977;124.5;2562;m²;Atvinnuhúsnæði',
     ]))
 
     expect(house).toMatchObject({ sourceLivingAreaSqm: 239.4, sourceLandAreaSqm: 566 })
@@ -64,9 +64,27 @@ describe('sýslumenn register facts', () => {
     expect(rules(shop!).livingAreaSqm).toBeNull()
   })
 
+  it('converts plots given in hectares and drops plots without a unit', async () => {
+    const [farm, unknown] = await crawl([lot('1', 'Tunga 2'), lot('2', 'Tunga 3')], () => registerResponse([
+      '1;2022-01-01 00:00:00.0;1000;1000;1960;150;56.2;ha;Einbýli',
+      '2;2022-01-01 00:00:00.0;1000;1000;1960;150;56.2;;Einbýli',
+    ]))
+
+    expect(farm!.sourceLandAreaSqm).toBe(562000)
+    expect(unknown!.sourceLandAreaSqm).toBeUndefined()
+  })
+
+  it('classifies a holiday home as a house', async () => {
+    const [a] = await crawl([lot('1', 'Hús 1')], () => registerResponse([
+      '1;2022-01-01 00:00:00.0;1000;1000;1980;60;5000;m²;Sumarhús',
+    ]))
+
+    expect(rules(a!).propertyType).toBe('einfamilienhaus')
+  })
+
   it('sets no source areas for a share and says the figures cover the whole property', async () => {
     const [a] = await crawl([lot('1', 'Hrísrimi 8, 50% ehl.')], () => registerResponse([
-      '1;2012-05-24 00:00:00.0;17350;65150;1994;88.5;3299;Einbýli',
+      '1;2012-05-24 00:00:00.0;17350;65150;1994;88.5;3299;m²;Einbýli',
     ]))
 
     expect(a!.sourceLivingAreaSqm).toBeUndefined()
@@ -77,7 +95,7 @@ describe('sýslumenn register facts', () => {
 
   it('drops size and year when the valuation collapsed since that contract', async () => {
     const [a] = await crawl([lot('1', 'Bjarkarholt 32')], () => registerResponse([
-      '1;2020-12-31 00:00:00.0;54500;12900;1976;135.8;2819;Fjölbýli',
+      '1;2020-12-31 00:00:00.0;54500;12900;1976;135.8;2819;m²;Fjölbýli',
     ]))
 
     expect(a!.sourceLivingAreaSqm).toBeUndefined()
