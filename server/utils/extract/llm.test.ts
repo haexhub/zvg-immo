@@ -212,6 +212,9 @@ describe('document summary schema (map-reduce)', () => {
 
   it('tells the model this is one of several documents for the same auction', () => {
     expect(DOCUMENT_SUMMARY_SYSTEM_PROMPT).toContain('eines von mehreren')
+    for (const prompt of [SYSTEM_PROMPT, DOCUMENT_SUMMARY_SYSTEM_PROMPT]) {
+      expect(prompt).toContain('Lass alles über Stadt, Ortsteil und Umgebung weg')
+    }
     expect(DOCUMENT_SUMMARY_SYSTEM_PROMPT).not.toContain('ruleCheck')
   })
 })
