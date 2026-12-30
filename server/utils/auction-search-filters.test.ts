@@ -5,6 +5,9 @@ vi.mock('~/server/crawlers/registry', () => ({
   ensureEnabledCountriesLoaded: vi.fn(async () => ['de', 'at']),
   getEnabledCountryCodes: vi.fn(() => ['de', 'at']),
 }))
+vi.mock('~/server/utils/exchange-rate', () => ({
+  loadRatesOrPegged: vi.fn(async () => ({ HUF: 400 })),
+}))
 vi.mock('~/server/utils/app-settings', () => ({
   getHideRulesOnlyAuctions: vi.fn(async () => true),
 }))
@@ -41,6 +44,15 @@ describe('buildAuctionSearchFilter', () => {
     const { predicate } = await buildAuctionSearchFilter(db, { llmOnly: '0' })
 
     expect(predicate).toContain('a.auction_date_iso IS NULL OR a.auction_date_iso >= ')
+  })
+
+  it('filters the price on the starting bid where there is no market value', async () => {
+    const { buildAuctionSearchFilter } = await import('./auction-search-filters')
+    const { predicate, values } = await buildAuctionSearchFilter(db, { priceMax: '50000', llmOnly: '0' })
+
+    expect(predicate).toContain('COALESCE(d.market_value_eur, NULLIF(d.starting_bid, 0) / ')
+    expect(values).toContain(JSON.stringify({ HUF: 400, EUR: 1 }))
+    expect(values).toContain(50_000)
   })
 
   it('drops a requested country that the admin paused', async () => {

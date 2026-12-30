@@ -7,6 +7,7 @@
 import type { Pool } from 'pg'
 import { ensureEnabledCountriesLoaded, getEnabledCountryCodes } from '~/server/crawlers/registry'
 import { getHideRulesOnlyAuctions } from '~/server/utils/app-settings'
+import { loadRatesOrPegged } from '~/server/utils/exchange-rate'
 import { CURRENT_AUCTION_CONDITIONS } from '~/server/utils/current-auction-sql'
 import { GEO_METRIC_CATEGORIES } from '~/server/utils/geo-metric-categories'
 import { proximityConditionAnyOf } from '~/server/utils/osm-proximity'
@@ -98,9 +99,18 @@ export async function buildAuctionSearchFilter(
     )`)
   }
 
+  // Many sources publish only a starting bid, stored in the auction's own
+  // currency: it stands in where there is no market value (see filterPriceEur
+  // in lib/auction-filters.ts).
+  let price = 'd.market_value_eur'
+  if (finiteNumber(filters.priceMin) != null || finiteNumber(filters.priceMax) != null) {
+    const rates = add(JSON.stringify({ ...await loadRatesOrPegged(), EUR: 1 }))
+    price = `COALESCE(d.market_value_eur, NULLIF(d.starting_bid, 0) / (${rates}::jsonb ->> COALESCE(d.currency, 'EUR'))::numeric)`
+  }
+
   const ranges: Array<[unknown, string, '>=' | '<=']> = [
-    [filters.priceMin, 'd.market_value_eur', '>='],
-    [filters.priceMax, 'd.market_value_eur', '<='],
+    [filters.priceMin, price, '>='],
+    [filters.priceMax, price, '<='],
     [filters.landMin, 'd.land_area_sqm', '>='],
     [filters.landMax, 'd.land_area_sqm', '<='],
     [filters.livMin, 'd.living_area_sqm', '>='],

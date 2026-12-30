@@ -1002,7 +1002,7 @@
     "regionHint": "Wähle zuerst ein Land, um Regionen zu filtern.",
     "search": "Suche",
     "searchPlaceholder": "Ort, Aktenzeichen, Objekt, Beschreibung …",
-    "marketValue": "Verkehrswert",
+    "marketValue": "Verkehrswert, sonst Startgebot",
     "landArea": "Grundstücksfläche (m²)",
     "livingArea": "Wohnfläche (m²)",
     "yearBuilt": "Baujahr",

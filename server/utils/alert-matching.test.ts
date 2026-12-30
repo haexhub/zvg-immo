@@ -11,6 +11,7 @@ const { getServiceClient, enqueueAlertDelivery, fillAuctionGeocodes } = vi.hoist
 vi.mock('./supabase', () => ({ getServiceClient }))
 vi.mock('./outbound-delivery', () => ({ enqueueAlertDelivery, canonicalAppOrigin: () => 'https://app.example.test' }))
 vi.mock('./auction-geocoding', () => ({ fillAuctionGeocodes }))
+vi.mock('./exchange-rate', () => ({ loadRatesOrPegged: vi.fn(async () => ({})) }))
 
 // toAuctionFilters resolves `${countryCode}:${regionCode}` pairs to
 // `${countryCode}:${regionDisplayName}` via listCountries() — stub the
@@ -212,6 +213,13 @@ describe('alert delivery state', () => {
     const [delivery] = enqueueAlertDelivery.mock.calls[0]!
     expect(delivery.subject).toContain('[anonymisiert]')
     expect(delivery.subject).not.toContain('Hans Müller')
+  })
+
+  it('matches a price alert on the starting bid and names it in the mail', async () => {
+    getServiceClient.mockReturnValue(alertSupabase({ email: 'a@example.test', filters: { priceMax: '50000' } }).client)
+    enqueueAlertDelivery.mockResolvedValue(true)
+    await matchAlerts('de', 'sn', { auctions: [{ ...(auction as object), startingBid: 1900 }] } as never)
+    expect(enqueueAlertDelivery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('Startgebot: 1.900 EUR') }))
   })
 
   it('links the app detail page from NUXT_APP_ORIGIN even when the source has no detail URL', async () => {

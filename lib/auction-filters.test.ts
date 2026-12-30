@@ -286,3 +286,21 @@ describe('filterAuctions', () => {
     expect(result.map((a) => a.externalId)).toEqual(['2'])
   })
 })
+
+describe('price filter without a market value', () => {
+  const priced = (filters: Partial<AuctionFilters>, auction: Partial<Auction>) =>
+    filterAuctions([makeAuction({ marketValueEur: null, ...auction })], { ...BASE_FILTERS, ...filters }, { HUF: 400 }).length
+
+  it('uses the starting bid, converted to EUR', () => {
+    expect(priced({ priceMax: 50_000 }, { startingBid: 1_900 })).toBe(1)
+    expect(priced({ priceMax: 50_000 }, { startingBid: 8_000_000, currency: 'HUF' })).toBe(1)
+    expect(priced({ priceMin: 50_000 }, { startingBid: 8_000_000, currency: 'HUF' })).toBe(0)
+  })
+
+  it('prefers the market value and drops auctions with neither', () => {
+    expect(priced({ priceMax: 50_000 }, { marketValueEur: 200_000, startingBid: 1_900 })).toBe(0)
+    expect(priced({ priceMax: 50_000 }, {})).toBe(0)
+    expect(priced({ priceMax: 50_000 }, { startingBid: 0 })).toBe(0)
+    expect(priced({ priceMax: 50_000 }, { startingBid: 100, currency: 'XXX' })).toBe(0)
+  })
+})
