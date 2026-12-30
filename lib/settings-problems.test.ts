@@ -17,15 +17,21 @@ function sources(overrides: Partial<ProblemSources> = {}): ProblemSources {
     },
     runs: { enrichStatus: run(null), reprocessStatus: run(null), externalEnrichmentStatus: run(null) } as ProblemSources['runs'],
     outbound: { failedRecently: 0 },
+    hostPauses: [],
     countries: { codes: ['de', 'bg'], counts: () => EMPTY_COUNTS },
     ...overrides,
   }
 }
 
 describe('collectProblems', () => {
+  it('names a portal as long as its pause lasts', () => {
+    const hostPauses = [{ host: 'boe.es', until: NOW + 60_000 }, { host: 'kip.net', until: NOW - 1 }]
+    expect(collectProblems(sources({ hostPauses }), NOW)).toEqual([{ kind: 'hostPaused', ...hostPauses[0] }])
+  })
+
   it('finds nothing when everything works or nothing is loaded', () => {
     expect(collectProblems(sources(), NOW)).toEqual([])
-    expect(collectProblems({ llmStopped: null, operations: null, runs: null, outbound: null, countries: null }, NOW)).toEqual([])
+    expect(collectProblems({ llmStopped: null, operations: null, runs: null, outbound: null, hostPauses: null, countries: null }, NOW)).toEqual([])
   })
 
   it('names the stopped AI, a failed run and failed messages', () => {

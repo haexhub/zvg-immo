@@ -876,6 +876,8 @@
       "inactiveHint": "This country is inactive. Actions become available once you switch it on in the country list."
     },
     "problems": {
+      "hostPaused": "{host} is refusing requests, paused until {until}",
+      "hostPausesLoadError": "Portal pauses could not be loaded",
       "title": "Needs attention",
       "checking": "Checking …",
       "none": "Everything is fine.",
@@ -891,6 +893,7 @@
       "messages": "{count} email could not be delivered | {count} emails could not be delivered",
       "auctions": "{country}, {stage}: {count} auction failed | {country}, {stage}: {count} auctions failed",
       "sources": {
+        "hostPauses": "Portal pauses",
         "countries": "Countries",
         "runs": "Runs",
         "llmStop": "AI kill switch",

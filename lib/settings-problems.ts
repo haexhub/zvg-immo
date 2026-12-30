@@ -11,6 +11,7 @@ export type SettingsProblem =
   | { kind: 'host' }
   | { kind: 'run'; run: SettingsRunKey; message: string }
   | { kind: 'llmFailing'; message: string }
+  | { kind: 'hostPaused'; host: string; until: number }
   | { kind: 'messages'; count: number }
   | { kind: 'auctions'; country: string; selection: StageSelection; count: number }
 
@@ -21,6 +22,7 @@ export interface ProblemSources {
   operations: { app: AppRuntimeStatus; host: HostOperationsStatus } | null
   runs: LlmBatchJobsOverview | null
   outbound: { failedRecently: number } | null
+  hostPauses: { host: string; until: number }[] | null
   countries: { codes: string[]; counts: (country: string, selection: StageSelection) => StatusCounts } | null
 }
 
@@ -46,6 +48,9 @@ export function collectProblems(sources: ProblemSources, now = Date.now()): Sett
     && llmErrors > 0 && llmErrors >= Number(extraction.lastResult?.llmCalls ?? 0)) {
     problems.push({ kind: 'llmFailing', message: extraction.lastLlmError })
   }
+  for (const { host, until } of sources.hostPauses ?? []) {
+    if (until > now) problems.push({ kind: 'hostPaused', host, until })
+  }
   if (sources.outbound && sources.outbound.failedRecently > 0) problems.push({ kind: 'messages', count: sources.outbound.failedRecently })
   const { codes, counts } = sources.countries ?? { codes: [], counts: undefined }
   const auctions = codes.flatMap((country) => countryStages(country)
@@ -56,6 +61,7 @@ export function collectProblems(sources: ProblemSources, now = Date.now()): Sett
 
 export function problemKey(problem: SettingsProblem): string {
   if (problem.kind === 'run') return `run:${problem.run}`
+  if (problem.kind === 'hostPaused') return `host:${problem.host}`
   if (problem.kind === 'auctions') return `auctions:${problem.country}:${problem.selection.stage}:${problem.selection.lang ?? ''}`
   return problem.kind
 }

@@ -1,3 +1,4 @@
+import { hostLimiter } from '~/server/utils/host-limiter'
 import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
 import { UA } from './constants'
 
@@ -13,13 +14,13 @@ const FAILURE_THRESHOLD = 5
 const ANY_FAILURE_THRESHOLD = 20
 /** How long nothing is requested after a refusal. */
 const BLOCK_MS = 30 * 60_000
+const PAUSE_KEY = 'licytacje.komornik.pl'
 
 const lanes: Promise<unknown>[] = Array.from({ length: LANES }, () => Promise.resolve())
 let nextLane = 0
 let newFailures = 0
 let anyFailures = 0
-let blockedUntil = 0
-let blockReason = ''
+let blockReason = 'refused before the last restart'
 /** Pages that failed before. They weigh less as a sign of a refusal: a few
  *  broken notices next to each other would otherwise stop every run at the same
  *  place and keep all Polish auctions behind them from being read. */
@@ -40,7 +41,7 @@ export function fetchPlDetailHtml(url: string): Promise<string> {
   nextLane = (nextLane + 1) % LANES
   let requested = false
   const run = lanes[lane]!.then(() => {
-    if (Date.now() < blockedUntil) {
+    if (Date.now() < hostLimiter.pausedUntil(PAUSE_KEY)) {
       throw new SourceRateLimitedError(`licytacje.komornik.pl refuses requests: ${blockReason}`)
     }
     requested = true
@@ -92,7 +93,7 @@ function noteFailure(url: string, reason: string): void {
 }
 
 function block(reason: string): void {
-  blockedUntil = Date.now() + BLOCK_MS
+  hostLimiter.notePause(PAUSE_KEY, BLOCK_MS)
   blockReason = reason
   newFailures = anyFailures = 0
   console.warn(`[pl-komornik] detail pages refused (${reason}); not asking again for ${BLOCK_MS / 60_000} min`)

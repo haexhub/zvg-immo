@@ -1,3 +1,4 @@
+import { hostLimiter } from '~/server/utils/host-limiter'
 import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
 import { CRAWL_DELAY_MS, UA } from './constants'
 
@@ -39,8 +40,10 @@ const MAX_ESCALATED_BLOCK_MS = 24 * 60 * 60_000
 const UNREACHABLE_THRESHOLD = 6
 
 type PageKind = 'list' | 'detail'
+/** Where the pauses live, so they survive a restart. */
+const pauseKey = (kind: PageKind) => `alo.bg/${kind}`
+const UNREACHABLE_KEY = 'alo.bg'
 interface Block {
-  until: number
   /** Blocks in a row that were refused again before any request succeeded. */
   streak: number
   /** Successful requests since the last block opened. */
@@ -51,8 +54,8 @@ interface Block {
   pauseMs: number
 }
 const blocks: Record<PageKind, Block> = {
-  list: { until: 0, streak: 0, ok: 0, consecutive429: 0, pauseMs: 0 },
-  detail: { until: 0, streak: 0, ok: 0, consecutive429: 0, pauseMs: 0 },
+  list: { streak: 0, ok: 0, consecutive429: 0, pauseMs: 0 },
+  detail: { streak: 0, ok: 0, consecutive429: 0, pauseMs: 0 },
 }
 
 /** Listing pages live under /obiavi/; everything else is a single ad. */
@@ -65,7 +68,6 @@ let pauseUntil = 0
 let consecutive429 = 0
 let successStreak = 0
 let networkFailures = 0
-let unreachableUntil = 0
 
 /** `Retry-After` as milliseconds (delta-seconds or HTTP-date), or null when absent/unusable. */
 function retryAfterMs(res: Response): number | null {
@@ -81,7 +83,7 @@ function openBreakerFor(kind: PageKind, announcedMs: number): number {
   const requestedMs = block.streak > 1 ? Math.max(announcedMs, block.pauseMs * 2) : announcedMs
   const ms = Math.min(requestedMs, MAX_ESCALATED_BLOCK_MS)
   block.pauseMs = ms
-  block.until = Date.now() + ms
+  hostLimiter.notePause(pauseKey(kind), ms)
   console.warn(
     `[alo] ${kind} pages blocked with HTTP 429 after ${block.ok} successful request(s)` +
       `${block.streak > 1 ? ` (refused again, block #${block.streak})` : ''}; not asking again for ${Math.round(ms / 60_000)} min`,
@@ -98,7 +100,7 @@ function noteRateLimited(kind: PageKind): void {
   gapMs = Math.min(gapMs * 2, MAX_GAP_MS)
   pauseUntil = Date.now() + Math.min(FIRST_PAUSE_MS * 2 ** (consecutive429 - 1), MAX_PAUSE_MS)
   if (block.consecutive429 >= BREAKER_THRESHOLD) {
-    block.until = Date.now() + BREAKER_OPEN_MS
+    hostLimiter.notePause(pauseKey(kind), BREAKER_OPEN_MS)
     block.ok = 0
     // Half-open afterwards: one more 429 re-opens it after a short pause.
     block.consecutive429 = BREAKER_THRESHOLD - 2
@@ -128,10 +130,10 @@ let lastFetchAt = 0
 
 function throttledFetch(url: string, kind: PageKind): Promise<Response> {
   const run = queue.then(async () => {
-    if (Date.now() < unreachableUntil) {
+    if (Date.now() < hostLimiter.pausedUntil(UNREACHABLE_KEY)) {
       throw new SourceRateLimitedError('alo.bg unreachable: not sending requests for now')
     }
-    if (Date.now() < blocks[kind].until) {
+    if (Date.now() < hostLimiter.pausedUntil(pauseKey(kind))) {
       throw new SourceRateLimitedError('alo.bg rate limit: backing off, not sending requests for now')
     }
     const wait = Math.max(lastFetchAt + gapMs, pauseUntil) - Date.now()
@@ -146,7 +148,7 @@ function throttledFetch(url: string, kind: PageKind): Promise<Response> {
       return res
     } catch (err) {
       if (++networkFailures >= UNREACHABLE_THRESHOLD) {
-        unreachableUntil = Date.now() + BREAKER_OPEN_MS
+        hostLimiter.notePause(UNREACHABLE_KEY, BREAKER_OPEN_MS)
         // Half-open afterwards: one more failure closes the queue again.
         networkFailures = UNREACHABLE_THRESHOLD - 1
         console.warn(`[alo] unreachable (${(err as Error).message}); not asking again for ${BREAKER_OPEN_MS / 60_000} min`)
@@ -189,7 +191,7 @@ export async function fetchAloPage(url: string): Promise<Response> {
         if (blockedFor != null) {
           throw new SourceRateLimitedError(`alo.bg rate limit: HTTP 429, retry after ${Math.round(blockedFor / 60_000)} min`)
         }
-        if (++rateLimited >= RATE_LIMIT_ATTEMPTS || Date.now() < blocks[kind].until) {
+        if (++rateLimited >= RATE_LIMIT_ATTEMPTS || Date.now() < hostLimiter.pausedUntil(pauseKey(kind))) {
           throw new SourceRateLimitedError(`alo.bg rate limit: HTTP 429 after ${rateLimited} attempt(s)`)
         }
         continue
