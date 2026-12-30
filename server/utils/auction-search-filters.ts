@@ -146,7 +146,11 @@ export async function buildAuctionSearchFilter(
   const urbanRural = filters.urbanRural
   if (urbanRural === 'urban' || urbanRural === 'rural') {
     const nearCity = proximityConditionAnyOf('place', URBAN_PLACE_TAGS, URBAN_RADIUS_METERS, add)
-    where.push(urbanRural === 'urban' ? nearCity : `NOT (${nearCity})`)
+    // "No city nearby" says nothing without a position and the country's OSM data.
+    const rural = `a.lat IS NOT NULL AND a.lng IS NOT NULL AND EXISTS (
+      SELECT 1 FROM osm_local_elements c WHERE c.country = a.country
+    ) AND NOT (${nearCity})`
+    where.push(urbanRural === 'urban' ? nearCity : rural)
   }
 
   // Search-Grid: server-side viewport scoping — pages/search.vue sends the

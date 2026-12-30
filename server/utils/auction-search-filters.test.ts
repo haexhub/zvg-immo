@@ -167,6 +167,14 @@ describe('buildAuctionSearchFilter', () => {
     expect(values).toContain('place')
   })
 
+  it('does not call an auction rural without geodata or coordinates to judge it by', async () => {
+    const { buildAuctionSearchFilter } = await import('./auction-search-filters')
+    const { predicate } = await buildAuctionSearchFilter(db, { urbanRural: 'rural', llmOnly: '0' })
+
+    expect(predicate).toContain('a.lat IS NOT NULL AND a.lng IS NOT NULL AND EXISTS')
+    expect(predicate).toContain('FROM osm_local_elements c WHERE c.country = a.country')
+  })
+
   it('filters by geolocated distance once lat/lng/radius are all present', async () => {
     const { buildAuctionSearchFilter } = await import('./auction-search-filters')
     const { predicate, values } = await buildAuctionSearchFilter(db, {
