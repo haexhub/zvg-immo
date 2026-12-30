@@ -30,6 +30,25 @@ export function confidentWords(tsv: string): number {
   return words
 }
 
+/** Enrich works on eight auctions at once, on a host with four cores. A call
+ *  starved of one would time out and keep its page. */
+const MAX_PARALLEL = 2
+let running = 0
+const waiting: (() => void)[] = []
+
+async function inSlot<T>(run: () => Promise<T>): Promise<T> {
+  if (running >= MAX_PARALLEL) await new Promise<void>((resolve) => waiting.push(resolve))
+  else running++
+  try {
+    return await run()
+  } finally {
+    // A waiting call takes over the slot.
+    const next = waiting.shift()
+    if (next) next()
+    else running--
+  }
+}
+
 const remembered = new Map<string, number>()
 let tesseractMissing = false
 
@@ -40,11 +59,13 @@ export async function countImageWords(path: string, languages: string, hash: str
   if (known != null) return known
   if (tesseractMissing) return null
   try {
-    const { stdout } = await exec('tesseract', [path, 'stdout', '-l', languages, '--psm', '3', 'tsv'], {
-      timeout: OCR_TIMEOUT_MS,
-      maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, OMP_THREAD_LIMIT: '1' },
-    })
+    const { stdout } = await inSlot(() =>
+      exec('tesseract', [path, 'stdout', '-l', languages, '--psm', '3', 'tsv'], {
+        timeout: OCR_TIMEOUT_MS,
+        maxBuffer: 16 * 1024 * 1024,
+        env: { ...process.env, OMP_THREAD_LIMIT: '1' },
+      }),
+    )
     const words = confidentWords(stdout)
     if (remembered.size >= MAX_REMEMBERED) remembered.delete(remembered.keys().next().value!)
     remembered.set(key, words)

@@ -347,8 +347,9 @@ export async function extractPdfPhotos(
     const maxPhotos = opts.maxPhotos ?? Number.POSITIVE_INFINITY
     const languages = ocrLanguages(opts.country)
     const withBytes: { file: string; bytes: Buffer; hash: string; page: number; num: number; cluster?: PdfImageCluster }[] = []
-    let judgedForText = 0
-    let textPages = 0
+    // By hash: a page repeated within the PDF counts once.
+    const judged = new Set<string>()
+    const textPages = new Set<string>()
     const seenHashes = new Set<string>()
     let clusterIndex = 0
     for (const entry of sorted) {
@@ -369,9 +370,9 @@ export async function extractPdfPhotos(
       const path = join(workDir, file)
       if (entry.kind === 'cluster') await writeFile(path, bytes)
       const words = await countImageWords(path, languages, hash)
-      if (words != null) judgedForText++
+      if (words != null) judged.add(hash)
       if (words != null && words >= TEXT_PAGE_WORDS) {
-        textPages++
+        textPages.add(hash)
         continue
       }
       seenHashes.add(hash)
@@ -383,11 +384,17 @@ export async function extractPdfPhotos(
       })
     }
     const grey = new Set<string>()
-    if (textPages >= MIN_PAPER_FILE_PAGES && textPages * 2 >= judgedForText) {
+    if (textPages.size >= MIN_PAPER_FILE_PAGES && textPages.size * 2 >= judged.size) {
       const mark = (key: string, pixels: Buffer | null) => {
         if (pixels && isNearGrey(pixels)) grey.add(key)
       }
-      await forEachRawImage(inputPath, workDir, imageList, withBytes.filter((e) => !e.cluster), mark)
+      // A page that cannot be read again keeps its pictures, not the whole PDF
+      // from delivering any.
+      const single = withBytes.filter((e) => !e.cluster)
+      for (const page of new Set(single.map((e) => e.page))) {
+        await forEachRawImage(inputPath, workDir, imageList, single.filter((e) => e.page === page), mark)
+          .catch((err) => console.warn(`[extract/pdf-images] ${execErrorMessage(err).slice(0, 200)}`))
+      }
       for (const [idx, { cluster, page, num }] of withBytes.entries()) {
         if (cluster) mark(imageKey(page, num), await renderImageCluster(inputPath, workDir, cluster, idx, 'ppm').catch(() => null))
       }

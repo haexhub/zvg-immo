@@ -8,9 +8,11 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { imageContentFilename } from './image-bytes'
+import { imageContentFilename, imageContentHash } from './image-bytes'
 import { findPictureRegions } from './page-picture'
 import { execErrorMessage, type ExtractPhotosOptions } from './pdf-images'
+import { ocrLanguages } from './pdf-ocr'
+import { countImageWords, TEXT_PAGE_WORDS } from './pdf-photo-text'
 import { fetchPdfBuffer } from './pdf-text'
 import { parsePgm } from './pgm-rotate'
 
@@ -103,6 +105,9 @@ async function cropPagePhotos(pdf: Buffer, opts: ExtractPhotosOptions): Promise<
         const bytes = await readFile(`${output}.jpg`)
         const file = imageContentFilename(bytes, 'jpg')
         if (written.includes(file)) continue
+        // A photographed document page on a white sheet is a region too.
+        const words = await countImageWords(`${output}.jpg`, ocrLanguages(opts.country), imageContentHash(bytes))
+        if (words != null && words >= TEXT_PAGE_WORDS) continue
         await mkdir(opts.destDir, { recursive: true })
         await writeFile(join(opts.destDir, file), bytes)
         written.push(file)
