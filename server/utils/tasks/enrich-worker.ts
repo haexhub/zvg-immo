@@ -16,6 +16,7 @@ import { archiveAuction, archiveDocumentSet } from '~/server/utils/raw-archive'
 import { cacheKey, readVerkehrswertCache } from '~/server/utils/verkehrswert-cache'
 import { recordObservations } from '~/server/utils/history'
 import { recordCrawlScope } from '~/server/utils/crawl-state'
+import { seedListDetails } from '~/server/utils/list-details-seed'
 import { refreshExtractionSizes } from '~/server/utils/extract/reprocess-fields'
 import { applyDescriptionMarketValue } from '~/server/utils/description-market-value'
 import { normalizeAuctionDescription, normalizeAuctionDescriptions } from '~/server/utils/description-normalization'
@@ -136,11 +137,11 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
         onRegionResult: opts.recordCrawlScope
           ? async (country, region, regionResult) => {
             await matchAlerts(country, region, regionResult)
-            // Identity must exist before any archive write — archiveAuction's
-            // artifact_captures row has an FK on (platform, external_id).
+            // Identity first: artifact_captures has an FK on (platform, external_id).
             await ensureAuctionIdentity(regionResult.auctions)
             await recordCrawlScope(country, region, regionResult, capturedAt)
             await writeAuctionCrawlFetchState(regionResult.auctions)
+            await seedListDetails(regionResult.auctions, signal)
             for (const auction of regionResult.auctions) {
               throwIfTaskAborted(signal)
               await archiveAuction(auction, capturedAt)

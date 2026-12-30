@@ -21,6 +21,7 @@ import { archiveAuction, archiveDocumentSet } from '../utils/raw-archive'
 import { recordObservations } from '../utils/history'
 import { recordCrawlScope } from '../utils/crawl-state'
 import { recordTaskRunStart } from '../utils/task-runs'
+import { seedListDetails } from '../utils/list-details-seed'
 
 vi.mock('../crawlers/registry', () => ({
   crawlAll: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('../crawlers/registry', () => ({
 vi.mock('../utils/current-auctions', () => ({ ensureAuctionIdentity: vi.fn(), upsertCurrentAuctions: vi.fn() }))
 vi.mock('../utils/auction-relationships', () => ({ rebuildAutomaticAuctionRelationships: vi.fn() }))
 vi.mock('../utils/auction-details', () => ({ writeAuctionDetails: vi.fn() }))
+vi.mock('../utils/list-details-seed', () => ({ seedListDetails: vi.fn() }))
 vi.mock('../utils/auction-record', () => {
   const readAuctionRecordMap = vi.fn()
   // By-key reads (finalize, scoped retry) are served from the map each test
@@ -203,6 +205,7 @@ describe('runEnrich structured persistence', () => {
 
     expect(recordCrawlScope).toHaveBeenCalledWith('de', 'Berlin', result, expect.any(String))
     expect(ensureAuctionIdentity).toHaveBeenCalledWith([listing])
+    expect(seedListDetails).toHaveBeenCalledWith([listing], undefined)
     expect(archiveAuction).toHaveBeenCalledWith(listing, expect.any(String))
     expect(vi.mocked(ensureAuctionIdentity).mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(archiveAuction).mock.invocationCallOrder[0]!)

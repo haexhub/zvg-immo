@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { crawlSingle, listRegions } from '../crawlers/registry'
 import { regionCrawlAgeMs } from '../utils/crawl-state'
 import { drainOutbox } from '../utils/storage-uploader'
-import { seedMissingAuctionDetails } from '../utils/auction-details'
+import { seedListDetails } from '../utils/list-details-seed'
 
 vi.mock('../crawlers/registry', () => ({
   crawlSingle: vi.fn(),
@@ -11,7 +11,7 @@ vi.mock('../crawlers/registry', () => ({
 }))
 vi.mock('../crawlers/crawl-cadence', () => ({ regionRefreshIntervalMs: vi.fn(() => 3_600_000) }))
 vi.mock('../utils/alert-matching', () => ({ matchAlerts: vi.fn() }))
-vi.mock('../utils/auction-details', () => ({ seedMissingAuctionDetails: vi.fn() }))
+vi.mock('../utils/list-details-seed', () => ({ seedListDetails: vi.fn() }))
 vi.mock('../utils/history', () => ({ recordObservations: vi.fn() }))
 vi.mock('../utils/raw-archive', () => ({ archiveAuction: vi.fn() }))
 vi.mock('../utils/current-auctions', () => ({ ensureAuctionIdentity: vi.fn() }))
@@ -48,7 +48,7 @@ describe('refresh persistence', () => {
 
     await task.run()
 
-    expect(seedMissingAuctionDetails).toHaveBeenCalledWith(auctions)
+    expect(seedListDetails).toHaveBeenCalledWith(auctions, expect.any(AbortSignal))
   })
 })
 

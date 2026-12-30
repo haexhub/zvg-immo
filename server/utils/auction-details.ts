@@ -262,26 +262,3 @@ export async function writeAuctionDetails(
 
   return result && { version: result.version, changed: result.changed }
 }
-
-/**
- * Stores what a list crawl returned for auctions that have no version yet.
- * Later runs rebuild auctions from the store, and for a crawler without a
- * detail step the list is the only source of address, price and description.
- */
-export async function seedMissingAuctionDetails(auctions: Auction[]): Promise<void> {
-  const db = getDb()
-  if (!db || auctions.length === 0) return
-  for (let start = 0; start < auctions.length; start += 500) {
-    const chunk = auctions.slice(start, start + 500)
-    const identities = sql.join(chunk.map((a) => sql`(${a.platform}, ${a.externalId})`), sql`, `)
-    const { rows } = await db.execute<{ platform: string; external_id: string }>(sql`
-      SELECT platform, external_id FROM auction_details
-      WHERE is_latest = true AND (platform, external_id) IN (${identities})
-    `)
-    const stored = new Set(rows.map((row) => `${row.platform}:${row.external_id}`))
-    for (const auction of chunk) {
-      if (stored.has(`${auction.platform}:${auction.externalId}`)) continue
-      await writeAuctionDetails(auction, null, { onlyFirst: true })
-    }
-  }
-}
