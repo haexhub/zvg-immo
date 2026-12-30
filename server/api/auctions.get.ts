@@ -255,8 +255,8 @@ export default defineEventHandler(async (event): Promise<AuctionSearchResponse> 
 
   // Counted without the property-type filter: a multi-select has to keep
   // offering the types that are not selected yet.
-  const categoryFacet = skipFacets
-    ? { predicate: '', values: [] }
+  const categoryFacet = skipFacets || !query.category
+    ? { predicate, values: filterValues }
     : await buildAuctionSearchFilter(db, { ...query, category: undefined })
   const from = SUMMARY_FROM_SQL
   const rowsSql = `SELECT ${SUMMARY_COLUMNS_SQL}
