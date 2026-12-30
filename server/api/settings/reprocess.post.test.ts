@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('~/server/tasks/reprocess', () => ({ runReprocessTask: vi.fn() }))
-vi.mock('~/server/utils/exclusive-task', () => ({ isTaskActive: vi.fn(() => false) }))
+vi.mock('~/server/tasks/reprocess', () => ({ runReprocessTask: vi.fn(), isReprocessActive: vi.fn(() => false) }))
 
 async function loadHandler(body: unknown) {
   vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
@@ -66,9 +65,8 @@ describe('/api/settings/reprocess', () => {
   })
 
   it('rejects a request while another reprocess is active', async () => {
-    const { isTaskActive } = await import('~/server/utils/exclusive-task')
-    vi.mocked(isTaskActive).mockReturnValue(true)
-    const { runReprocessTask } = await import('~/server/tasks/reprocess')
+    const { isReprocessActive, runReprocessTask } = await import('~/server/tasks/reprocess')
+    vi.mocked(isReprocessActive).mockReturnValue(true)
     const handler = await loadHandler({ limit: 1, retryFailed: true })
 
     await expect(handler({})).rejects.toMatchObject({ statusCode: 409 })

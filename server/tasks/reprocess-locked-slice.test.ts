@@ -96,7 +96,7 @@ describe('runLockedRetrySlice', () => {
       limit: 7,
       trigger: 'cron',
       preserveCandidateOrder: true,
-    }, undefined)
+    }, undefined, undefined)
   })
 
   it('does nothing when switched off', async () => {

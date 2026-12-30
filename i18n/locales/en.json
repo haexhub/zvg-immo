@@ -330,8 +330,8 @@
       "retry": "Retry",
       "limitsTitle": "Amount per run",
       "lanesTitle": "Parallelism",
-      "lanesLabel": "Parallel enrich runs",
-      "lanesHelp": "How many countries are crawled and enriched at once; further runs wait. A run over all countries always runs alone. Empty = default ({default}). Every run needs additional memory. Applies as soon as the next run starts or ends."
+      "lanesLabel": "Parallel country runs",
+      "lanesHelp": "How many countries are crawled or analysed by the AI at once; further runs wait. A run over all countries always runs alone. Parallel AI runs share the configured number of concurrent AI calls. Empty = default ({default}). Every run needs additional memory. Applies as soon as the next run starts or ends."
     },
     "llm": {
       "title": "LLM configuration",

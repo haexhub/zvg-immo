@@ -202,7 +202,7 @@ export async function recordTaskRunEnd(
   task: TrackedTask,
   outcome:
     | { result: TaskRunSummary; warning?: string | null; llmError?: string | null }
-    // result/warning: what the other runs of a shared status did (enrich-run-status.ts).
+    // result/warning: what the other runs of a shared status did (shared-run-status.ts).
     | { error: string; result?: TaskRunSummary; warning?: string | null },
 ): Promise<void> {
   lastProgressWriteAt.delete(task)
