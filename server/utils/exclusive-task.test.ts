@@ -144,3 +144,45 @@ describe('runExclusiveTask', () => {
     expect(operation).not.toHaveBeenCalled()
   })
 })
+
+describe('runExclusiveTask with queued follow-ups', () => {
+  function gate() {
+    let release!: () => void
+    const wait = new Promise<void>((resolve) => { release = resolve })
+    return { wait, release }
+  }
+
+  it('lets a new run abort the active one even when a queued run is in between', async () => {
+    const hold = gate()
+    let activeSignal!: AbortSignal
+    const queuedOperation = vi.fn(async () => 'queued')
+    const active = runExclusiveTask('abort-chain-test', async (signal) => {
+      activeSignal = signal
+      await hold.wait
+      return 'active'
+    })
+    const queued = runExclusiveTask('abort-chain-test', queuedOperation, { queue: true })
+    await vi.waitFor(() => expect(activeSignal).toBeDefined())
+
+    const newest = runExclusiveTask('abort-chain-test', async () => 'newest')
+    expect(activeSignal.aborted).toBe(true)
+    hold.release()
+
+    await expect(active).rejects.toBeInstanceOf(TaskSupersededError)
+    await expect(queued).rejects.toBeInstanceOf(TaskSupersededError)
+    await expect(newest).resolves.toBe('newest')
+    expect(queuedOperation).not.toHaveBeenCalled()
+  })
+
+  it('keeps a waiting run when another one queues behind it', async () => {
+    const hold = gate()
+    const active = runExclusiveTask('queue-behind-test', async () => { await hold.wait })
+    const click = runExclusiveTask('queue-behind-test', async () => 'click')
+    const followUp = runExclusiveTask('queue-behind-test', async () => 'follow-up', { queue: true })
+    hold.release()
+
+    await expect(active).rejects.toBeInstanceOf(TaskSupersededError)
+    await expect(click).resolves.toBe('click')
+    await expect(followUp).resolves.toBe('follow-up')
+  })
+})

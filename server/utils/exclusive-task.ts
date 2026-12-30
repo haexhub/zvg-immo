@@ -1,11 +1,11 @@
 interface ActiveTask {
   controller: AbortController
   promise: Promise<unknown>
-  generation: number
+  /** The run this one waits for: still active or waiting itself. */
+  previous: ActiveTask | undefined
 }
 
 const activeTasks = new Map<string, ActiveTask>()
-const generations = new Map<string, number>()
 // Scheduled and boot-time runs come through Nitro's runTask, not HTTP, so the
 // request hook in server/plugins/db-bootstrap.ts that holds requests until
 // migrations finish never sees them. That plugin registers its migration
@@ -24,25 +24,24 @@ export class TaskSupersededError extends Error {
 }
 
 /**
- * Exactly one active run per task name. A newer invocation aborts the active
- * run, waits for its cooperative cleanup, and only then starts. Intermediate
- * queued invocations are discarded so a burst of clicks runs only the latest.
+ * Exactly one active run per task name. A newer invocation aborts every run
+ * ahead of it, waits for their cooperative cleanup, and only then starts, so a
+ * burst of clicks runs only the latest.
  *
- * With `queue`, a newer invocation instead waits for the active run to finish
- * without aborting it and is never discarded: for tasks whose aborted run
- * loses expensive, unrecoverable work (enrich's hours-long crawl plus its
- * finalize phase) and whose invocations each carry their own scope.
+ * With `queue`, a newer invocation instead waits for the runs ahead of it
+ * without aborting them: for invocations that each carry their own scope
+ * (enrich, whose aborted run would also lose hours of crawl work, and the
+ * follow-up runs of a country's enrich). A later non-queued one aborts it.
  */
 export async function runExclusiveTask<T>(
   task: string,
   operation: (signal: AbortSignal) => Promise<T>,
   options: { queue?: boolean } = {},
 ): Promise<T> {
-  const generation = (generations.get(task) ?? 0) + 1
-  generations.set(task, generation)
-
   const previous = activeTasks.get(task)
-  if (!options.queue) previous?.controller.abort(new TaskSupersededError(task))
+  if (!options.queue) {
+    for (let run = previous; run; run = run.previous) run.controller.abort(new TaskSupersededError(task))
+  }
 
   const controller = new AbortController()
   let promise!: Promise<T>
@@ -53,7 +52,7 @@ export async function runExclusiveTask<T>(
     } catch (err) {
       throw new Error(`${task} übersprungen: Datenbank-Migration fehlgeschlagen`, { cause: err })
     }
-    if (!options.queue && generations.get(task) !== generation) throw new TaskSupersededError(task)
+    throwIfTaskAborted(controller.signal)
     const result = await operation(controller.signal)
     // An operation can observe the abort and still return normally (or ignore
     // the signal entirely). Re-check here so a superseded run never reports
@@ -62,10 +61,13 @@ export async function runExclusiveTask<T>(
     return result
   })()
 
-  activeTasks.set(task, { controller, promise, generation })
+  const entry: ActiveTask = { controller, promise, previous }
+  activeTasks.set(task, entry)
   try {
     return await promise
   } finally {
+    // A settled run no longer needs the ones it waited for.
+    entry.previous = undefined
     if (activeTasks.get(task)?.promise === promise) activeTasks.delete(task)
   }
 }

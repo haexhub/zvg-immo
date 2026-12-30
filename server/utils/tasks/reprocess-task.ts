@@ -10,7 +10,10 @@ import { isPlainScheduledRun, runLockedRetrySlice } from './reprocess-locked-sli
  * locked-auction retry slice. The task facade keeps only Nitro's public entry
  * point; orchestration stays with the other reprocess modules.
  */
-export async function runReprocessTask(options: ReprocessOptions = {}): Promise<{ result: ReprocessResult } | Record<string, never>> {
+export async function runReprocessTask(
+  options: ReprocessOptions = {},
+  run: { queue?: boolean } = {},
+): Promise<{ result: ReprocessResult } | Record<string, never>> {
   if (options.trigger !== 'manual' && !await isAutomaticLlmEnabled()) {
     console.log('[reprocess] automatic LLM processing disabled — skipping scheduled/boot run')
     return {}
@@ -51,5 +54,5 @@ export async function runReprocessTask(options: ReprocessOptions = {}): Promise<
       await recordTaskRunEnd('reprocess', { error: (err as Error).message })
       throw err
     }
-  })
+  }, run)
 }

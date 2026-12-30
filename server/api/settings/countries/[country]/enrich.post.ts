@@ -3,8 +3,8 @@
 // pipeline, then fire reprocess (rules + LLM) against the raw archive.
 //
 // Every long-running phase goes through its task wrapper so /settings can poll
-// status (enrich queues behind an active run; reprocess and external
-// enrichment let a newer run supersede an older one). The whole chain is
+// status (enrich queues behind an active run, and so do the follow-ups here:
+// one country's chain must not abort another's). The whole chain is
 // detached: a country-wide crawl alone can take far longer than the reverse
 // proxy keeps a request open, so the request only validates and answers
 // {started:true}. Reprocess and external enrichment are chained via .then so
@@ -44,11 +44,11 @@ export default defineEventHandler(async (event) => {
   void runEnrichTask({ country, force: true, recordCrawlScope: true, trigger: 'manual' })
     .then(() => {
       if (runExtraction) {
-        void runReprocessTask({ country, force: forceExtraction, trigger: 'manual' }).catch((err: unknown) => {
+        void runReprocessTask({ country, force: forceExtraction, trigger: 'manual' }, { queue: true }).catch((err: unknown) => {
           console.error('[settings/enrich] reprocess trigger failed:', (err as Error).message)
         })
       }
-      void runExternalEnrichmentTask({ country, trigger: 'manual' }).catch((err: unknown) => {
+      void runExternalEnrichmentTask({ country, trigger: 'manual' }, { queue: true }).catch((err: unknown) => {
         console.error('[settings/enrich] external enrichment trigger failed:', (err as Error).message)
       })
     })
