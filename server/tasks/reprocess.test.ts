@@ -1619,6 +1619,30 @@ describe('runReprocess parallel lanes', () => {
     expect(result.processed).toBe(0)
   })
 
+  it('does not charge rejected calls to the budget, so the fallback still answers every slot', async () => {
+    seedCandidates()
+    vi.stubGlobal('useRuntimeConfig', () => ({ extractLlm: { maxPerRun: '4' } }))
+    const primary = { baseUrl: 'http://proxy:8080/', apiKey: '', model: 'primary', provider: 'claude-proxy' as const }
+    const fallback = { ...primary, model: 'fallback' }
+    vi.mocked(readExtractionLlmConfigChain).mockResolvedValue([primary, fallback])
+    const rateLimit = new Error('429 too many requests')
+    vi.mocked(isRateLimitError).mockImplementation((err) => err === rateLimit)
+    vi.mocked(isLlmProviderUnavailable).mockImplementation((err) => err === rateLimit)
+    let answered = 0
+    vi.mocked(extractByLlm).mockImplementation(async (_input, config, opts) => {
+      opts?.onProviderAttempt?.()
+      if (config === primary) throw rateLimit
+      answered++
+      return null
+    })
+
+    const result = await runReprocess({ country: 'de' })
+
+    expect(answered).toBe(4)
+    expect(result.llmCalls).toBe(4)
+    expect(result.warning).toBeUndefined()
+  })
+
   it('hands budget the smaller platforms left unused to a platform that hit its fair share', async () => {
     // Fair share = ceil(6 / 2 platforms) = 3. kip has only 2 candidates, so one
     // slot would go unused — the big platform must get it in a second pass.

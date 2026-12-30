@@ -338,6 +338,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
           bump(country, 'llmCalls')
           llmCallsByPlatform.set(platform, (llmCallsByPlatform.get(platform) ?? 0) + 1)
         },
+        onLlmFallback: () => { bump(country, 'llmCalls', -1); llmCallsByPlatform.set(platform, llmCallsByPlatform.get(platform)! - 1) },
         onLlmError: (err) => {
           bump(country, 'llmErrors')
           const message = err instanceof Error ? err.message : String(err)

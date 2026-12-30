@@ -25,10 +25,10 @@ export function createReprocessProgress(candidates: readonly Candidate[]) {
     ]),
   )
   const totals: Record<ReprocessCounter, number> = { processed: 0, skipped: 0, llmCalls: 0, llmErrors: 0 }
-  function bump(country: string, counter: ReprocessCounter): void {
-    totals[counter]++
+  function bump(country: string, counter: ReprocessCounter, by = 1): void {
+    totals[counter] += by
     const prev = progressByCountry.get(country)
-    if (prev) progressByCountry.set(country, { ...prev, [counter]: (prev[counter] ?? 0) + 1 })
+    if (prev) progressByCountry.set(country, { ...prev, [counter]: (prev[counter] ?? 0) + by })
   }
   return { totals, bump, progressByCountry }
 }
