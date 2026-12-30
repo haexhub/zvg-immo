@@ -50,4 +50,13 @@ describe('fetchAllListings', () => {
     stub([new Response('', { status: 503 })])
     await expect(fetchAllListings('lv-eizsoles')).rejects.toThrow(/503/)
   })
+
+  it('does not count the portal placeholder image as a photo', async () => {
+    stub([new Response(page('00000000-0000-0000-0000-000000000001').replace(
+      '<td class="__state">',
+      '<td><img class="thumb" src="https://izsoles.ta.gov.lv/static/assets/images/thumb-placeholder.png"></td><td class="__state">',
+    ))])
+    const [auction] = (await fetchAllListings('lv-eizsoles')).auctions
+    expect(auction).toMatchObject({ thumbnailUrl: null, photoCount: 0 })
+  })
 })
