@@ -16,6 +16,7 @@ import {
   getAutomaticLlmEnabled,
   getHideRulesOnlyAuctions,
   getLlmKillSwitch,
+  getEnrichLanes,
   getLlmConcurrency,
   getLlmMaxPerRun,
   getLlmMaxTokens,
@@ -984,6 +985,16 @@ describe('automatic processing preferences', () => {
     await expect(getLlmMaxPerRun(db)).resolves.toBe(150)
     await setAutomationSettings(db, { crawlersEnabled: false, llmEnabled: true, llmMaxPerRun: null })
     await expect(getLlmMaxPerRun(db)).resolves.toBeNull()
+  })
+
+  it('stores the enrich lane count and leaves it alone when undefined', async () => {
+    const db = makeFakePool() as unknown as Pool
+    await expect(getEnrichLanes(db)).resolves.toBeNull()
+    await setAutomationSettings(db, { crawlersEnabled: true, llmEnabled: true, enrichLanes: 3 })
+    await setAutomationSettings(db, { crawlersEnabled: true, llmEnabled: true })
+    await expect(getEnrichLanes(db)).resolves.toBe(3)
+    await setAutomationSettings(db, { crawlersEnabled: true, llmEnabled: true, enrichLanes: null })
+    await expect(getEnrichLanes(db)).resolves.toBeNull()
   })
 
   it('stores the reprocess lane count independently of the budget', async () => {

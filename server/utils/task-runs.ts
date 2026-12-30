@@ -200,7 +200,10 @@ export async function recordTaskRunStart(task: TrackedTask): Promise<void> {
 
 export async function recordTaskRunEnd(
   task: TrackedTask,
-  outcome: { result: TaskRunSummary; warning?: string | null; llmError?: string | null } | { error: string },
+  outcome:
+    | { result: TaskRunSummary; warning?: string | null; llmError?: string | null }
+    // result/warning: what the other runs of a shared status did (enrich-run-status.ts).
+    | { error: string; result?: TaskRunSummary; warning?: string | null },
 ): Promise<void> {
   lastProgressWriteAt.delete(task)
   logTaskMemory(task, 'end')
@@ -210,10 +213,10 @@ export async function recordTaskRunEnd(
       ...current,
       status: 'idle',
       finishedAt: new Date().toISOString(),
-      lastResult: 'result' in outcome ? outcome.result : current.lastResult,
+      lastResult: outcome.result ?? current.lastResult,
       lastError: 'error' in outcome ? outcome.error : null,
-      lastWarning: 'result' in outcome ? outcome.warning ?? null : null,
-      lastLlmError: 'result' in outcome ? (outcome.llmError ?? null) : current.lastLlmError,
+      lastWarning: outcome.warning ?? null,
+      lastLlmError: 'error' in outcome ? current.lastLlmError : (outcome.llmError ?? null),
       progress: null,
     })
   })

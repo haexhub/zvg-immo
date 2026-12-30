@@ -16,6 +16,15 @@ export function holdTasksUntilMigrated(migrations: Promise<unknown>): void {
   migrationsReady = migrations
 }
 
+/** Settles once a run may touch the database. */
+export function untilMigrated(): Promise<unknown> {
+  return migrationsReady
+}
+
+export function migrationFailure(task: string, cause: unknown): Error {
+  return new Error(`${task} übersprungen: Datenbank-Migration fehlgeschlagen`, { cause })
+}
+
 export class TaskSupersededError extends Error {
   constructor(task: string) {
     super(`${task} wurde durch einen neueren Lauf beendet`)
@@ -50,7 +59,7 @@ export async function runExclusiveTask<T>(
     try {
       await migrationsReady
     } catch (err) {
-      throw new Error(`${task} übersprungen: Datenbank-Migration fehlgeschlagen`, { cause: err })
+      throw migrationFailure(task, err)
     }
     throwIfTaskAborted(controller.signal)
     const result = await operation(controller.signal)

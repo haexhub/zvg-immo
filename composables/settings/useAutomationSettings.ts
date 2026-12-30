@@ -9,6 +9,9 @@ export interface AutomationSettings {
   /** Candidates reprocessed in parallel; null = the env default applies. */
   llmConcurrency: number | null
   llmConcurrencyDefault: number
+  /** Enrich runs at once, each for other countries; null = the env default. */
+  enrichLanes: number | null
+  enrichLanesDefault: number
 }
 
 export function useAutomationSettings() {

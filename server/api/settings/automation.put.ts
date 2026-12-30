@@ -1,11 +1,14 @@
 import { getPool } from '~/server/utils/db'
 import {
+  MAX_ENRICH_LANES,
   MAX_LLM_CONCURRENCY,
   MAX_LLM_MAX_PER_RUN,
+  getEnrichLanes,
   getLlmConcurrency,
   getLlmMaxPerRun,
   setAutomationSettings,
 } from '~/server/utils/app-settings'
+import { readEnrichLanes } from '~/server/utils/tasks/enrich-lanes'
 import { readLlmConcurrency, readMaxLlmPerRun } from '~/server/utils/tasks/reprocess-budget'
 
 /** undefined = leave as is, null = back to the env default, else 1..max. */
@@ -26,7 +29,8 @@ export default defineEventHandler(async (event) => {
   }
   const llmMaxPerRun = optionalBoundedInt(body.llmMaxPerRun, 'llmMaxPerRun', MAX_LLM_MAX_PER_RUN)
   const llmConcurrency = optionalBoundedInt(body.llmConcurrency, 'llmConcurrency', MAX_LLM_CONCURRENCY)
-  await setAutomationSettings(db, { crawlersEnabled, llmEnabled, llmMaxPerRun, llmConcurrency })
+  const enrichLanes = optionalBoundedInt(body.enrichLanes, 'enrichLanes', MAX_ENRICH_LANES)
+  await setAutomationSettings(db, { crawlersEnabled, llmEnabled, llmMaxPerRun, llmConcurrency, enrichLanes })
   return {
     crawlersEnabled,
     llmEnabled,
@@ -34,5 +38,7 @@ export default defineEventHandler(async (event) => {
     llmConcurrency: await getLlmConcurrency(db),
     llmMaxPerRunDefault: readMaxLlmPerRun(),
     llmConcurrencyDefault: readLlmConcurrency(),
+    enrichLanes: await getEnrichLanes(db),
+    enrichLanesDefault: readEnrichLanes(),
   }
 })

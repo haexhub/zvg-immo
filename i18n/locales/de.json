@@ -328,7 +328,10 @@
       "loadError": "Automatisierungsstatus konnte nicht geladen werden.",
       "saveError": "Automatisierungsstatus konnte nicht gespeichert werden.",
       "retry": "Erneut versuchen",
-      "limitsTitle": "Umfang je Lauf"
+      "limitsTitle": "Umfang je Lauf",
+      "lanesTitle": "Parallelität",
+      "lanesLabel": "Parallele Enrich-Läufe",
+      "lanesHelp": "Wie viele Länder gleichzeitig gecrawlt und angereichert werden; weitere Läufe warten. Ein Lauf über alle Länder läuft immer allein. Leer = Standardwert ({default}). Jeder Lauf braucht zusätzlichen Arbeitsspeicher. Wirkt, sobald der nächste Lauf startet oder endet."
     },
     "llm": {
       "title": "LLM-Konfiguration",

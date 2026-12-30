@@ -20,6 +20,7 @@ import { seedListDetails } from '~/server/utils/list-details-seed'
 import { refreshExtractionSizes } from '~/server/utils/extract/reprocess-fields'
 import { applyDescriptionMarketValue } from '~/server/utils/description-market-value'
 import { normalizeAuctionDescription, normalizeAuctionDescriptions } from '~/server/utils/description-normalization'
+import type { ReportEnrichProgress } from '~/server/utils/enrich-run-status'
 import { recordTaskRunEnd, recordTaskRunProgress, recordTaskRunStart, type TaskRunSummary } from '~/server/utils/task-runs'
 import { recordTaskRunError } from '~/server/utils/task-run-errors'
 import { isSourceRateLimited } from '~/server/utils/source-rate-limit'
@@ -61,7 +62,7 @@ export interface EnrichOptions {
   identities?: { platform: string; externalId: string }[]
 }
 /** Crawls, selects, enriches, and persists the auctions in one enrich run. */
-export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) {
+export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, report: ReportEnrichProgress = (progress, extra) => recordTaskRunProgress('enrich', progress, extra)) {
     const startedAt = Date.now()
     const capturedAt = new Date(startedAt).toISOString()
     const scopedRetry = (opts.identities?.length ?? 0) > 0
@@ -81,7 +82,8 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
     // countries the admin has paused (stuck at 0/N forever).
     await ensureEnabledCountriesLoaded()
     for (const r of listRegions()) {
-      if (opts.country && r.country !== opts.country.toLowerCase()) continue
+      // A scoped retry crawls nothing and must not reset other countries' progress.
+      if (scopedRetry || (opts.country && r.country !== opts.country.toLowerCase())) continue
       const entry = regionsByCountry.get(r.country) ?? { done: 0, total: 0 }
       entry.total++
       regionsByCountry.set(r.country, entry)
@@ -156,8 +158,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
           const entry = regionsByCountry.get(last.country) ?? { done: 0, total: 0 }
           entry.done++
           regionsByCountry.set(last.country, entry)
-          void recordTaskRunProgress(
-            'enrich',
+          void report(
             { regionsDone, regionsTotal, archivedDone: 0, archivedTotal: 0 },
             { progressByCountry: snapshotProgressByCountry() },
           )
@@ -217,8 +218,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
       processed++
       dropInlinePhotos(a) // deferred items never reach the photo step's own drop
       archivedByCountry.set(a.country, (archivedByCountry.get(a.country) ?? 0) + 1)
-      void recordTaskRunProgress(
-        'enrich',
+      void report(
         { regionsDone, regionsTotal, archivedDone: processed, archivedTotal: todo.length },
         { progressByCountry: snapshotProgressByCountry() },
       )
@@ -453,8 +453,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
     // The per-country snapshot outlives the run in /settings, so its final
     // state has to get past the progress throttle — the last few in-loop
     // reports above are routinely swallowed by it.
-    await recordTaskRunProgress(
-      'enrich',
+    await report(
       { regionsDone, regionsTotal, archivedDone: processed, archivedTotal: todo.length },
       { progressByCountry: snapshotProgressByCountry(), flush: true },
     )
