@@ -8,6 +8,11 @@ const props = withDefaults(defineProps<{
 
 const mobileOpen = ref(false)
 
+// The header survives navigation within a layout; a followed menu link must not
+// leave the sheet over the next page.
+const route = useRoute()
+watch(() => route.path, () => { mobileOpen.value = false })
+
 // Airbnb-style collapsing header: brand row plus a search row that hosts the
 // large SearchBar (filled via the #search slot by layouts/landing.vue and
 // layouts/search.vue). Scrolling down turns the bar into its compact form (see
@@ -87,6 +92,7 @@ onBeforeUnmount(() => {
             <div class="px-4 pt-4">
               <AuthStatus class="flex-col items-stretch gap-2 *:justify-center" />
             </div>
+            <SiteLegalLinks class="mt-auto justify-center p-4" />
           </ShadcnSheetContent>
         </ShadcnSheet>
       </div>
