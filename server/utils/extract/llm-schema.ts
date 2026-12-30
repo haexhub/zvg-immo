@@ -10,6 +10,14 @@ export const UNIVERSAL_AUCTION_SCHEMA_VERSION = 3
 export const UNIVERSAL_AUCTION_SCHEMA_NAME = `universal_auction_extraction_v${UNIVERSAL_AUCTION_SCHEMA_VERSION}`
 export const UNIVERSAL_AUCTION_SCHEMA_ID = `https://zvg-immo.local/schemas/${UNIVERSAL_AUCTION_SCHEMA_NAME}.json`
 
+// Listings often open with pages about the town; both prompts carry this so
+// the map step doesn't feed it into the final summary.
+const PROPERTY_ONLY_RULE =
+  'In documentSummary und insights.summary geht es ausschließlich um die versteigerte ' +
+  'Immobilie selbst (Gebäude, Räume, Grundstück). Lass alles über Stadt, Ortsteil und ' +
+  'Umgebung weg: Ortsbeschreibung, Geschichte, Einwohnerzahl, Infrastruktur, ' +
+  'Verkehrsanbindung, Einkaufs-, Schul- und Freizeitangebote sowie werbende Lagebeschreibungen. '
+
 export const SYSTEM_PROMPT =
   'Du übersetzt chaotische, länderspezifische Texte und Dokumente zu Immobilienauktionen ' +
   'in ein universelles JSON-Format. Die Eingabe kann deutsch, spanisch, italienisch, ' +
@@ -84,6 +92,7 @@ export const SYSTEM_PROMPT =
   'aus den bereitgestellten objektbezogenen Dokumenten und der Anzeige. Nenne nur die ' +
   'wesentlichen Angaben zu Objekt, Flächen, Zustand, Modernisierungen, Besonderheiten ' +
   'und Wertermittlung; Widersprüche knapp kenntlich machen und keine Tatsachen ergänzen. ' +
+  PROPERTY_ONLY_RULE +
   'Allgemeine Biet- oder Gerichtshinweise nicht wiederholen. Höchstens zwei kurze Absätze ' +
   'bzw. 1.200 Zeichen; null nur, wenn außer dem bereits gelieferten Anzeigentext keine ' +
   'verwertbaren Objektinformationen vorhanden sind. ' +
@@ -442,4 +451,5 @@ export const DOCUMENT_SUMMARY_SYSTEM_PROMPT =
   'Erstelle in documentSummary eine kompakte, sachliche Zusammenfassung DIESES Dokuments — ' +
   'nenne nur die wesentlichen Angaben zu Objekt, Flächen, Zustand, Modernisierungen, ' +
   'Besonderheiten und Wertermittlung. Höchstens ein kurzer Absatz; null nur, wenn dieses ' +
-  'Dokument keine verwertbaren Objektinformationen enthält.'
+  'Dokument keine verwertbaren Objektinformationen enthält. ' +
+  PROPERTY_ONLY_RULE
