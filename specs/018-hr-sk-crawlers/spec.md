@@ -21,7 +21,8 @@ Kroatien wird zuerst gebaut und ist allein auslieferbar.
 |---|---|
 | `GET /preuzmi/csv` | alle Verkaufsgegenstände, `;`-getrennt, ~10 MB, inklusive Historie: Gericht, Aktenzeichen, Beschreibung, Art, Schätzwert, Mindest- und Startpreis, Schrittweite, Kaution, Termine, `ID nadmetanja`. Kein Ort, kein Link |
 | `GET /pregled/najava`, `GET /pregled/tijek` | JSON: angekündigte und laufende Versteigerungen mit `idNdmt` (= `ID nadmetanja`) und `uuid` |
-| `GET /predmet_prodaje/{uuid}` | Gespanschaft, Gemeinde, Ort, Adresse, Flächen je Objektart, höchstes Gebot |
+| `GET /predmet_prodaje/{uuid}` | Gespanschaft, Gemeinde, Ort, Adresse, Koordinaten (teilweise), Flächen je Objektart |
+| `GET /get/drazba/info?idsNdmt={ID}` | JSON je Runde: Status, höchstes Gebot, `noBids` (nur mit Session-Cookie) |
 | `POST /pregled/zavrsena` | JSON, paginiert, neueste zuerst: beendete Versteigerungen mit `uuid` und `postignutaCijena` |
 
 data.gov.hr führt einen FINA-Datensatz unter „Otvorena dozvola“. Ob er dieses Register meint,
@@ -44,17 +45,17 @@ ist vor dem Ausrollen zu bestätigen.
    Crawl läuft, **Then** erscheint sie mit Schätzwert als Marktwert, Startpreis als
    Startgebot (beide EUR), Termin und Link zur Detailseite.
 2. **Given** ein Verkaufsgegenstand anderer Art (Fahrzeug, Recht), **Then** erscheint er nicht.
-3. **Given** eine neue Auktion, **When** Enrich läuft, **Then** hat sie Ort, Adresse, Fläche
-   und Objektart aus der Detailseite.
+3. **Given** eine neue Auktion, **When** Enrich läuft, **Then** hat sie Ort, Adresse, Fläche,
+   Objektart und, soweit genannt, Koordinaten aus der Detailseite.
 4. **Given** eine beendete Versteigerung mit höchstem Gebot über 0, **Then** zeigt sie
    `awarded` mit diesem Betrag, nie `sold` (das Gericht entscheidet erst danach).
-5. **Given** eine beendete Versteigerung, für die die Seite `0,00 EUR` als höchstes Gebot
-   nennt und keine Unterbrechung vermerkt, **Then** zeigt sie `no_bid`.
+5. **Given** eine beendete Versteigerung, für die das Register `noBids` meldet, **Then** zeigt
+   sie `no_bid`. Eine unterbrochene, eingestellte oder verschobene Runde zeigt `cancelled`.
 6. **Given** CSV oder eine der JSON-Listen ist nicht lesbar, **Then** gilt der Crawl als
    unvollständig und blendet keine Auktion aus.
 
-7. **Given** die Detailseite zeigt inzwischen eine spätere Runde desselben Objekts, **Then**
-   wird deren Ergebnis nie der früheren Auktion zugeschrieben.
+7. **Given** eine spätere Runde desselben Objekts, **Then** wird deren Ergebnis nie der
+   früheren Auktion zugeschrieben.
 
 ### Slowakei
 

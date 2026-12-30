@@ -13,7 +13,7 @@ notarielle Register und überlässt Objektdaten der vorhandenen PDF-Extraktion m
 | Frage | Befund |
 |---|---|
 | 29 kroatische Immobilien ohne `uuid` | 8 endeten am selben Tag und stehen in der Liste der beendeten. Die übrigen 21 fehlen in FINAs eigenen Listen; Ursache unbelegt (vermutlich unterbrochen oder verschoben). Gezeigt wird nur, was in `najava` oder `tijek` steht. |
-| `0,00 EUR` als höchstes Gebot | Von 242 jüngst beendeten gerichtlichen Versteigerungen hatte die Hälfte keinen Betrag. Das Handbuch definiert den Wert nicht. Es sagt aber: Unterbrechung und Verschiebung stehen unter „Napomena“. |
+| `0,00 EUR` als höchstes Gebot | Beweist allein nichts: verschobene Runden zeigen es auch, oft ohne Vermerk unter „Napomena“. `GET /get/drazba/info?idsNdmt={ID}` nennt je Runde Status, Gebot und `noBids` (braucht die Cookies von `/pregled/nadmetanja-u-tijeku`). |
 | Menge Slowakei | 47 Meldungen mit Termin ab 2027-01-01, alle Gegenstandsarten. Der Ertrag ist klein. |
 | Slowakische Suche | Paginiert über `start=1,2,…`, rund 20 Zeilen je Seite. |
 | Slowakisches PDF | Reiner Scan (Beispiel: 6 Seiten, 0 Zeichen Textlayer), sauber gedruckt. |
@@ -83,18 +83,16 @@ Bietzeitraums. Schlägt einer der drei Abrufe fehl, ist der Crawl unvollständig
 **Detail**: Gespanschaft, Ort und Straße ergeben `address`. Grundfläche ist die Summe der
 Flurstücke, Wohnfläche die der Wohnungen; bei Miteigentum (`Suvlasništvo`) bleiben beide leer.
 
-**Ergebnis**, in dieser Reihenfolge:
+**Ergebnis**: aus `/get/drazba/info` zur `ID nadmetanja`, nicht aus der Detailseite (sie gehört
+zum Objekt und zeigt die jüngste Runde). Statuswerte wie im Seitenskript:
 
-0. Die Seite gehört zum Objekt, nicht zur Runde: Nennt sie eine andere `ID nadmetanja`,
-   → `pending` (nach den Wiederholungen `unknown`).
-1. Ende noch nicht erreicht → `pending`.
-2. „Napomena“ nennt Unterbrechung, Verschiebung oder Einstellung → `cancelled`.
-3. Höchstes Gebot > 0 → `awarded` mit Betrag.
-4. Höchstes Gebot `0,00` → `no_bid`.
-5. Feld fehlt → Fehler werfen (keine Losseite).
-
-Schritt 2 ist belegt: 4 von 115 geprüften gebotslosen Seiten vermerken „Postupak je
-odgođen“ oder „prekinut“ und zeigen ebenfalls `0,00`.
+| `statusNdmt` | Ergebnis |
+|---|---|
+| 2, 10 (beendet) mit Gebot > 0 | `awarded` mit Betrag |
+| 2, 10 mit `noBids` | `no_bid` |
+| 6, 7, 8, 9 (unterbrochen, eingestellt, verschoben) | `cancelled` |
+| alles andere | `pending` (nach den Wiederholungen `unknown`) |
+| 0 oder keine JSON-Antwort | Fehler werfen |
 
 ## Phase 2: Slowakei (`sk-notar`)
 

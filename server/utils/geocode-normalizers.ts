@@ -311,6 +311,9 @@ export function buildGeocodeQueries(address: string, country: string): string[] 
   const suffix = STRIP_COUNTRY_SUFFIX[country]
   const base = suffix ? cleaned.replace(suffix, '').trim() : cleaned
   const queries = [base]
+  // Croatian register addresses read "street, settlement, municipality, county".
+  const parts = base.split(', ')
+  if (country === 'hr' && parts.length > 2) queries.push(parts.slice(1).join(', '))
   const pattern = POSTAL_PATTERNS[country]
   if (pattern) {
     const m = base.match(pattern)

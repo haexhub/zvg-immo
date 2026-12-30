@@ -302,3 +302,16 @@ describe('lookupCachedGeocode', () => {
     expect(result.point).toMatchObject({ lat: 48.137, lng: 11.575 })
   })
 })
+
+describe('buildGeocodeQueries for Croatia', () => {
+  it('falls back to settlement, municipality and county when the street is unknown to the geocoder', async () => {
+    const { buildGeocodeQueries } = await import('./geocode-normalizers')
+
+    expect(buildGeocodeQueries('Glavna 4, Gornje Selo, Rogoznica, Šibensko-kninska županija', 'hr')).toEqual([
+      'Glavna 4, Gornje Selo, Rogoznica, Šibensko-kninska županija',
+      'Gornje Selo, Rogoznica, Šibensko-kninska županija',
+    ])
+    expect(buildGeocodeQueries('Rogoznica, Šibensko-kninska županija', 'hr'))
+      .toEqual(['Rogoznica, Šibensko-kninska županija'])
+  })
+})
