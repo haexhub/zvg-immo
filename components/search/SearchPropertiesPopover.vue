@@ -133,7 +133,8 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
           size="none"
           type="button"
           class="max-w-full gap-1 rounded-full border px-3 py-1 text-xs hover:border-primary hover:text-primary"
-          :title="$t('filters.removeAuthority')"
+          :title="`${$t('filters.removeAuthority')}: ${authorityFilter}`"
+          :aria-label="`${$t('filters.removeAuthority')}: ${authorityFilter}`"
           @click="authorityFilter = ALL_SCOPE"
         >
           <span class="truncate">{{ authorityFilter }}</span>
