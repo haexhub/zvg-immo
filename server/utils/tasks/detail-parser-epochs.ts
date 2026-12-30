@@ -7,7 +7,7 @@ export const DETAIL_PARSER_EPOCHS: Readonly<Record<string, string>> = {
   agi: PARSER_OVERHAUL,
   // Asking price of voluntary auctions.
   'at-edikte': '2026-12-30T14:00:00Z',
-  // "ukupan iznos" read as the total.
+  // "ukupan iznos" read as the total, old .doc attachments read.
   'ba-pravosudje': '2026-12-30T14:00:00Z',
   'bg-bcpea': PARSER_OVERHAUL,
   'bg-zapori': PARSER_OVERHAUL,

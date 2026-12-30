@@ -58,12 +58,14 @@
     "vue-router": "^5.2.0",
     "vue-sonner": "^2.1.0",
     "vue3-openlayers": "^12.2.2",
+    "word-extractor": "^1.0.4",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.17.0",
     "@types/node": "^25.6.0",
     "@types/pg": "^8.15.6",
+    "@types/word-extractor": "^1.0.6",
     "@types/yauzl": "^3.4.0",
     "drizzle-kit": "^0.31.10",
     "eslint": "^10.8.0",

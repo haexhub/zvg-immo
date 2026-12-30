@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { deflateRawSync } from 'node:zlib'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Attachment, Auction } from '~/types/auction'
@@ -46,7 +47,7 @@ vi.mock('~/server/crawlers/dga-ag/session', async (importOriginal) => {
   return { ...actual, getDgaAgSessionCookie: vi.fn(async () => 'fe_typo_user=session1') }
 })
 
-const { htmlToText, mapDocumentsBounded, pickAllLlmDocumentAttachments, prepareArchivedLlmDocuments } = await import('./llm-documents')
+const { htmlToText, mapDocumentsBounded, pickAllLlmDocumentAttachments, prepareArchivedLlmDocuments, prepareDocument } = await import('./llm-documents')
 const { prepareLiveLlmDocuments } = await import('./llm-documents-live')
 const { getDgaAgSessionCookie } = await import('~/server/crawlers/dga-ag/session')
 
@@ -205,6 +206,18 @@ describe('mapDocumentsBounded', () => {
     })
     expect(result).toEqual([0, 1, 2, 3, 4, 5, 6])
     expect(peak).toBe(3)
+  })
+})
+
+describe('prepareDocument with a binary Word document', () => {
+  it('hands its text to the model', async () => {
+    const bytes = await readFile(new URL('./fixtures/sample.doc', import.meta.url))
+    const attachment = { kind: 'announcement' as const, label: 'Zaključak', filename: 'a.doc', sizeBytes: null, fileId: '1', proxyUrl: 'https://example.test/1' }
+
+    const doc = await prepareDocument(attachment, 0, bytes, { nativeDocuments: false })
+
+    expect(doc).toMatchObject({ format: 'doc', contentType: 'application/msword' })
+    expect(doc.text).toContain('45.000,00 KM')
   })
 })
 

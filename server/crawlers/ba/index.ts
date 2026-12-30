@@ -5,7 +5,7 @@ import { fetchAllListings } from './list'
 import { parseBamPrice, extractLocation } from './text'
 import { parseBaFacts } from './facts'
 import { pdfToText } from '~/server/utils/extract/pdf-text'
-import { docxToText } from '~/server/utils/extract/docx-text'
+import { docToText, docxToText } from '~/server/utils/extract/docx-text'
 
 async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
   const { auctions, total, complete } = await fetchAllListings(PLATFORM_ID)
@@ -69,12 +69,14 @@ async function enrichOne(auction: Auction): Promise<void> {
     if (!needsMoreText()) return
   }
 
-  // pravosudje.ba attaches most documents as DOCX rather than PDF. Try them
-  // even after a PDF, because a present PDF can still be an unhelpful notice
-  // while the DOCX carries the valuation/address text.
-  const docxAttachments = auction.attachments.filter((a) => a.filename.toLowerCase().endsWith('.docx'))
-  for (const docx of docxAttachments) {
-    applyText(await docxToText(docx.proxyUrl, { identity, capturedAt }))
+  // pravosudje.ba attaches most documents as DOCX or old DOC rather than PDF.
+  // Try them even after a PDF, because a present PDF can still be an unhelpful
+  // notice while the Word file carries the valuation/address text.
+  for (const { filename, proxyUrl } of auction.attachments) {
+    const name = filename.toLowerCase()
+    const read = name.endsWith('.docx') ? docxToText : name.endsWith('.doc') ? docToText : null
+    if (!read) continue
+    applyText(await read(proxyUrl, { identity, capturedAt }))
     if (!needsMoreText()) return
   }
 }

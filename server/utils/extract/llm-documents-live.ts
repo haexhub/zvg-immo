@@ -35,6 +35,8 @@ function acceptForHint(format: ReturnType<typeof formatHint>): string {
       return 'application/pdf,*/*'
     case 'docx':
       return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document,*/*'
+    case 'doc':
+      return 'application/msword,*/*'
     case 'html':
       return 'text/html,application/xhtml+xml,*/*'
     case 'text':
