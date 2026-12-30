@@ -91,6 +91,7 @@
     }
   },
   "search": {
+    "officialValue": "Official valuation",
     "europe": "Europe",
     "countriesCount": "{count} countries",
     "regionsCount": "{count} regions",
@@ -1148,6 +1149,7 @@
     }
   },
   "objektDetail": {
+    "officialValue": "Official valuation",
     "back": "Back to overview",
     "loading": "Loading …",
     "notFound": "Auction not found.",
@@ -1636,6 +1638,7 @@
     }
   },
   "lotPopover": {
+    "officialValue": "Official valuation",
     "loadingPhotos": "Loading photos …",
     "loadError": "Property details could not be loaded.",
     "untitled": "Property",

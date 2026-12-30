@@ -11,6 +11,7 @@
 // selection against the current batch — acceptable at current scale, first
 // thing to optimize (e.g. a GIN index on filters) if subscriber count grows.
 
+import { statesOfficialValue } from '~/lib/official-value'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Auction, CrawlResult } from '~/types/auction'
 import { filterAuctions, type AuctionFilters } from '~/lib/auction-filters'
@@ -178,7 +179,7 @@ async function processSubscription(
 // all, and elsewhere it points at the unredacted upstream portal.
 function buildMailBody(a: Auction, origin: string): string {
   const lines = [`Amtsgericht: ${a.authority}`, `Aktenzeichen: ${a.caseNumber}`]
-  if (a.marketValueEur != null) lines.push(`Verkehrswert: ${a.marketValueEur.toLocaleString('de-DE')} €`)
+  if (a.marketValueEur != null) lines.push(`${statesOfficialValue(a.platform) ? 'Amtlicher Wert' : 'Verkehrswert'}: ${a.marketValueEur.toLocaleString('de-DE')} €`)
   if (a.auctionDateText) lines.push(`Termin: ${a.auctionDateText}`)
   lines.push(`Details: ${origin}/objekt/${encodeURIComponent(a.platform)}/${encodeURIComponent(a.externalId)}`)
   if (a.detailUrl) lines.push(`Quelle: ${a.detailUrl}`)

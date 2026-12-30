@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { statesOfficialValue } from '~/lib/official-value'
 import type { Attachment } from '~/types/auction'
 import type { AuctionDetail } from '~/server/api/auction/[platform]/[id].get'
 import { ATTACHMENT_KIND_ORDER } from '~/lib/auction-constants'
@@ -70,7 +71,7 @@ function attachmentHref(att: Attachment): string | undefined {
     </template>
     <dl class="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 xl:grid-cols-2">
       <div class="col-span-full">
-        <dt class="text-xs uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.marketValue') }}</dt>
+        <dt class="text-xs uppercase tracking-wide text-muted-foreground">{{ $t(statesOfficialValue(auction.platform) ? 'objektDetail.officialValue' : 'objektDetail.marketValue') }}</dt>
         <dd class="text-3xl font-bold tabular-nums">{{ formatPrice(auction.marketValueEur) }}</dd>
         <dd v-if="showOriginalPrice()" class="text-xs text-muted-foreground">
           {{ $t('objektDetail.original', { value: auction.marketValueText }) }}

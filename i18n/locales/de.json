@@ -91,6 +91,7 @@
     }
   },
   "search": {
+    "officialValue": "Amtlicher Wert",
     "europe": "Europa",
     "countriesCount": "{count} Länder",
     "regionsCount": "{count} Regionen",
@@ -1148,6 +1149,7 @@
     }
   },
   "objektDetail": {
+    "officialValue": "Amtlicher Wert",
     "back": "Zurück zur Übersicht",
     "loading": "Lade …",
     "notFound": "Auktion nicht gefunden.",
@@ -1636,6 +1638,7 @@
     }
   },
   "lotPopover": {
+    "officialValue": "Amtlicher Wert",
     "loadingPhotos": "Lade Fotos …",
     "loadError": "Objektdetails konnten nicht geladen werden.",
     "untitled": "Objekt",

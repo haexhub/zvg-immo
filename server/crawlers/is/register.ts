@@ -94,8 +94,9 @@ export async function fetchRegisterEntries(wanted: ReadonlySet<string>): Promise
 
 const number = (n: number) => n.toLocaleString('de-DE')
 
-/** Adds the register figures to a listing. The official valuation is not an
- *  appraisal, so it stays in the description and never becomes a market value. */
+/** Adds the register figures to a listing. The official valuation becomes its
+ *  price (labelled as such, see `lib/official-value.ts`) unless it covers more
+ *  than what is sold or is known to be stale. */
 export function applyRegisterEntry(auction: Auction, entry: RegisterEntry): void {
   // "50 % ehl." = only a share is sold, the register describes the whole.
   const share = /\behl\b/i.test(auction.address ?? '')
@@ -108,6 +109,12 @@ export function applyRegisterEntry(auction: Auction, entry: RegisterEntry): void
     if (area != null) auction.sourceLivingAreaSqm = area
     // Elsewhere the plot is shared by the whole building.
     if (entry.kind === 'Einbýli' && entry.plotAreaSqm != null) auction.sourceLandAreaSqm = entry.plotAreaSqm
+  }
+
+  if (!share && !stale && entry.valuationNow != null) {
+    auction.marketValue = entry.valuationNow * 1000
+    auction.currency = 'ISK'
+    auction.marketValueText = `${number(auction.marketValue)} ISK`
   }
 
   const facts = [
