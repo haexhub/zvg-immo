@@ -89,6 +89,16 @@ describe('resuming enrich runs that a restart interrupted', () => {
     expect(stored().runs).toEqual([])
   })
 
+  it('gives up after twenty boots without progress', async () => {
+    settings.set(KEY, { attempts: 0, runs: [{ id: 'a', startedAt: STARTED, options: {} }] })
+    const app = await boot()
+
+    for (let i = 0; i < 20; i++) await expect(app.planEnrichResume()).resolves.not.toBeNull()
+
+    await expect(app.planEnrichResume()).resolves.toBeNull()
+    expect(stored().runs).toEqual([])
+  })
+
   it('waits longer while restarts bring no progress, but at most ten minutes', async () => {
     settings.set(KEY, { attempts: 0, runs: [{ id: 'a', startedAt: STARTED, options: {} }] })
     const app = await boot()
@@ -97,7 +107,7 @@ describe('resuming enrich runs that a restart interrupted', () => {
     for (let i = 0; i < 6; i++) delays.push((await app.planEnrichResume())! / 60_000)
     expect(delays).toEqual([1, 2, 4, 8, 10, 10])
 
-    await app.noteEnrichProgress()
+    for (let i = 0; i < 50; i++) await app.noteEnrichItemStored()
     await expect(app.planEnrichResume()).resolves.toBe(60_000)
   })
 

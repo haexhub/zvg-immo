@@ -4,8 +4,9 @@ import { createScopedQueue } from '~/server/utils/scoped-queue'
 import { resolveEnrichLanes } from '~/server/utils/tasks/enrich-lanes'
 import { lockScope } from '~/server/utils/tasks/run-scope'
 import { isAutomaticCrawlingEnabled } from '~/server/utils/automatic-task-gate'
-import { addPendingRun, noteEnrichProgress, removePendingRun, takeInterruptedRuns, type PendingRun } from '~/server/utils/enrich-resume'
+import { addPendingRun, removePendingRun, takeInterruptedRuns, type PendingRun } from '~/server/utils/enrich-resume'
 import { runEnrich, type EnrichOptions } from '../utils/tasks/enrich-worker'
+import { startCountryFollowUps } from '../utils/tasks/enrich-follow-ups'
 import { ensureEnabledCountriesLoaded, listRegions, platforms } from '../crawlers/registry'
 import { trackCrawl } from '../utils/crawl-activity'
 
@@ -76,17 +77,10 @@ export async function runEnrichTask(
     const label = `enrich[${lockScope(options)?.join('+') ?? 'all'}]`
     logTaskMemory(label, 'start')
     try {
-      let progressed = false
       const outcome = await runEnrich(
         resumed && redoes ? { ...options, doneSince: run.startedAt } : options,
         undefined,
-        (progress, extra) => {
-          if (!progressed && (progress.archivedDone ?? 0) > 0) {
-            progressed = true
-            void noteEnrichProgress()
-          }
-          return status.progress(progress, extra)
-        },
+        status.progress,
       )
       await status.end({ result: outcome.result, warning: outcome.warning })
       return outcome
@@ -107,9 +101,12 @@ export async function runEnrichTask(
 export async function resumeEnrichRuns(): Promise<void> {
   const runs = await takeInterruptedRuns()
   if (runs.length > 0) console.log(`[enrich] resuming ${runs.length} interrupted run(s)`)
-  await Promise.all(runs.map((run) => runEnrichTask(run.options, run).catch((err: unknown) => {
-    console.error('[enrich] resumed run failed:', (err as Error).message)
-  })))
+  await Promise.all(runs.map((run) => runEnrichTask(run.options, run)
+    // The request that asked for them is gone with the old process.
+    .then(() => startCountryFollowUps(run.options))
+    .catch((err: unknown) => {
+      console.error('[enrich] resumed run failed:', (err as Error).message)
+    })))
 }
 
 export default defineTask({

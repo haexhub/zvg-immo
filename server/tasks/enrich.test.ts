@@ -570,17 +570,29 @@ describe('runEnrich concurrent extraction writes', () => {
 })
 
 describe('runEnrich scoped identity retry', () => {
-  it('does not redo what a resumed forced run stored before the restart', async () => {
-    const listing = auction()
-    vi.mocked(crawlAll).mockResolvedValue(crawlResult([listing]) as never)
+  it('does not force again what a resumed forced run stored before the restart', async () => {
+    const enrichOne = vi.fn()
+    testPlatforms.push({ id: 'test-platform', enrichOne } as never)
+    vi.mocked(crawlAll).mockResolvedValue(crawlResult([auction()]))
     vi.mocked(readAuctionFetchStates).mockResolvedValue(new Map([
-      ['test-platform:42', { detailFetchedAt: '2026-12-02T00:00:00.000Z' }],
-    ]) as never)
+      ['test-platform:42', fetchState({
+        detailFetchedAt: '2026-12-02T00:00:00.000Z', photosCheckedAt: '2026-12-02T00:00:00.000Z',
+        photoPipelineVersion: 99, photoUrls: [],
+      })],
+    ]))
+    vi.mocked(iterateAuctionRecords).mockImplementation(async function* () {
+      const stored = { ...auction(), extraction: { source: 'rules', confidence: 'low', at: '2026-12-02T00:00:00.000Z' } }
+      yield { auction: stored, detailsId: 1, detailsVersion: 1, artifactVersionId: null } as never
+    })
 
-    await expect(runEnrich({ force: true, doneSince: '2026-12-01T00:00:00.000Z' }))
-      .resolves.toMatchObject({ result: expect.objectContaining({ todo: 0 }) })
-    await expect(runEnrich({ force: true, doneSince: '2026-12-03T00:00:00.000Z' }))
-      .resolves.toMatchObject({ result: expect.objectContaining({ todo: 1 }) })
+    try {
+      await runEnrich({ force: true, doneSince: '2026-12-01T00:00:00.000Z' })
+      expect(enrichOne).not.toHaveBeenCalled()
+      await runEnrich({ force: true, doneSince: '2026-12-03T00:00:00.000Z' })
+      expect(enrichOne).toHaveBeenCalledTimes(1)
+    } finally {
+      testPlatforms.pop()
+    }
   })
 
   it('skips the live crawl and force-reprocesses exactly the requested identity, bypassing finalizeEnrichPersistence', async () => {
