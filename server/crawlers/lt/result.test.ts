@@ -1,0 +1,73 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fetchResult, parseLtResult } from './result'
+
+const page = (name: string) => readFileSync(new URL(`./fixtures/result-${name}.html`, import.meta.url), 'utf8')
+
+const block = (status: string, label: string, amount: string) => `<ul>
+  <li><span class="left">${label}</span><div class="right"><span id="maxBid">${amount}</span></div></li>
+  <li><span class="left">Būsena:</span><span class="right"><span>${status}</span></span></li>
+</ul>`
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('parseLtResult', () => {
+  it('reads the sale price', () => {
+    expect(parseLtResult(page('sold'))).toEqual({ state: 'final', outcome: 'sold', price: 2340, currency: 'EUR' })
+  })
+
+  it('treats a highest offer of 0 as no bid', () => {
+    expect(parseLtResult(page('no-bid'))).toEqual({ state: 'final', outcome: 'no_bid', price: null, currency: 'EUR' })
+  })
+
+  it('keeps the offer of an unsuccessful auction', () => {
+    expect(parseLtResult(page('bid-not-sold')))
+      .toEqual({ state: 'final', outcome: 'bid_not_sold', price: 3385, currency: 'EUR' })
+  })
+
+  it('reports a revoked auction as cancelled, without its offer', () => {
+    expect(parseLtResult(page('cancelled')))
+      .toEqual({ state: 'final', outcome: 'cancelled', price: null, currency: 'EUR' })
+  })
+
+  it('stays open while the auction runs, although the offer is still 0', () => {
+    expect(parseLtResult(page('open'))).toEqual({ state: 'pending' })
+  })
+
+  it('stays open while the portal only says the bidding is over', () => {
+    expect(parseLtResult(block('Baigtas', 'Didžiausia pasiūlyta kaina:', '1 260 Eur'))).toEqual({ state: 'pending' })
+  })
+
+  it.each([
+    ['Neįvykęs', 'Didžiausia pasiūlyta kaina:', ''],
+    ['Neįvykęs', 'Didžiausia pasiūlyta kaina:', '-'],
+    ['Neįvykęs', 'Didžiausia pasiūlyta kaina:', '0,40 Eur'],
+    ['Įvykęs', 'Kaina už kurią parduotas turtas:', ''],
+    ['Įvykęs', 'Didžiausia pasiūlyta kaina:', '0'],
+  ])('never reads %s with %s "%s" as no bid or as a sale', (status, label, amount) => {
+    expect(parseLtResult(block(status, label, amount))).toEqual({ state: 'pending' })
+  })
+
+  it('never reads a missing price row as no bid', () => {
+    expect(parseLtResult('<ul><li><span class="left">Būsena:</span><span class="right"><span>Neįvykęs</span></span></li></ul>'))
+      .toEqual({ state: 'pending' })
+  })
+})
+
+describe('fetchResult', () => {
+  const ref = { detailUrl: 'https://www.eaukcionai.lt/evs/pages/auction.do?id=1&number=2' }
+
+  it('parses the stored detail page', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(page('sold')))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(fetchResult(ref)).resolves.toMatchObject({ outcome: 'sold', price: 2340 })
+    expect(fetchMock.mock.calls[0]![0]).toBe(ref.detailUrl)
+  })
+
+  it('throws on an HTTP error instead of reporting an open result', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })))
+
+    await expect(fetchResult(ref)).rejects.toThrow('HTTP 503')
+  })
+})
