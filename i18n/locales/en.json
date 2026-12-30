@@ -434,6 +434,7 @@
     },
     "osmImport": {
       "rawRowCount": "{count} raw OSM features available",
+      "noData": "No OSM data has been loaded for this country yet.",
       "pending": "Requested at {at} — will be processed on the next daily run."
     },
     "geoMetrics": {

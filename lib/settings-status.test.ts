@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  countrySelectionQuery, countryStages, EMPTY_COUNTS, mostUrgentBucket, osmCounts, parseCountrySelection, runLimit, statusShare, sumCounts,
+  countrySelectionQuery, countryStages, EMPTY_COUNTS, mostUrgentBucket, osmCounts, parseCountrySelection, runLimit, stageBuckets, statusShare, sumCounts,
 } from './settings-status'
 
 const counts = (done: number, open: number, error: number, pending = 0) => ({ done, open, error, pending, total: done + open + error + pending })
@@ -17,8 +17,8 @@ describe('status counts', () => {
   })
 
   it('maps the OSM status to the shared shape', () => {
-    expect(osmCounts({ code: 'de', rowCount: 9, requestedAt: null, auctionTotal: 6, attachedAuctions: 3, openAuctions: 2, errorAuctions: 1 }))
-      .toEqual(counts(3, 2, 1))
+    expect(osmCounts({ code: 'de', rowCount: 9, requestedAt: null, auctionTotal: 6, attachedAuctions: 3, openAuctions: 3 }))
+      .toEqual(counts(3, 3, 0))
     expect(osmCounts(undefined)).toEqual(EMPTY_COUNTS)
   })
 
@@ -27,7 +27,6 @@ describe('status counts', () => {
     expect(runLimit('llm', 'error', 20)).toBeNull()
     expect(runLimit('crawl', 'open', 20)).toBeNull()
     expect(runLimit('osm', 'open', 20)).toBe(40)
-    expect(runLimit('osm', 'error', 20)).toBeNull()
     expect(runLimit('translation', 'error', 20)).toBe(100)
   })
 
@@ -43,6 +42,10 @@ describe('country selection', () => {
   it('offers translation only for languages the source is not written in', () => {
     expect(countryStages('de').filter((item) => item.stage === 'translation').map((item) => item.lang)).toEqual(['en'])
     expect(countryStages('bg').filter((item) => item.stage === 'translation')).toHaveLength(2)
+  })
+
+  it('has no failure state for OSM data: a country without it is open work', () => {
+    expect(stageBuckets('osm')).toEqual(['open', 'done'])
   })
 
   it('round-trips through the address', () => {

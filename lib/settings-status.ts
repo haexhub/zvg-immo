@@ -39,7 +39,7 @@ export function sumCounts(list: StatusCounts[]): StatusCounts {
 
 export function osmCounts(osm: OsmImportCountryStatus | undefined): StatusCounts {
   if (!osm) return EMPTY_COUNTS
-  return { done: osm.attachedAuctions, open: osm.openAuctions, error: osm.errorAuctions, pending: 0, total: osm.auctionTotal }
+  return { done: osm.attachedAuctions, open: osm.openAuctions, error: 0, pending: 0, total: osm.auctionTotal }
 }
 
 /** What an admin most likely came for: failures, then open work, then the rest. */
@@ -47,9 +47,10 @@ export function mostUrgentBucket(counts: StatusCounts): StatusBucket {
   return (['error', 'open', 'pending'] as const).find((bucket) => counts[bucket] > 0) ?? 'done'
 }
 
-/** Filter order: what needs attention first. OSM data is attached in one go and never pending. */
+/** Filter order: what needs attention first. OSM data is attached in one go, so it is never
+ *  pending, and a country without imported data is open work rather than a failure. */
 export function stageBuckets(stage: StatusStage): StatusBucket[] {
-  return stage === 'osm' ? ['error', 'open', 'done'] : ['error', 'open', 'pending', 'done']
+  return stage === 'osm' ? ['open', 'done'] : ['error', 'open', 'pending', 'done']
 }
 
 /** Auctions one run of a bulk action handles at most; null = all of them.

@@ -34,8 +34,7 @@ let filterTimer: ReturnType<typeof setTimeout> | undefined
 let requestId = 0
 
 const isLlmError = computed(() => props.selection.stage === 'llm' && props.selection.bucket === 'error')
-// An auction being worked on cannot be restarted, and blocked OSM data is
-// requested for the whole country, not for one auction.
+// An auction being worked on cannot be restarted.
 const canRetry = computed(() => props.retryable && props.selection.bucket !== 'pending'
   && (props.selection.stage !== 'osm' || props.selection.bucket === 'open'))
 const columns = computed(() => [

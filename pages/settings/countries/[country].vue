@@ -45,8 +45,10 @@ async function refresh(): Promise<void> {
   await Promise.all([load(), table.value?.reload()])
 }
 
+const osmDataMissing = computed(() => osmStatus(country)?.rowCount === 0)
+
 const { actionPending, actionError, actionStarted, retryBucket, forceStage, retryItem, itemKey } = useCountryStatusActions(
-  country, refresh, () => !!osmStatus(country)?.requestedAt,
+  country, refresh, () => !!osmStatus(country)?.requestedAt, () => osmDataMissing.value,
 )
 
 watch(() => route.fullPath, () => {
@@ -83,8 +85,9 @@ const mainAction = computed(() => {
   if (!enabled.value || (stage === 'llm' && llmMaxPerRun.value === null)) return null
   if ((bucket !== 'open' && bucket !== 'error') || counts.value[bucket] === 0) return null
   const count = counts.value[bucket]
-  const key = stage === 'osm' && bucket === 'error' ? 'requestOsmImport' : bucket === 'error' ? 'retryErrors' : 'processOpen'
-  const limit = runLimit(stage, bucket, llmMaxPerRun.value ?? 0)
+  const osmImport = stage === 'osm' && osmDataMissing.value
+  const key = osmImport ? 'requestOsmImport' : bucket === 'error' ? 'retryErrors' : 'processOpen'
+  const limit = osmImport ? null : runLimit(stage, bucket, llmMaxPerRun.value ?? 0)
   const limited = limit !== null && limit < count
   return {
     bucket,
@@ -164,6 +167,7 @@ onMounted(async () => {
           <ShadcnCardTitle>{{ stageLabel(selection) }}</ShadcnCardTitle>
           <p v-if="selection.stage === 'osm'" class="text-sm text-muted-foreground">
             <template v-if="osmStatus(country)?.requestedAt">{{ $t('settings.osmImport.pending', { at: formatBatchDate(osmStatus(country)!.requestedAt) }) }}</template>
+            <template v-else-if="osmDataMissing">{{ $t('settings.osmImport.noData') }}</template>
             <template v-else>{{ $t('settings.osmImport.rawRowCount', { count: (osmStatus(country)?.rowCount ?? 0).toLocaleString(locale) }) }}</template>
           </p>
         </ShadcnCardHeader>
@@ -198,7 +202,7 @@ onMounted(async () => {
             :selection="selection"
             :action-pending="actionPending"
             :item-key="itemKey"
-            :retryable="enabled"
+            :retryable="enabled && !(selection.stage === 'osm' && osmDataMissing)"
             @retry="(item) => retryItem(selection, item)"
           />
         </ShadcnCardContent>

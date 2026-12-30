@@ -80,7 +80,7 @@ export async function captureDailyStatusSnapshot(snapshotDate = berlinDay()): Pr
     if (osmCounts) rows.push({
       kind: 'osm', targetLang: '',
       counts: { done: osmCounts.attachedAuctions, pending: 0, open: osmCounts.openAuctions,
-        error: osmCounts.errorAuctions, total: osmCounts.auctionTotal },
+        error: 0, total: osmCounts.auctionTotal },
     })
     for (const row of rows) {
       await db.query(
