@@ -12,6 +12,13 @@ describe('parseBaDate', () => {
 })
 
 describe('parseBamPrice', () => {
+  it('takes the stated total ("ukupan iznos") over the other amounts', () => {
+    const text =
+      'Vrijednost stana utvrđena je u iznosu od 180.000,00 KM, a garaže u iznosu od 16.940,07 KM, ' +
+      'što čini ukupan iznos od 196.940,07 KM.'
+    expect(parseBamPrice(text)?.bam).toBe(196940.07)
+  })
+
   it('parses a labeled amount, returning the native BAM figure', () => {
     expect(parseBamPrice('Ukupna vrijednost iznosi 150.000,00 KM')).toEqual({
       bam: 150000,
