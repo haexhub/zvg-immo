@@ -42,8 +42,8 @@ describe('/api/settings/countries/[country]/enrich', () => {
     expect(runExternalEnrichmentTask).not.toHaveBeenCalled()
 
     finishCrawl()
-    await vi.waitFor(() => expect(runReprocessTask).toHaveBeenCalledWith({ country: 'de', force: false, trigger: 'manual' }))
-    expect(runExternalEnrichmentTask).toHaveBeenCalledWith({ country: 'de', trigger: 'manual' })
+    await vi.waitFor(() => expect(runReprocessTask).toHaveBeenCalledWith({ country: 'de', force: false, trigger: 'manual' }, { queue: true }))
+    expect(runExternalEnrichmentTask).toHaveBeenCalledWith({ country: 'de', trigger: 'manual' }, { queue: true })
   })
 
   it('keeps a failed crawl out of the HTTP response and skips the follow-ups', async () => {

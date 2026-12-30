@@ -95,11 +95,12 @@ export interface ExternalEnrichmentSummary {
 /**
  * Manual triggers call this directly instead of Nitro's `runTask`, which
  * returns an already-running task for a duplicate name and silently drops the
- * new payload. A newer manual run supersedes the active one; the 15-minute
- * cron batch skips while one is active.
+ * new payload. A newer manual run supersedes the active one unless it is
+ * queued (`run.queue`); the 15-minute cron batch skips while one is active.
  */
 export async function runExternalEnrichmentTask(
   options: ExternalEnrichmentOptions = {},
+  run: { queue?: boolean } = {},
 ): Promise<{ result: ExternalEnrichmentSummary } | Record<string, never>> {
   if (options.trigger !== 'manual' && isTaskActive('external-enrichment')) {
     console.log('[external-enrichment] a run is already active — skipping scheduled run')
@@ -123,7 +124,7 @@ export async function runExternalEnrichmentTask(
       await recordTaskRunEnd('external-enrichment', { error: (err as Error).message })
       throw err
     }
-  })
+  }, run)
 }
 
 // Caps every invocation (cron or manual trigger) to a batch instead of a
