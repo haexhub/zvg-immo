@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
+import { fetchResult, parseCzResult } from './result'
+
+/** The detail page carries the auction as JSON in an attribute. Synthetic: the
+ *  real one also names bidders and bank accounts. */
+const page = (auction: object) => `<div data-auction="${JSON.stringify({ hash: 'Ab1cD', currency: null, ...auction })
+  .replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></div>`
+const parse = (auction: object) => parseCzResult(page(auction), 'Ab1cD')
+
+const final = (outcome: string, price: number | null) => ({ state: 'final', outcome, price, currency: 'CZK', rental: false })
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('parseCzResult', () => {
+  it.each(['awarded', 'awarded_overbid'])('reads the hammer price of a lot %s', (status) => {
+    expect(parse({ status: 'finished', current_price: 766000, result: { status } })).toEqual(final('awarded', 766000))
+  })
+
+  it('does not claim a sale once the price is paid: an overbid may have replaced it', () => {
+    expect(parse({ status: 'paid', current_price: 127334, result: { status: 'awarded' } })).toEqual(final('awarded', 127334))
+  })
+
+  it('reports no bid only when the register says so', () => {
+    expect(parse({ status: 'finished', current_price: null, bids: [], result: { status: 'unbidded' } })).toEqual(final('no_bid', null))
+    expect(parse({ status: 'finished', current_price: null, bids: [], result: null })).toEqual({ state: 'pending' })
+  })
+
+  it.each(['cancelled', 'abandoned', 'annulment'])('reports a %s auction as cancelled', (status) => {
+    expect(parse({ status, result: null })).toEqual(final('cancelled', null))
+  })
+
+  it.each(['upcoming', 'bidding', 'objections', 'drawn', 'deferred', 'draft', 'deleted'])('waits while the auction is %s', (status) => {
+    expect(parse({ status, current_price: 100, result: null })).toEqual({ state: 'pending' })
+  })
+
+  it('throws on a page without the auction, another auction or unknown statuses', () => {
+    expect(() => parseCzResult('<h1>410 Gone</h1>', 'Ab1cD')).toThrow('not an auction page')
+    expect(() => parseCzResult('<div data-auction="{broken"></div>', 'Ab1cD')).toThrow('not an auction page')
+    expect(() => parseCzResult(page({ status: 'finished' }), 'other')).toThrow('not an auction page')
+    expect(() => parse({ status: 'archived' })).toThrow('unknown status')
+    expect(() => parse({ status: 'finished', result: { status: 'split' } })).toThrow('unknown result')
+  })
+
+  it('throws when an award has no price or another currency', () => {
+    expect(() => parse({ status: 'finished', current_price: null, result: { status: 'awarded' } })).toThrow('no price')
+    expect(() => parse({ status: 'finished', current_price: 5, currency: 'EUR', result: { status: 'awarded' } })).toThrow('currency')
+  })
+})
+
+describe('fetchResult', () => {
+  const ref = { externalId: 'Ab1cD', detailUrl: 'https://www.portaldrazeb.cz/drazba/x-ab1cd' }
+
+  it('asks the detail page', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(page({ status: 'cancelled' })))
+    vi.stubGlobal('fetch', fetch)
+    await expect(fetchResult(ref)).resolves.toEqual(final('cancelled', null))
+    expect(fetch.mock.calls[0]![0]).toBe(ref.detailUrl)
+  })
+
+  it('throws on a removed page and pauses when rate limited', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 410 })))
+    await expect(fetchResult(ref)).rejects.toThrow('HTTP 410')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 429 })))
+    await expect(fetchResult(ref)).rejects.toBeInstanceOf(SourceRateLimitedError)
+  })
+})
