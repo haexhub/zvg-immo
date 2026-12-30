@@ -33,6 +33,19 @@ describe('persistHostPauses', () => {
     vi.useRealTimers()
   })
 
+  it('writes a pause again after a failed write', async () => {
+    vi.useFakeTimers()
+    vi.mocked(readSetting).mockResolvedValue(undefined)
+    vi.mocked(writeSetting).mockRejectedValueOnce(new Error('db down')).mockResolvedValue()
+    const limiter = createHostLimiter({})
+    await persistHostPauses(limiter, db)
+    limiter.notePause('alo.bg/detail', 60_000)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(writeSetting).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(writeSetting).mock.calls[1]![2]).toHaveProperty(['alo.bg/detail'])
+    vi.useRealTimers()
+  })
+
   it('does not overwrite the stored pauses before it could load them', async () => {
     vi.mocked(readSetting).mockRejectedValueOnce(new Error('db down')).mockResolvedValue(stored())
     const limiter = createHostLimiter({})

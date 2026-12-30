@@ -8,6 +8,7 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 import { collectProblems, problemKey, type ProblemSources, type SettingsProblem } from '~/lib/settings-problems'
 import { countrySelectionQuery } from '~/lib/settings-status'
+import type { HostPauseList } from '~/server/utils/host-pause-list'
 import type { ErrorReason, StatusErrorReasons } from '~/server/utils/status-error-reasons'
 
 type AuctionProblem = Extract<SettingsProblem, { kind: 'auctions' }>
@@ -29,6 +30,8 @@ const { error: outboundError, run: runOutbound } = useSettingsAction()
 const { error: hostPausesError, run: runHostPauses } = useSettingsAction()
 const operations = ref<ProblemSources['operations']>(null)
 const hostPauses = ref<ProblemSources['hostPauses']>(null)
+/** The list arrived, but one of its sources could not be read. */
+const hostPausesPartError = ref<string | null>(null)
 const outbound = ref<ProblemSources['outbound']>(null)
 const showAll = ref(false)
 // Kept here instead of per row: a row disappears as soon as its failures are
@@ -65,7 +68,7 @@ const unavailable = computed(() => ([
   ['llmStop', stopError.value],
   ['operations', operationsError.value],
   ['outbound', outboundError.value],
-  ['hostPauses', hostPausesError.value],
+  ['hostPauses', hostPausesError.value || hostPausesPartError.value],
 ] as const).filter((entry) => entry[1]))
 const loading = computed(() => unavailable.value.length === 0
   && [props.countries, llmBatchJobs.value, stopped.value, operations.value, outbound.value, hostPauses.value].some((source) => source === null))
@@ -114,8 +117,12 @@ async function load(): Promise<void> {
       .then((result) => { if (result) operations.value = result }),
     runOutbound(() => $fetch<NonNullable<ProblemSources['outbound']>>('/api/settings/outbound-deliveries', { cache: 'no-store' }), 'settings.outbound.loadError')
       .then((result) => { if (result) outbound.value = result }),
-    runHostPauses(() => $fetch<NonNullable<ProblemSources['hostPauses']>>('/api/settings/host-pauses', { cache: 'no-store' }), 'settings.problems.hostPausesLoadError')
-      .then((result) => { if (result) hostPauses.value = result }),
+    runHostPauses(() => $fetch<HostPauseList>('/api/settings/host-pauses', { cache: 'no-store' }), 'settings.problems.hostPausesLoadError')
+      .then((result) => {
+        if (!result) return
+        hostPauses.value = result.pauses
+        hostPausesPartError.value = result.error
+      }),
   ])
 }
 
