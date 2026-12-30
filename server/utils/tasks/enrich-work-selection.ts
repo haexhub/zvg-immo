@@ -3,6 +3,7 @@ import type { Auction, CrawlResult } from '~/types/auction'
 import { MULTI_PLATFORM } from '~/lib/auction-constants'
 import { platforms } from '~/server/crawlers/registry'
 import { iterateAuctionRecords, readAuctionRecordsByKeys, type AuctionRecord } from '~/server/utils/auction-record'
+import { readArchivedAuctionSnapshot } from '~/server/utils/archived-auction'
 import type { StoredMarketValue } from '~/server/utils/exchange-rate'
 import { cacheKey, readVerkehrswertCache } from '~/server/utils/verkehrswert-cache'
 import { loadRatesOrPegged } from '~/server/utils/exchange-rate'
@@ -62,7 +63,15 @@ export async function loadScopedRetryResult(
   capturedAt: string,
 ): Promise<{ result: CrawlResult & { errors: [] }; summaries: Map<string, StoredAuctionSummary> }> {
   const records = await readAuctionRecordsByKeys(identities)
-  const auctions = [...records.values()].map((r) => r.auction)
+  // Without a details row every crawl-owned field of the record is empty, and
+  // writing that would become a blank first version (see reprocess-persist.ts).
+  const auctions: Auction[] = []
+  for (const { auction, detailsId } of records.values()) {
+    const archived = detailsId == null
+      ? await readArchivedAuctionSnapshot(auction.platform, auction.externalId)
+      : null
+    auctions.push(archived ? { ...archived, lat: auction.lat, lng: auction.lng } : auction)
+  }
   return {
     summaries: new Map([...records].map(([key, record]) => [key, summarizeRecord(record)])),
     result: {
