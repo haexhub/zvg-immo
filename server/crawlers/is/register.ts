@@ -11,6 +11,7 @@ export interface RegisterEntry {
   valuationNow: number | null
   yearBuilt: number | null
   unitAreaSqm: number | null
+  /** Converted from the row's unit (`m²` or `ha`). */
   plotAreaSqm: number | null
   kind: string
 }
@@ -20,7 +21,7 @@ const KINDS: Readonly<Record<string, { label: string; dwelling: boolean }>> = {
   'Fjölbýli': { label: 'Eigentumswohnung', dwelling: true },
   'Einbýli': { label: 'Einfamilienhaus', dwelling: true },
   'Sérbýli': { label: 'Reihenhaus', dwelling: true },
-  'Sumarhús': { label: 'Ferienhaus', dwelling: true },
+  'Sumarhús': { label: 'Einfamilienhaus (Ferienhaus)', dwelling: true },
   'Atvinnuhúsnæði': { label: 'Gewerbeobjekt', dwelling: false },
   'Bílskúr/skúr': { label: 'Garage', dwelling: false },
 }
@@ -32,6 +33,15 @@ const COLLAPSED_VALUATION = 0.5
 const positive = (value: string | undefined): number | null => {
   const n = Number(value)
   return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/** `LOD_FLMEIN`; a plot without a known unit is dropped. */
+const PLOT_UNITS: Readonly<Record<string, number>> = { 'm²': 1, ha: 10_000 }
+
+function plotAreaSqm(value: string | undefined, unit: string | undefined): number | null {
+  const area = positive(value)
+  const factor = PLOT_UNITS[unit ?? '']
+  return area != null && factor != null ? Math.round(area * factor) : null
 }
 
 async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
@@ -75,7 +85,7 @@ export async function fetchRegisterEntries(wanted: ReadonlySet<string>): Promise
       valuationNow: positive(cell('FASTEIGNAMAT_GILDANDI')),
       yearBuilt: positive(cell('BYGGAR')),
       unitAreaSqm: positive(cell('EINFLM')),
-      plotAreaSqm: positive(cell('LOD_FLM')),
+      plotAreaSqm: plotAreaSqm(cell('LOD_FLM'), cell('LOD_FLMEIN')),
       kind: cell('TEGUND') ?? '',
     })
   }
@@ -105,7 +115,7 @@ export function applyRegisterEntry(auction: Auction, entry: RegisterEntry): void
     area != null ? `Fläche laut Register: ${number(area)} m²` : null,
     !stale && entry.yearBuilt != null ? `Baujahr: ${entry.yearBuilt}` : null,
     entry.valuationNow != null
-      ? `Amtlicher Grundstückswert (fasteignamat, kein Gutachtenwert): ${number(entry.valuationNow * 1000)} ISK`
+      ? `Amtlicher Immobilienwert (fasteignamat, kein Gutachtenwert): ${number(entry.valuationNow * 1000)} ISK`
       : null,
     share ? 'Versteigert wird nur ein Anteil; die Angaben betreffen das gesamte Objekt.' : null,
     `Quelle: HMS kaupskrá fasteigna, letzter Kaufvertrag ${entry.contractDate.split('-').reverse().join('.')}`,

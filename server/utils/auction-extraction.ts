@@ -3,6 +3,10 @@ import { normalizePhoto, sortCuratedPhotos } from '~/lib/photo'
 import { withDerivedExtractionFields } from './extract/merge-llm-result'
 import { applyAppraisalValue } from './list-price-market-value'
 
+// The description states Iceland's official valuation in ISK, which is no
+// appraisal; an LLM must not turn it into a market value.
+const NO_APPRAISAL_PLATFORMS = new Set(['is-syslumenn'])
+
 /** Applies one structured extraction to an auction and derives display photos. */
 export function applyAuctionExtraction(
   auction: Auction,
@@ -20,6 +24,7 @@ export function applyAuctionExtraction(
   auction.extraction = photos.length > 0 ? { ...normalized, photos } : normalized
   if (
     !applyAppraisalValue(auction, normalized) &&
+    !NO_APPRAISAL_PLATFORMS.has(auction.platform) &&
     auction.currency == null && auction.marketValueEur == null && normalized.marketValueEur != null
   ) {
     auction.marketValueEur = normalized.marketValueEur

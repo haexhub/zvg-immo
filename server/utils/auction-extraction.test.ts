@@ -36,6 +36,12 @@ describe('applyAuctionExtraction', () => {
     expect(value.photoCount).toBe(2)
   })
 
+  it('never takes a market value from the text of an Icelandic listing', () => {
+    const value = auction({ platform: 'is-syslumenn', country: 'is' })
+    applyAuctionExtraction(value, extraction({ marketValueEur: 63_450_000 }))
+    expect(value.marketValueEur).toBeNull()
+  })
+
   it('does not overwrite a structural EUR value', () => {
     const missing = auction()
     applyAuctionExtraction(missing, extraction({ marketValueEur: 180_000 }))
