@@ -8,6 +8,8 @@ export function parseLtResult(html: string): FetchedResult {
   const value = (label: string) => $('li > span.left')
     .filter((_, el) => clean($(el).text()).startsWith(label)).first().siblings('.right')
   const status = clean(value('Būsena').children().first().text())
+  // Rent contests ("Nuomos konkursai") share the statuses of sales.
+  const rental = /nuomos/i.test(value('Būsena').text())
   // The value cell also holds the bidding form and its scripts, so read the
   // amount from its own element. Only a literal 0 counts as zero: parseLtPrice
   // rounds, which would turn an offer of a few cents into "nobody bid".
@@ -15,13 +17,13 @@ export function parseLtResult(html: string): FetchedResult {
     const text = clean(value(label).find('#maxBid').text())
     return /^0(\s*Eur)?$/.test(text) ? 0 : parseLtPrice(text) || null
   }
-  const final = (outcome: 'sold' | 'bid_not_sold' | 'no_bid' | 'cancelled', price: number | null) =>
-    ({ state: 'final', outcome, price, currency: 'EUR' }) as const
+  const final = (outcome: 'sold' | 'awarded' | 'bid_not_sold' | 'no_bid' | 'cancelled', price: number | null) =>
+    ({ state: 'final', outcome, price, currency: 'EUR', rental }) as const
 
   if (/^Atšauk/.test(status)) return final('cancelled', null)
   if (/^Įvyk/.test(status)) {
     const price = amount('Kaina už kurią parduotas turtas')
-    return price ? final('sold', price) : { state: 'pending' }
+    return price ? final(rental ? 'awarded' : 'sold', price) : { state: 'pending' }
   }
   if (/^Neįvyk/.test(status)) {
     const offer = amount('Didžiausia pasiūlyta kaina')

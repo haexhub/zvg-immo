@@ -1,5 +1,5 @@
 {
-  "id": "d44ad477-b188-4d16-a1bf-745377f36019",
+  "id": "9c53de06-1391-4aeb-97f1-b4ca6e969a4e",
   "prevId": "5c231023-c70d-402c-aed5-9bf0f868fa5b",
   "version": "7",
   "dialect": "postgresql",
@@ -2576,6 +2576,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "rental": {
+          "name": "rental",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "attempts": {
           "name": "attempts",

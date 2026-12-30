@@ -12,11 +12,22 @@ afterEach(() => vi.unstubAllGlobals())
 describe('parseLvResult', () => {
   it('reads the winning bid of an ended auction', () => {
     expect(parseLvResult(page('awarded')))
-      .toEqual({ state: 'final', outcome: 'awarded', price: 10800, currency: 'EUR' })
+      .toEqual({ state: 'final', outcome: 'awarded', price: 10800, currency: 'EUR', rental: false })
   })
 
   it.each(['Nosolītā cena (ar PVN)', 'Nosolītā cena (ar papildu maksājumiem)'])('reads the price labelled "%s"', (label) => {
     expect(parseLvResult(ended(label, '€ 133.10'))).toMatchObject({ outcome: 'awarded', price: 133 })
+  })
+
+  it('marks the winning bid of a rent auction', () => {
+    expect(parseLvResult(page('rental')))
+      .toEqual({ state: 'final', outcome: 'awarded', price: 255, currency: 'EUR', rental: true })
+  })
+
+  it('marks an interrupted rent auction', () => {
+    const html = page('rental').replace('auction-finished-information', 'interrupted-warning')
+
+    expect(parseLvResult(html)).toMatchObject({ outcome: 'cancelled', rental: true })
   })
 
   it('leaves "-" open, because the page does not say that nobody bid', () => {
@@ -25,7 +36,7 @@ describe('parseLvResult', () => {
 
   it('reports an interrupted auction as cancelled, even when it still shows a price', () => {
     expect(parseLvResult(page('cancelled')))
-      .toEqual({ state: 'final', outcome: 'cancelled', price: null, currency: 'EUR' })
+      .toEqual({ state: 'final', outcome: 'cancelled', price: null, currency: 'EUR', rental: false })
   })
 
   it('stays open while the auction runs', () => {

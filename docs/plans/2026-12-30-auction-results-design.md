@@ -20,6 +20,16 @@ Gibt die Quelle das nicht her, steht „Ergebnis nicht veröffentlicht“.
 Ein leeres Feld ist nie `no_bid`. Ein Zuschlag kann nachträglich entfallen (Käufer zahlt
 nicht; in Frankreich Nachgebot binnen 10 Tagen), deshalb die Trennung `awarded`/`sold`.
 
+## Vermietungen
+
+Beide Portale versteigern auch Miet- und Nutzungsrechte. Der Betrag ist dann eine Miete
+(oft je Monat oder Jahr, der Zeitraum wird nicht gespeichert), kein Kaufpreis. Das Ergebnis
+behält den Betrag und trägt `rental = true`. Ein Gewinner ist `awarded`, nie `sold`.
+
+- Litauen: zweites Label im Status „Nuomos konkursai“.
+- Lettland: „Izsoles veids: Nomas tiesību izsole“. Die Nosolītā cena kann PVN oder NĪN
+  enthalten, die Sākumcena nicht.
+
 ## Speicherung
 
 Eigene Tabelle `auction_results`, getrennt von den versionierten `auction_details`, damit

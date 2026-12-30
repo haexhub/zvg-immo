@@ -5,16 +5,19 @@ import { parseLvPrice } from './text'
 
 export function parseLvResult(html: string): FetchedResult {
   const $ = load(html)
+  const value = (label: string) => $('.info-row')
+    .filter((_, el) => $(el).find('.info-parameter').text().includes(label)).first().find('.info-value').text()
+  // "Nomas tiesību izsole": a lease is auctioned, the price is rent.
+  const rental = value('Izsoles veids').includes('Nomas')
   // An interrupted auction keeps showing its last bid, so this comes first.
   if ($('.interrupted-warning').length > 0) {
-    return { state: 'final', outcome: 'cancelled', price: null, currency: 'EUR' }
+    return { state: 'final', outcome: 'cancelled', price: null, currency: 'EUR', rental }
   }
   if ($('.auction-finished-information').length === 0) return { state: 'pending' }
 
   // Also labelled "Nosolītā cena (ar PVN)" or "(ar papildu maksājumiem)".
-  const row = $('.info-row').filter((_, el) => $(el).find('.info-parameter').text().includes('Nosolītā cena')).first()
-  const price = parseLvPrice(row.find('.info-value').text())
-  if (price) return { state: 'final', outcome: 'awarded', price, currency: 'EUR' }
+  const price = parseLvPrice(value('Nosolītā cena'))
+  if (price) return { state: 'final', outcome: 'awarded', price, currency: 'EUR', rental }
   // '-' looks the same whether or not anybody bid, so it never means no_bid.
   return { state: 'pending' }
 }

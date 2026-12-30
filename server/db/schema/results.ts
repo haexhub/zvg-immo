@@ -1,4 +1,4 @@
-import { foreignKey, index, integer, numeric, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
+import { boolean, foreignKey, index, integer, numeric, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core'
 import { auctions } from './core'
 
 // Outcome of an ended auction. Kept apart from the versioned auction_details so
@@ -9,6 +9,7 @@ export const auctionResults = pgTable('auction_results', {
   outcome: text('outcome'),
   price: numeric('price'),
   currency: text('currency'),
+  rental: boolean('rental').notNull().default(false),
   attempts: integer('attempts').notNull().default(0),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
   nextCheckAt: timestamp('next_check_at', { withTimezone: true }),

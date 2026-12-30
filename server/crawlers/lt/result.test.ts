@@ -13,21 +13,36 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('parseLtResult', () => {
   it('reads the sale price', () => {
-    expect(parseLtResult(page('sold'))).toEqual({ state: 'final', outcome: 'sold', price: 2340, currency: 'EUR' })
+    expect(parseLtResult(page('sold'))).toEqual({ state: 'final', outcome: 'sold', price: 2340, currency: 'EUR', rental: false })
   })
 
   it('treats a highest offer of 0 as no bid', () => {
-    expect(parseLtResult(page('no-bid'))).toEqual({ state: 'final', outcome: 'no_bid', price: null, currency: 'EUR' })
+    expect(parseLtResult(page('no-bid'))).toEqual({ state: 'final', outcome: 'no_bid', price: null, currency: 'EUR', rental: false })
   })
 
   it('keeps the offer of an unsuccessful auction', () => {
     expect(parseLtResult(page('bid-not-sold')))
-      .toEqual({ state: 'final', outcome: 'bid_not_sold', price: 3385, currency: 'EUR' })
+      .toEqual({ state: 'final', outcome: 'bid_not_sold', price: 3385, currency: 'EUR', rental: false })
   })
 
   it('reports a revoked auction as cancelled, without its offer', () => {
     expect(parseLtResult(page('cancelled')))
-      .toEqual({ state: 'final', outcome: 'cancelled', price: null, currency: 'EUR' })
+      .toEqual({ state: 'final', outcome: 'cancelled', price: null, currency: 'EUR', rental: false })
+  })
+
+  it('marks a rent contest and calls its winner awarded, not sold', () => {
+    expect(parseLtResult(page('rental')))
+      .toEqual({ state: 'final', outcome: 'awarded', price: 250, currency: 'EUR', rental: true })
+  })
+
+  it.each([
+    ['0', 'no_bid', null],
+    ['12 Eur', 'bid_not_sold', 12],
+  ])('marks a failed rent contest with an offer of "%s"', (amount, outcome, price) => {
+    const html = block('Neįvykęs', 'Didžiausia pasiūlyta kaina:', amount)
+      .replace('<span>Neįvykęs</span>', '<span>Neįvykęs</span><span>Nuomos konkursai</span>')
+
+    expect(parseLtResult(html)).toEqual({ state: 'final', outcome, price, currency: 'EUR', rental: true })
   })
 
   it('stays open while the auction runs, although the offer is still 0', () => {
