@@ -21,12 +21,22 @@ export async function readAuctionGeoMetrics(platform: string, externalId: string
   const db = getPool()
   if (!db) return null
   const { rows } = await db.query<GeoMetricsRow>(
-    `SELECT dist_ski_m, dist_sea_m, dist_swimming_m, dist_hiking_m, tourism_density_count, attraction_density_count, computed_at
-     FROM auction_geo_metrics WHERE platform = $1 AND external_id = $2`,
+    // A country without imported OSM data measures nothing, or only what
+    // reaches across a neighbour's border: neither is a judgement about the
+    // auction. Every country has lakes, so they mark an imported one.
+    `SELECT m.dist_ski_m, m.dist_sea_m, m.dist_swimming_m, m.dist_hiking_m,
+            m.tourism_density_count, m.attraction_density_count, m.computed_at
+     FROM auction_geo_metrics m
+     JOIN auctions a ON a.platform = m.platform AND a.external_id = m.external_id
+     WHERE m.platform = $1 AND m.external_id = $2
+       AND EXISTS (SELECT 1 FROM geo_features g WHERE g.kind = 'lake' AND g.country = a.country)`,
     [platform, externalId],
   )
   const row = rows[0]
   if (!row || row.computed_at == null) return null
+  // Nothing at all nearby means the row predates its country's import.
+  const measured = [row.dist_ski_m, row.dist_sea_m, row.dist_swimming_m, row.dist_hiking_m]
+  if (measured.every((m) => m == null) && !row.tourism_density_count && !row.attraction_density_count) return null
   return {
     distSkiM: row.dist_ski_m,
     distSeaM: row.dist_sea_m,
