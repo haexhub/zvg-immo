@@ -1,6 +1,7 @@
 import { load } from 'cheerio'
 import type { Attachment, Auction } from '~/types/auction'
 import type { PropertyType } from '~/lib/property-type'
+import { ensureAuctionIdentity } from '~/server/utils/auction-identity'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import { AV_BASE, UA, COUNTRY } from './constants'
 import { areaBucketForPropertyType } from '~/server/utils/extract/rules'
@@ -244,7 +245,7 @@ export function parseDetailPage(html: string): DetailInfo {
   }
 }
 
-async function fetchDetail(href: string, platformId: string): Promise<DetailInfo | null> {
+async function fetchDetail(href: string): Promise<{ html: string; url: string } | null> {
   // The origin check must stay inside the try — thrown outside it, it would
   // reject the calling worker's Promise.all in fetchAllListings and zero out
   // every listing for one malformed href instead of just skipping that row.
@@ -259,21 +260,33 @@ async function fetchDetail(href: string, platformId: string): Promise<DetailInfo
   } catch {
     return null
   }
-  // Outside the try: archive persistence failures must fail the crawl (see
-  // fetch-archive.ts), not silently degrade the listing to list-page data.
-  // AVOVENTES never publishes a real court case number (see mapItem below)
-  // — caseNumber stays '' here too, matching the auction this capture keys to.
-  await archiveDetailCapture(
-    Buffer.from(html, 'utf8'),
-    { platform: platformId, country: COUNTRY, externalId: idFromHref(href), caseNumber: '', authority: '' },
-    url.toString(),
-    new Date().toISOString(),
-  )
+  return { html, url: url.toString() }
+}
+
+function tryParseDetail(html: string): DetailInfo | null {
   try {
     return parseDetailPage(html)
   } catch {
     return null
   }
+}
+
+/** Unguarded by design: archive persistence failures must fail the crawl (see
+ *  fetch-archive.ts). The identity row comes first, the capture references it. */
+async function archiveDetail(auction: Auction, html: string, url: string): Promise<void> {
+  await ensureAuctionIdentity([auction])
+  await archiveDetailCapture(
+    Buffer.from(html, 'utf8'),
+    {
+      platform: auction.platform,
+      country: auction.country,
+      externalId: auction.externalId,
+      caseNumber: auction.caseNumber,
+      authority: auction.authority,
+    },
+    url,
+    new Date().toISOString(),
+  )
 }
 
 function idFromHref(href: string): string {
@@ -363,18 +376,20 @@ export async function fetchAllListings(
 
   if (items.length === 0) return { auctions: [], total: 0, complete }
 
-  const details: (DetailInfo | null)[] = new Array(items.length).fill(null)
+  const auctions: Auction[] = new Array(items.length)
   let cursor = 0
   async function worker() {
     while (cursor < items.length) {
       const i = cursor++
       const item = items[i]
       if (!item) continue
-      details[i] = await fetchDetail(item.href, platformId)
+      const fetched = await fetchDetail(item.href)
+      const auction = mapItem(item, fetched ? tryParseDetail(fetched.html) : null, platformId)
+      if (fetched) await archiveDetail(auction, fetched.html, fetched.url)
+      auctions[i] = auction
     }
   }
   await Promise.all(Array.from({ length: DETAIL_CONCURRENCY }, worker))
 
-  const auctions = items.map((item, i) => mapItem(item, details[i] ?? null, platformId))
   return { auctions, total: auctions.length, complete }
 }

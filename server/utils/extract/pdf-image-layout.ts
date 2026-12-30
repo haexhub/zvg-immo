@@ -18,6 +18,7 @@ export interface PdfImageInfo {
   width: number
   height: number
   color: string
+  bpc: number
   enc: string
 }
 
@@ -72,6 +73,7 @@ export function parseImageList(stdout: string): PdfImageInfo[] {
       width,
       height,
       color: cols[5] ?? '',
+      bpc: Number(cols[7]),
       enc: cols[8] ?? '',
     })
   }

@@ -49,7 +49,7 @@ describe('parseImageList', () => {
     const items = parseImageList(LIST_FIXTURE)
     expect(items).toHaveLength(8)
     expect(items[0]).toEqual({
-      page: 1, num: 0, type: 'image', width: 800, height: 600, color: 'rgb', enc: 'jpeg',
+      page: 1, num: 0, type: 'image', width: 800, height: 600, color: 'rgb', bpc: 8, enc: 'jpeg',
     })
     expect(items[2]).toMatchObject({ page: 2, num: 0, width: 1200, height: 900, enc: 'jpx' })
     expect(items[6]).toMatchObject({ type: 'smask' })
@@ -205,5 +205,12 @@ describe('execErrorMessage', () => {
     const result = execErrorMessage(new Error(message))
     expect(result.length).toBeLessThanOrEqual(1000)
     expect(result).toContain('2000 chars total, truncated')
+  })
+})
+
+describe('filterImages with 1-bit rasters', () => {
+  it('drops black-and-white scan pages, which are never photos', () => {
+    const items = parseImageList('   2     0 image    1654  2339  gray    1   1  ccitt  no   7  0   200   200  40K 8%\n')
+    expect(filterImages(items)).toEqual([])
   })
 })

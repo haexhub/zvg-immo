@@ -40,7 +40,7 @@ export function parseBamPrice(text: string): { bam: number; text: string } | nul
 
   // Enforcement sells the debtor's share: its value beats the whole property's.
   const share = values.find((v) => /(?:suvlasničk\p{L}+ (?:dio|dijel\p{L}*|udi\p{L}+) izvršenika|udjela nekretnine izvršenika)/iu.test(v.lead.slice(-100)))
-  const total = values.find((v) => /ukupn/iu.test(v.lead.slice(-100)))
+  const total = values.find((v) => /ukup(?:n|an)/iu.test(v.lead.slice(-100)))
   const distinct = [...new Set(values.map((v) => v.bam))]
   const bam = share?.bam ?? total?.bam ?? (distinct.length === 1 ? distinct[0] : undefined)
 

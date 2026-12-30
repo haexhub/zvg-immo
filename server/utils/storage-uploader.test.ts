@@ -18,19 +18,21 @@ const { drainOutbox } = await import('./storage-uploader')
 
 function makeFakePool(rows: Array<{ content_hash: string; s3_key: string; content_type: string }>) {
   const updated: string[] = []
+  const updateParams: unknown[][] = []
   const query = vi.fn(async (queryArg: unknown, params: unknown[] = []) => {
     const text = typeof queryArg === 'string' ? queryArg : (queryArg as { text: string }).text
     const n = text.replace(/\s+/g, ' ').trim().toLowerCase()
     if (n.startsWith('select "content_hash", "s3_key", "content_type" from "artifact_blobs"')) {
       return { rows: rows.map((r) => [r.content_hash, r.s3_key, r.content_type]), rowCount: rows.length }
     }
-    if (n.startsWith('update "artifact_blobs" set "uploaded_at"')) {
-      updated.push(params[1] as string)
+    if (n.startsWith('update "artifact_blobs" set')) {
+      updated.push(params.at(-1) as string)
+      updateParams.push(params)
       return { rows: [], rowCount: 1 }
     }
     throw new Error(`unexpected query: ${text}`)
   })
-  return { query, updated, db: drizzle({ query } as never) }
+  return { query, updated, updateParams, db: drizzle({ query } as never) }
 }
 
 describe('drainOutbox', () => {
@@ -127,5 +129,23 @@ describe('drainOutbox', () => {
     expect(result).toEqual({ uploaded: 0, failed: 1, missing: 0 })
     expect(pool.updated).toEqual([])
     await expect(stat(filePath)).resolves.toBeTruthy()
+  })
+
+  it('uploads a pending blob with a non-ASCII key under an ASCII key and stores that key', async () => {
+    const oldKey = 'Österreich/ab/abcdef.json.gz'
+    const filePath = join(outboxDir, oldKey)
+    await mkdir(dirname(filePath), { recursive: true })
+    await writeFile(filePath, Buffer.from('gzip-bytes'))
+
+    const pool = makeFakePool([{ content_hash: 'abcdef', s3_key: oldKey, content_type: 'application/json+gzip' }])
+    vi.mocked(getDb).mockReturnValue(pool.db as never)
+    vi.stubGlobal('useRuntimeConfig', () => ({ rawOutboxDir: outboxDir, storageBucket: 'raw-archive' }))
+
+    const result = await drainOutbox()
+
+    expect(result).toEqual({ uploaded: 1, failed: 0, missing: 0 })
+    expect(uploadMock).toHaveBeenCalledWith('Osterreich/ab/abcdef.json.gz', expect.any(Buffer), expect.anything())
+    expect(pool.updateParams[0]).toContain('Osterreich/ab/abcdef.json.gz')
+    await expect(stat(filePath)).rejects.toThrow()
   })
 })

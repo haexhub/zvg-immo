@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const archiveDetailCapture = vi.fn()
+const ensureAuctionIdentity = vi.fn()
+vi.mock('~/server/utils/auction-identity', () => ({ ensureAuctionIdentity }))
 vi.mock('~/server/utils/fetch-archive', () => ({ archiveDetailCapture }))
 
 const LIST_WITH_ONE_ITEM = `
@@ -23,6 +25,7 @@ function stubLicitor(failingRegion: string | null): void {
 
 beforeEach(() => {
   archiveDetailCapture.mockReset().mockResolvedValue(undefined)
+  ensureAuctionIdentity.mockReset().mockResolvedValue(undefined)
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -39,6 +42,16 @@ const RICH_DETAIL = `<div class="AdContent"><p class="Number">12345</p>
   <a href="/data/pub/doc/2.pdf">Autre</a></div>`
 
 describe('licitor crawl', () => {
+  it('creates the auction identity before archiving its detail page (foreign key)', async () => {
+    stubLicitor(null)
+    const { licitorCrawler } = await import('./index')
+    await licitorCrawler.crawl({ region: 'all' })
+    expect(ensureAuctionIdentity).toHaveBeenCalledWith([expect.objectContaining({ externalId: '12345' })])
+    expect(ensureAuctionIdentity.mock.invocationCallOrder[0]!).toBeLessThan(
+      archiveDetailCapture.mock.invocationCallOrder[0]!,
+    )
+  })
+
   it('reads sizes, position, photos and documents from the ad', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url.includes('12345.html')) return new Response(RICH_DETAIL)

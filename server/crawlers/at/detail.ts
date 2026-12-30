@@ -16,6 +16,10 @@ export interface DetailInfo {
   schaetzwertText: string | null
   vadiumText: string | null
   geringstesGebotText: string | null
+  /** Asking price of a voluntary auction, which has no Schätzwert. */
+  ausrufpreisEur: number | null
+  /** Proceeds distribution after a sale (the page states the Meistbot). */
+  isDistribution: boolean
   /** "Objektgröße" mapped by Kategorie(n): Wohnung/Haus → living area. */
   sourceLivingAreaSqm: number | null
   /** "Grundstücksgröße", or "Objektgröße" when the Kategorie is a plot type. */
@@ -260,6 +264,7 @@ export function parseDetail(html: string, title?: string | null): DetailInfo {
     versteigerungsOrt && `Versteigerungsort: ${versteigerungsOrt}`,
     vadiumText && `Vadium: ${vadiumText}`,
     geringstesGebotText && `Geringstes Gebot: ${geringstesGebotText}`,
+    pairs.get('ausrufpreis') && `Ausrufpreis: ${pairs.get('ausrufpreis')}`,
     // Grundbuch/EZ only when they are the usual short "12345 Ort" / number
     // forms — some Edikte stuff whole paragraphs into these rows.
     grundbuch &&
@@ -291,6 +296,8 @@ export function parseDetail(html: string, title?: string | null): DetailInfo {
     schaetzwertText,
     vadiumText,
     geringstesGebotText,
+    ausrufpreisEur: parseEuroAt(pairs.get('ausrufpreis') ?? null),
+    isDistribution: pairs.has('meistbot'),
     sourceLivingAreaSqm,
     sourceLandAreaSqm,
     description,

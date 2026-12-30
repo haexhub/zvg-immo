@@ -103,4 +103,12 @@ describe('parseDetail', () => {
     rows.push(['Kategorie(n)', 'Wohnungseigentumsobjekt'])
     expect(parseDetail(detailHtml(rows), 'Büro B1 Stiege IIf').sourceLivingAreaSqm).toBeNull()
   })
+
+  it('reads the asking price of a voluntary auction without a Schätzwert', () => {
+    const rows = BASE_ROWS.filter(([l]) => l !== 'Schätzwert')
+    rows.push(['Ausrufpreis', '4.000.000,00 EUR'])
+    const info = parseDetail(detailHtml(rows))
+    expect(info.ausrufpreisEur).toBe(4000000)
+    expect(info.schaetzwertEur).toBeNull()
+  })
 })

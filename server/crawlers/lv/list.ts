@@ -62,7 +62,8 @@ function parseListPage(html: string, platformId: string): Auction[] {
     if (type && !type.toLowerCase().includes('nekustam')) return
 
     const address = clean($link.text())
-    const thumbnailUrl = $tr.find('img.thumb').first().attr('src') ?? null
+    const thumbSrc = $tr.find('img.thumb').first().attr('src') ?? null
+    const thumbnailUrl = thumbSrc?.includes('thumb-placeholder') ? null : thumbSrc
 
     const numberCells = $tr.find('td.number')
     const valuationCell = numberCells.filter((_, el) => !$(el).hasClass('__start_price')).first()

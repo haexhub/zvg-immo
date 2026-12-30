@@ -126,7 +126,8 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
     let preloadedSummaries: Map<string, StoredAuctionSummary> | undefined
     let result: Awaited<ReturnType<typeof crawlAll>>
     if (scopedRetry) {
-      const scoped = await loadScopedRetryResult(opts.identities!, capturedAt)
+      const scoped = await loadScopedRetryResult(opts.identities!, capturedAt, signal)
+      for (const i of scoped.skipped) pushRunError('enrich_item', `Enrich ${i.platform}:${i.externalId}: kein archivierter Listenstand`, i)
       result = scoped.result
       preloadedSummaries = scoped.summaries
     } else {

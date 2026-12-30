@@ -82,6 +82,8 @@ export function filterImages(
   const cfg = { ...DEFAULT_FILTER, ...opts }
   return items.filter((it, index) => {
     if (it.type !== 'image' || isScanForeground(it, items[index + 1])) return false
+    // 1-bit rasters are scanned text or line art, never a photo.
+    if (it.bpc === 1) return false
     if (it.width < cfg.minWidth || it.height < cfg.minHeight) return false
     const aspect = Math.max(it.width / it.height, it.height / it.width)
     if (aspect > cfg.maxAspectRatio) return false

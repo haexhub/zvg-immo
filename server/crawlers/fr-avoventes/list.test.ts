@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchAllListings, parseDetailPage } from './list'
 
+const { writes } = vi.hoisted(() => ({ writes: [] as string[] }))
+vi.mock('~/server/utils/fetch-archive', () => ({
+  archiveDetailCapture: vi.fn(async (_b: unknown, identity: { externalId: string }) => {
+    writes.push(`capture ${identity.externalId}`)
+  }),
+}))
+vi.mock('~/server/utils/auction-identity', () => ({
+  ensureAuctionIdentity: vi.fn(async (auctions: Array<{ externalId: string }>) => {
+    writes.push(...auctions.map((a) => `identity ${a.externalId}`))
+  }),
+}))
+
 /** Markup mirrors the live avoventes.fr detail pages. */
 const DETAIL_PAGE = `
 <ul id="lightSliderDetails" class="lightGallery bg-light">
@@ -107,6 +119,17 @@ describe('parseDetailPage', () => {
 
 describe('fetchAllListings', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('creates the auction identity before archiving its detail page (foreign key)', async () => {
+    const card = `<div data-link="https://avoventes.fr/enchere/maison-a-sete">
+      <span class="badge">Vente aux enchères</span></div>`
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      new Response(url.includes('/enchere/') ? DETAIL_PAGE : card)))
+
+    await fetchAllListings('fr-avoventes')
+
+    expect(writes).toEqual(['identity maison-a-sete', 'capture maison-a-sete'])
+  })
 
   it('is incomplete when the page parses to no cards at all', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<html><body>Maintenance</body></html>')))

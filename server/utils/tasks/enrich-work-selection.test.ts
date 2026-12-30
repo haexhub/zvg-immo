@@ -9,12 +9,15 @@ vi.mock('../auction-record', () => ({
   iterateAuctionRecords: vi.fn(),
   readAuctionRecordsByKeys: vi.fn(),
 }))
+vi.mock('../archived-auction', () => ({ readArchivedAuctionSnapshot: vi.fn(async () => null) }))
 vi.mock('../exchange-rate', () => ({ loadRatesOrPegged: vi.fn(async () => ({})) }))
 vi.mock('../verkehrswert-cache', () => ({
   cacheKey: (platform: string, externalId: string) => `${platform}:${externalId}`,
   readVerkehrswertCache: vi.fn(async () => ({})),
 }))
 
+const { readAuctionRecordsByKeys } = await import('../auction-record')
+const { readArchivedAuctionSnapshot } = await import('../archived-auction')
 const { loadScopedRetryResult, prepareEnrichWork, readStoredAuctionSummaries, summarizeRecord } = await import('./enrich-work-selection')
 
 function auction(overrides: Partial<Auction> = {}): Auction {
@@ -344,7 +347,7 @@ describe('stored auction summaries', () => {
   it('reads a scoped retry by key, not as a whole-table map', async () => {
     const { readAuctionRecordsByKeys } = await import('../auction-record')
     const a = auction({ externalId: '7' })
-    vi.mocked(readAuctionRecordsByKeys).mockResolvedValue(new Map([['dga-ag:7', recordWithPhotos(a, ['0.jpg'])]]))
+    vi.mocked(readAuctionRecordsByKeys).mockResolvedValue(new Map([['dga-ag:7', { ...recordWithPhotos(a, ['0.jpg']), detailsId: 1 }]]))
 
     const { result, summaries } = await loadScopedRetryResult([{ platform: 'dga-ag', externalId: '7' }], '2026-10-17T00:00:00.000Z')
 
@@ -354,6 +357,46 @@ describe('stored auction summaries', () => {
     expect(result.countries).toEqual(['de'])
     expect(result.platformsSucceeded).toEqual([])
     expect(summaries.get('dga-ag:7')?.photoCount).toBe(1)
+  })
+})
+
+describe('loadScopedRetryResult without stored details', () => {
+  it('takes list price and address from the archived crawl snapshot', async () => {
+    const identity = auction({ externalId: '8', title: 'Haus' })
+    vi.mocked(readAuctionRecordsByKeys).mockResolvedValue(
+      new Map([['dga-ag:8', { ...recordWithPhotos({ ...identity, lat: 51, lng: 13 }, []), detailsId: null }]]),
+    )
+    vi.mocked(readArchivedAuctionSnapshot).mockResolvedValueOnce(
+      auction({ externalId: '8', address: 'Hauptstr. 1', startingBid: 1000 }),
+    )
+
+    const { result } = await loadScopedRetryResult([{ platform: 'dga-ag', externalId: '8' }], '2026-10-17T00:00:00.000Z')
+
+    expect(result.auctions[0]).toMatchObject({ address: 'Hauptstr. 1', startingBid: 1000, lat: 51, lng: 13 })
+  })
+})
+
+describe('loadScopedRetryResult without an archived snapshot', () => {
+  it('leaves the auction out instead of writing a blank first version', async () => {
+    vi.mocked(readAuctionRecordsByKeys).mockResolvedValue(
+      new Map([['dga-ag:9', { ...recordWithPhotos(auction({ externalId: '9' }), []), detailsId: null }]]),
+    )
+
+    const { result, skipped } = await loadScopedRetryResult([{ platform: 'dga-ag', externalId: '9' }], '2026-10-17T00:00:00.000Z')
+
+    expect(result.auctions).toEqual([])
+    expect(skipped).toEqual([{ platform: 'dga-ag', externalId: '9' }])
+  })
+
+  it('stops reading snapshots once the run is aborted', async () => {
+    vi.mocked(readAuctionRecordsByKeys).mockResolvedValue(
+      new Map([['dga-ag:9', { ...recordWithPhotos(auction({ externalId: '9' }), []), detailsId: null }]]),
+    )
+    const controller = new AbortController()
+    controller.abort(new Error('abgebrochen'))
+
+    await expect(loadScopedRetryResult([{ platform: 'dga-ag', externalId: '9' }], '2026-10-17T00:00:00.000Z', controller.signal))
+      .rejects.toThrow('abgebrochen')
   })
 })
 

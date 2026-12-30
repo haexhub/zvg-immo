@@ -3,6 +3,9 @@ import type { Auction, CrawlResult } from '~/types/auction'
 import { MULTI_PLATFORM } from '~/lib/auction-constants'
 import { platforms } from '~/server/crawlers/registry'
 import { iterateAuctionRecords, readAuctionRecordsByKeys, type AuctionRecord } from '~/server/utils/auction-record'
+import { readArchivedAuctionSnapshot } from '~/server/utils/archived-auction'
+import { throwIfTaskAborted } from '~/server/utils/exclusive-task'
+import { runPool } from '~/server/utils/run-pool'
 import type { StoredMarketValue } from '~/server/utils/exchange-rate'
 import { cacheKey, readVerkehrswertCache } from '~/server/utils/verkehrswert-cache'
 import { loadRatesOrPegged } from '~/server/utils/exchange-rate'
@@ -13,6 +16,8 @@ import type { readLatestArtifactVersions } from '~/server/utils/artifact-version
 import { detailParserOutdated } from './detail-parser-epochs'
 import type { EnrichOptions } from './enrich-worker'
 
+// Snapshot reads in flight for a scoped run; leaves room in the DB pool.
+const SNAPSHOT_CONCURRENCY = 4
 const MAX_PHOTO_FAILURES = 3
 const PHOTO_FAILURE_RETRY_COOLDOWN_HOURS = 24
 // Bumping this re-mines every current auction's photos once. 7: cover-page
@@ -60,9 +65,28 @@ export async function readStoredAuctionSummaries(country?: string): Promise<Map<
 export async function loadScopedRetryResult(
   identities: { platform: string; externalId: string }[],
   capturedAt: string,
-): Promise<{ result: CrawlResult & { errors: [] }; summaries: Map<string, StoredAuctionSummary> }> {
+  signal?: AbortSignal,
+): Promise<{
+  result: CrawlResult & { errors: [] }
+  summaries: Map<string, StoredAuctionSummary>
+  /** Without details and without an archived snapshot: only a crawl can fill these. */
+  skipped: { platform: string; externalId: string }[]
+}> {
   const records = await readAuctionRecordsByKeys(identities)
-  const auctions = [...records.values()].map((r) => r.auction)
+  // Without a details row every crawl-owned field of the record is empty, and
+  // writing that would become a blank first version (see reprocess-persist.ts).
+  const auctions: Auction[] = []
+  const skipped: { platform: string; externalId: string }[] = []
+  await runPool([...records.values()], SNAPSHOT_CONCURRENCY, async ({ auction, detailsId }) => {
+    throwIfTaskAborted(signal)
+    if (detailsId != null) {
+      auctions.push(auction)
+      return
+    }
+    const archived = await readArchivedAuctionSnapshot(auction.platform, auction.externalId)
+    if (archived) auctions.push({ ...archived, lat: auction.lat, lng: auction.lng })
+    else skipped.push({ platform: auction.platform, externalId: auction.externalId })
+  })
   return {
     summaries: new Map([...records].map(([key, record]) => [key, summarizeRecord(record)])),
     result: {
@@ -73,6 +97,7 @@ export async function loadScopedRetryResult(
       platformsSucceeded: [],
       regions: [], fetchedAt: capturedAt, totalReported: null, auctions, errors: [],
     },
+    skipped,
   }
 }
 

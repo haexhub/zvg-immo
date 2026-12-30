@@ -2,7 +2,7 @@ import type { Auction, CrawlResult } from '~/types/auction'
 import type { CrawlOptions, PlatformCrawler } from '../types'
 import { AT_BASE, AT_REGIONS, AT_REGION_NAMES, COUNTRY } from './constants'
 import { buildSearchUrl, fetchListHtml, parseListingHtml } from './list'
-import { enrichInBatches, type DetailInfo } from './detail'
+import { enrichInBatches, fetchDetail, type DetailInfo } from './detail'
 
 const PLATFORM_ID = 'at-edikte'
 
@@ -17,6 +17,7 @@ type AuctionDetailFields = Pick<
   | 'address'
   | 'marketValueEur'
   | 'marketValueText'
+  | 'startingBid'
   | 'description'
   | 'attachments'
   | 'pdfUrl'
@@ -33,6 +34,7 @@ function applyDetail(auction: AuctionDetailFields, info: DetailInfo): void {
   if (info.address) auction.address = info.address
   if (info.schaetzwertEur != null) auction.marketValueEur = info.schaetzwertEur
   if (info.schaetzwertText) auction.marketValueText = info.schaetzwertText
+  if (info.ausrufpreisEur != null) auction.startingBid = info.ausrufpreisEur
   if (info.sourceLivingAreaSqm != null) auction.sourceLivingAreaSqm = info.sourceLivingAreaSqm
   if (info.sourceLandAreaSqm != null) auction.sourceLandAreaSqm = info.sourceLandAreaSqm
   if (info.description) auction.description = info.description
@@ -52,6 +54,19 @@ async function enrichOne(auction: Auction): Promise<void> {
   if (r.errors > 0) throw new Error('at-edikte detail fetch failed', { cause: r.firstError })
 }
 
+/** A postponed "Meistbotsverteilung" shows in the list as a plain
+ *  "Verschiebung", so only the detail page tells it from an auction. A failed
+ *  fetch keeps the row. */
+async function dropPostponedDistributions(auctions: Auction[]): Promise<Auction[]> {
+  const kept: Auction[] = []
+  for (const auction of auctions) {
+    const postponed = auction.auctionDateText?.startsWith('Verschiebung') && auction.detailUrlUpstream
+    const info = postponed ? await fetchDetail(auction.detailUrlUpstream!).catch(() => null) : null
+    if (!info?.isDistribution) kept.push(auction)
+  }
+  return kept
+}
+
 async function crawl(opts: CrawlOptions): Promise<CrawlResult> {
   const regionCode = opts.region.toLowerCase()
   const regionName = AT_REGION_NAMES[regionCode]
@@ -66,7 +81,11 @@ async function crawl(opts: CrawlOptions): Promise<CrawlResult> {
 
   const url = buildSearchUrl(regionCode, dateFrom, dateTo)
   const html = await fetchListHtml(url)
-  const { totalReported, auctions } = parseListingHtml(html, regionCode, PLATFORM_ID)
+  const listed = parseListingHtml(html, regionCode, PLATFORM_ID)
+  const auctions = await dropPostponedDistributions(listed.auctions)
+  const totalReported = listed.totalReported == null
+    ? null
+    : listed.totalReported - (listed.auctions.length - auctions.length)
 
   if (enrichDetails && auctions.length > 0) {
     const result = await enrichInBatches(auctions, applyDetail)
