@@ -1,8 +1,12 @@
-import { fetch } from 'undici'
+import { fetch as undiciFetch } from 'undici'
+import { hostLimiter } from '~/server/utils/host-limiter'
 import type { Auction } from '~/types/auction'
 import { PT_BASE, LIST_PATH, MAP_PATH, COUNTRY, UA, REAL_ESTATE_TIPO_ID, PAGE_SIZE } from './constants'
 import { clean, parsePtDateTime, parsePtPrice, formatPtPrice } from './text'
 import { eLeiloesAgent } from './agent'
+
+// Node's global fetch is wrapped by the server plugin; undici's needs it here.
+const fetch = hostLimiter.wrap(undiciFetch)
 
 interface PtEvento {
   id: number
