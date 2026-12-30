@@ -142,7 +142,7 @@ kürzer). `no_bid` nur mit Beleg der Quelle, nie aus einem leeren Feld.
 Der Task `results` (alle 3 h, `server/utils/tasks/results-run.ts`, unterliegt dem
 Automatik-Schalter für Crawls und pausierten Ländern) speichert in `auction_results`.
 `fetchResult` wirft, wenn die Seite keine Losseite ist: ein Fehler zählt nicht als Versuch,
-die Auktion rückt 24 h nach hinten. Zeilen ohne `outcome` werden nie angezeigt.
+die Auktion rückt 24 h nach hinten, nach 14 Fehlern in Folge endet sie als `unknown`. Zeilen ohne `outcome` werden nie angezeigt.
 
 ## Abfragen an Portale und Datendienste
 

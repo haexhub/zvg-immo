@@ -20,7 +20,7 @@ const NOW = new Date('2026-12-30T12:00:00.000Z')
 const pending: FetchedResult = { state: 'pending' }
 const sold: FetchedResult = { state: 'final', outcome: 'sold', price: 2340.5, currency: 'EUR', rental: false }
 
-let rows: Record<string, Array<{ external_id: string; detail_url_upstream: string; attempts: number }>>
+let rows: Record<string, Array<{ external_id: string; detail_url_upstream: string; attempts: number; failures: number }>>
 let writes: Array<{ sql: string; params: unknown[] }>
 const query = vi.fn(async (sql: string, params: unknown[]) => {
   if (sql.trimStart().startsWith('SELECT')) return { rows: rows[params[0] as string] ?? [] }
@@ -28,7 +28,7 @@ const query = vi.fn(async (sql: string, params: unknown[]) => {
   return { rows: [] }
 })
 
-const candidate = (id: string, attempts = 0) => ({ external_id: id, detail_url_upstream: `https://x.test/${id}`, attempts })
+const candidate = (id: string, attempts = 0, failures = 0) => ({ external_id: id, detail_url_upstream: `https://x.test/${id}`, attempts, failures })
 const run = (signal = new AbortController().signal) => runResults(signal)
 
 beforeEach(() => {
@@ -71,12 +71,14 @@ describe('runResults', () => {
   it('stores a final result with its price, currency and rental flag', async () => {
     const fetchResult = vi.fn(async () => sold)
     registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult })
-    rows['lt-x'] = [candidate('1', 2)]
+    rows['lt-x'] = [candidate('1', 2, 13)]
 
     await run()
 
     expect(fetchResult).toHaveBeenCalledWith({ externalId: '1', detailUrl: 'https://x.test/1' })
     expect(writes).toHaveLength(1)
+    // The trailing literal resets the consecutive failures.
+    expect(writes[0]!.sql).toContain('failures = 0')
     expect(writes[0]!.params).toEqual(['lt-x', '1', 'sold', 2340.5, 'EUR', false, 3, NOW, null])
   })
 
@@ -100,12 +102,24 @@ describe('runResults', () => {
     const { result } = await run()
 
     const [failed, ok] = writes
-    expect(failed!.sql).toContain('VALUES ($1, $2, 0, $3, $4)')
-    // Only the next check moves on an existing row: no try, outcome or check date.
-    expect(failed!.sql).toMatch(/DO UPDATE SET next_check_at = EXCLUDED\.next_check_at$/)
-    expect(failed!.params).toEqual(['lt-x', 'gone', NOW, new Date('2026-12-31T12:00:00.000Z')])
+    // A new row starts with 0 tries; an existing one keeps its count.
+    expect(failed!.sql).toContain('VALUES ($1, $2, $3, 0, $4, $5, $6)')
+    expect(failed!.sql).not.toMatch(/attempts\s*=/)
+    expect(failed!.params).toEqual(['lt-x', 'gone', null, 1, NOW, new Date('2026-12-31T12:00:00.000Z')])
     expect(ok!.params[1]).toBe('2')
     expect(result).toEqual({ checked: 1, failed: 1 })
+  })
+
+  it.each([
+    [12, null, new Date('2026-12-31T12:00:00.000Z')],
+    [13, 'unknown', null],
+  ])('after %i earlier failures stores outcome %s', async (failures, outcome, nextCheckAt) => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => { throw new Error('HTTP 404') } })
+    rows['lt-x'] = [candidate('gone', 0, failures)]
+
+    await run()
+
+    expect(writes[0]!.params).toEqual(['lt-x', 'gone', outcome, failures + 1, NOW, nextCheckAt])
   })
 
   it('leaves the rest of a rate-limiting platform alone, without writing', async () => {

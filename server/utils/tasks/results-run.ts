@@ -11,6 +11,8 @@ const RETRY_HOURS = [6, 24, 72, 168, 336]
 // A failed fetch says nothing about the outcome, so it costs no try. It only
 // steps out of the queue, or lots the portal removed would block the rest.
 const ERROR_RETRY_HOURS = 24
+// A page that fails this often in a row (about two weeks) is not coming back.
+const MAX_FAILURES = 14
 export const RESULTS_PER_RUN = 200
 
 const hoursAfter = (now: Date, hours: number) => new Date(now.getTime() + hours * 3_600_000)
@@ -32,6 +34,7 @@ interface Candidate {
   external_id: string
   detail_url_upstream: string
   attempts: number
+  failures: number
 }
 
 /** Ended auctions of one platform that are due for a look. Cancelled ones stay
@@ -39,7 +42,8 @@ interface Candidate {
  *  margin covers time zones and extended bidding. */
 async function findCandidates(db: Pool, platform: string): Promise<Candidate[]> {
   const { rows } = await db.query<Candidate>(
-    `SELECT a.external_id, fs.detail_url_upstream, COALESCE(r.attempts, 0) AS attempts
+    `SELECT a.external_id, fs.detail_url_upstream, COALESCE(r.attempts, 0) AS attempts,
+            COALESCE(r.failures, 0) AS failures
        FROM auctions a
        JOIN auction_fetch_state fs ON fs.platform = a.platform AND fs.external_id = a.external_id
        LEFT JOIN auction_results r ON r.platform = a.platform AND r.external_id = a.external_id
@@ -62,20 +66,22 @@ async function storeResult(db: Pool, platform: string, externalId: string, resul
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (platform, external_id) DO UPDATE SET
        outcome = EXCLUDED.outcome, price = EXCLUDED.price, currency = EXCLUDED.currency, rental = EXCLUDED.rental,
-       attempts = EXCLUDED.attempts, checked_at = EXCLUDED.checked_at, next_check_at = EXCLUDED.next_check_at`,
+       attempts = EXCLUDED.attempts, failures = 0, checked_at = EXCLUDED.checked_at, next_check_at = EXCLUDED.next_check_at`,
     [platform, externalId, step.outcome, step.price, step.currency, step.rental, attempts, now, step.nextCheckAt],
   )
 }
 
-/** A row without an outcome is never shown, so its checked_at is only filled
- *  because the column requires it. */
-async function postpone(db: Pool, platform: string, externalId: string): Promise<void> {
+/** Records the `failures`th failed fetch in a row. A row without an outcome is
+ *  never shown; after MAX_FAILURES it ends as 'unknown'. */
+async function postpone(db: Pool, platform: string, externalId: string, failures: number): Promise<void> {
   const now = new Date()
+  const giveUp = failures >= MAX_FAILURES
   await db.query(
-    `INSERT INTO auction_results (platform, external_id, attempts, checked_at, next_check_at)
-     VALUES ($1, $2, 0, $3, $4)
-     ON CONFLICT (platform, external_id) DO UPDATE SET next_check_at = EXCLUDED.next_check_at`,
-    [platform, externalId, now, hoursAfter(now, ERROR_RETRY_HOURS)],
+    `INSERT INTO auction_results (platform, external_id, outcome, attempts, failures, checked_at, next_check_at)
+     VALUES ($1, $2, $3, 0, $4, $5, $6)
+     ON CONFLICT (platform, external_id) DO UPDATE SET
+       outcome = EXCLUDED.outcome, failures = EXCLUDED.failures, checked_at = EXCLUDED.checked_at, next_check_at = EXCLUDED.next_check_at`,
+    [platform, externalId, giveUp ? 'unknown' : null, failures, now, giveUp ? null : hoursAfter(now, ERROR_RETRY_HOURS)],
   )
 }
 
@@ -92,7 +98,7 @@ async function runPlatform(db: Pool, crawler: PlatformCrawler, signal: AbortSign
       console.warn(`[results] ${crawler.id}/${externalId}: ${(err as Error).message}`)
       // The portal wants no more requests: that is not about this auction.
       if (isSourceRateLimited(err)) break
-      await postpone(db, crawler.id, externalId)
+      await postpone(db, crawler.id, externalId, candidate.failures + 1)
       failed++
       continue
     }

@@ -1,5 +1,5 @@
 {
-  "id": "9c53de06-1391-4aeb-97f1-b4ca6e969a4e",
+  "id": "c86ce13a-44cd-42b3-8c15-91280a500937",
   "prevId": "5c231023-c70d-402c-aed5-9bf0f868fa5b",
   "version": "7",
   "dialect": "postgresql",
@@ -2586,6 +2586,13 @@
         },
         "attempts": {
           "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "failures": {
+          "name": "failures",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

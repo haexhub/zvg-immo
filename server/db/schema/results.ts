@@ -11,6 +11,8 @@ export const auctionResults = pgTable('auction_results', {
   currency: text('currency'),
   rental: boolean('rental').notNull().default(false),
   attempts: integer('attempts').notNull().default(0),
+  // Failed fetches in a row; they cost no attempt.
+  failures: integer('failures').notNull().default(0),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
   nextCheckAt: timestamp('next_check_at', { withTimezone: true }),
 }, (table) => [

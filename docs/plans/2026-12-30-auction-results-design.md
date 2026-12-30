@@ -40,7 +40,9 @@ Crawl und KI-Lauf das Ergebnis nicht überschreiben. `outcome = NULL` heißt „
 Crawler bieten optional `fetchResult`. Der geplante Task `results` wählt beendete Auktionen
 ohne Ergebnis, ruft die gespeicherte Detailseite ab und speichert das Ergebnis. Offene
 Ergebnisse werden nach 6 h, 1 d, 3 d, 7 d und 14 d erneut geprüft; der sechste erfolglose
-Versuch setzt `unknown`. Abruffehler zählen nicht als Versuch. Bereits gespeicherte
+Versuch setzt `unknown`. Abruffehler zählen nicht als Versuch: die Auktion rückt 24 h nach
+hinten, und nach 14 Fehlern in Folge (etwa zwei Wochen) wird `unknown` gespeichert. Ein
+gelungener Abruf setzt die Fehlerzahl zurück; eine Ratenbegrenzung schreibt nichts. Bereits gespeicherte
 abgelaufene Auktionen werden so mit nachgeholt. Die Drosselung je Portal gilt weiter.
 
 Verworfen: Einbau in Enrich. Enrich ist auf laufende Angebote ausgelegt.
