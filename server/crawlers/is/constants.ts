@@ -15,6 +15,12 @@ export const GRAPHQL_URL = `${IS_BASE}/api/graphql`
 export const AUCTIONS_QUERY =
   'query{getSyslumennAuctions{office location auctionType lotType lotName lotId lotItems auctionDate auctionTime petitioners respondent publishText auctionTakesPlaceAt}}'
 
+/** Daily-updated CSV of HMS's purchase register, keyed by the property number
+ *  that the auction feed calls `lotId`. Published for reuse with attribution:
+ *  https://hms.is/gogn-og-maelabord/grunngogntilnidurhals/kaupskra-fasteigna */
+export const REGISTER_URL =
+  'https://frs3o1zldvgn.objectstorage.eu-frankfurt-1.oci.customer-oci.com/n/frs3o1zldvgn/b/public_data_for_download/o/kaupskra.csv'
+
 /** The commissioners aggregate nationwide behind a single feed — no per-office
  *  split needed. */
 export const IS_REGIONS: readonly RegionInfo[] = [

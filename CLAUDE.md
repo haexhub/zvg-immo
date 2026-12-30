@@ -113,6 +113,10 @@ Fotos, die eine Quelle als `data:`-URL einbettet (`pl-komornik`), dienen nur der
 
 `certs/missing-intermediates.pem` (`NODE_EXTRA_CA_CERTS` im Dockerfile) ergänzt Zertifikate, die `e-arveres.mnv.hu` und `e-leiloes.pt` nicht mitsenden. Lokal ohne diese Variable scheitern Abrufe von `hu-mnv` und `pt-eleiloes`.
 
+## Island: Objektdaten aus dem HMS-Kaufregister
+
+Der Feed von island.is nennt weder Preis noch Fläche oder Fotos. `is-syslumenn` streamt deshalb bei jedem Crawl die Kaufpreisdatei von HMS (`server/crawlers/is/register.ts`, ~50 MB, `lotId` = `FASTNUM`, nur schon einmal verkaufte Objekte) und ergänzt Objektart, Fläche, Baujahr und den amtlichen Grundstückswert. Der Wert steht nur in der Beschreibung, nie als Marktwert. Ist die Datei nicht ladbar, läuft der Crawl ohne diese Angaben weiter.
+
 ## Marktwert bei Startpreis-Plattformen
 
 `agi`, `bg-bcpea`, `bg-zapori`, `dga-ag`, `ee-oksjonikeskus`, `fi-huutokaupat`, `fr-avoventes`, `fr-licitor`, `gr-eauction24` und `lt-eaukcionai` (`LIST_PRICE_ONLY_PLATFORMS`) veröffentlichen nur den Startpreis: der Crawler setzt `startingBid`, nie einen Marktwert. Der Marktwert kommt allein aus dem Gutachten (LLM, `list-price-market-value.ts`); ohne Verkehrswert bleibt er leer. Ältere Zeilen mit Startpreis als Marktwert werden beim Lesen bereinigt; die direkten SQL-Lesepfade (Suche, Liste der Daten-API) zeigen sie korrekt erst nach dem nächsten Crawl.
