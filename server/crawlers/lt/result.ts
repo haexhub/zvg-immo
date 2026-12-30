@@ -17,7 +17,10 @@ export function parseLtResult(html: string): FetchedResult {
   // amount from its own element. Unlike parseLtPrice (list prices) this keeps
   // the cents, so an offer of a few cents never turns into "nobody bid".
   const amount = (label: string) => {
-    const text = value(label).find('#maxBid').text().replace(/\s|Eur/g, '')
+    const element = value(label).find('#maxBid')
+    // Thrown: a rebuilt page must not use up the tries and end as 'unknown'.
+    if (element.length === 0) throw new Error(`eaukcionai.lt result: no amount for "${label}"`)
+    const text = element.text().replace(/\s|Eur/g, '')
     return /^\d+([.,]\d+)?$/.test(text) ? Number(text.replace(',', '.')) : null
   }
   const final = (outcome: 'sold' | 'awarded' | 'bid_not_sold' | 'no_bid' | 'cancelled', price: number | null) =>

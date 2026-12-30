@@ -14,8 +14,12 @@ export async function readAuctionResult(platform: string, externalId: string): P
     incl_extras: boolean
     checked_at: Date
   }>(
-    `SELECT outcome, price, currency, rental, incl_extras, checked_at FROM auction_results
-      WHERE platform = $1 AND external_id = $2 AND outcome IS NOT NULL`,
+    // A date moved past the last look means the auction was set up again.
+    `SELECT r.outcome, r.price, r.currency, r.rental, r.incl_extras, r.checked_at
+       FROM auction_results r
+       JOIN auctions a ON a.platform = r.platform AND a.external_id = r.external_id
+      WHERE r.platform = $1 AND r.external_id = $2 AND r.outcome IS NOT NULL
+        AND (a.auction_date_iso IS NULL OR a.auction_date_iso <= r.checked_at)`,
     [platform, externalId],
   )
   const row = rows[0]

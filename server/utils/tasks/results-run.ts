@@ -41,18 +41,20 @@ interface Candidate {
 
 /** Ended auctions of one platform that are due for a look. Cancelled ones stay
  *  in: their page is the evidence for the outcome 'cancelled'. The day of
- *  margin covers time zones and extended bidding. */
+ *  margin covers time zones and extended bidding. An auction moved to a date
+ *  after its last look starts over. */
 async function findCandidates(db: Pool, platform: string): Promise<Candidate[]> {
   const { rows } = await db.query<Candidate>(
-    `SELECT a.external_id, fs.detail_url_upstream, COALESCE(r.attempts, 0) AS attempts,
-            COALESCE(r.failures, 0) AS failures
+    `SELECT a.external_id, fs.detail_url_upstream,
+            CASE WHEN a.auction_date_iso > r.checked_at THEN 0 ELSE COALESCE(r.attempts, 0) END AS attempts,
+            CASE WHEN a.auction_date_iso > r.checked_at THEN 0 ELSE COALESCE(r.failures, 0) END AS failures
        FROM auctions a
        JOIN auction_fetch_state fs ON fs.platform = a.platform AND fs.external_id = a.external_id
        LEFT JOIN auction_results r ON r.platform = a.platform AND r.external_id = a.external_id
       WHERE a.platform = $1
         AND fs.detail_url_upstream IS NOT NULL
         AND a.auction_date_iso < now() - interval '1 day'
-        AND (r.platform IS NULL OR r.next_check_at <= now())
+        AND (r.platform IS NULL OR r.next_check_at <= now() OR a.auction_date_iso > r.checked_at)
       ORDER BY r.next_check_at ASC NULLS FIRST, a.auction_date_iso DESC
       LIMIT $2`,
     [platform, RESULTS_PER_RUN],

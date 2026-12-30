@@ -25,6 +25,8 @@ export function parseLvResult(html: string): FetchedResult {
   }
   if ($('.auction-finished-information').length === 0) return { state: 'pending' }
 
+  // Thrown: a rebuilt page must not use up the tries and end as 'unknown'.
+  if (row('Nosolītā cena').length === 0) throw new Error('izsoles.ta.gov.lv result: no price row')
   // Also labelled "Nosolītā cena (ar PVN)" or "(ar papildu maksājumiem)".
   const price = amount(value('Nosolītā cena'))
   if (price) {

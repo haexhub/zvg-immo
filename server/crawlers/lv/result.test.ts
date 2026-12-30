@@ -55,8 +55,8 @@ describe('parseLvResult', () => {
       .toEqual({ state: 'pending' })
   })
 
-  it('stays open without a price row', () => {
-    expect(parseLvResult(ended())).toEqual({ state: 'pending' })
+  it('fails on an ended lot without a price row', () => {
+    expect(() => parseLvResult(ended())).toThrow('no price row')
   })
 
   // The portal answers 200 with such a page for a lot that no longer exists.

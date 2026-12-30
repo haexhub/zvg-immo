@@ -58,7 +58,6 @@ describe('parseLtResult', () => {
     ['Neįvykęs', 'Didžiausia pasiūlyta kaina:', ''],
     ['Neįvykęs', 'Didžiausia pasiūlyta kaina:', '-'],
     ['Įvykęs', 'Kaina už kurią parduotas turtas:', ''],
-    ['Įvykęs', 'Didžiausia pasiūlyta kaina:', '0'],
   ])('never reads %s with %s "%s" as no bid or as a sale', (status, label, amount) => {
     expect(parseLtResult(block(status, label, amount))).toEqual({ state: 'pending' })
   })
@@ -72,8 +71,12 @@ describe('parseLtResult', () => {
   })
 
   it('never reads a missing price row as no bid', () => {
-    expect(parseLtResult('<ul><li><span class="left">Būsena:</span><span class="right"><span>Neįvykęs</span></span></li></ul>'))
-      .toEqual({ state: 'pending' })
+    expect(() => parseLtResult('<ul><li><span class="left">Būsena:</span><span class="right"><span>Neįvykęs</span></span></li></ul>'))
+      .toThrow('no amount')
+  })
+
+  it('does not take the offer row of a held auction for a sale', () => {
+    expect(() => parseLtResult(block('Įvykęs', 'Didžiausia pasiūlyta kaina:', '0'))).toThrow('no amount')
   })
 })
 

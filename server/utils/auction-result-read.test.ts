@@ -19,6 +19,8 @@ describe('readAuctionResult', () => {
     })
     // Rows still open, or only postponed after a failed fetch, are no result.
     expect(query.mock.calls[0]![0]).toContain('outcome IS NOT NULL')
+    // A result from before the auction's new date is no longer shown.
+    expect(query.mock.calls[0]![0]).toContain('a.auction_date_iso <= r.checked_at')
   })
 
   it('keeps a missing price null, not 0', async () => {

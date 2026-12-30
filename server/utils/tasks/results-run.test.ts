@@ -170,7 +170,9 @@ describe('runResults', () => {
 
     const [sql] = query.mock.calls[0]!
     expect(sql).toContain("a.auction_date_iso < now() - interval '1 day'")
-    expect(sql).toContain('r.platform IS NULL OR r.next_check_at <= now()')
+    expect(sql).toContain('r.platform IS NULL OR r.next_check_at <= now() OR a.auction_date_iso > r.checked_at')
+    // Set up again after the last look: the old tries do not count.
+    expect(sql).toContain('CASE WHEN a.auction_date_iso > r.checked_at THEN 0')
     // A withdrawn auction has a result too: 'cancelled'.
     expect(sql).not.toContain('a.cancelled')
   })
