@@ -183,7 +183,7 @@ export function parseLvResult(html: string): FetchedResult {
 
 **Files:** Create `server/utils/tasks/results-run.ts`, `results-run.test.ts`, `server/tasks/results.ts`; Modify `nuxt.config.ts` (`scheduledTasks`: `'45 */3 * * *': ['results']`).
 
-Tests first, with a stubbed `getPool` as in `server/utils/tasks/geocode-run` tests: (a) pending result increments `attempts` and schedules +6h, +1d, +3d, +7d, +14d; (b) sixth pending stores `unknown` and `next_check_at` NULL; (c) a final result stores outcome and price; (d) a thrown fetch changes nothing and the run continues; (e) abort signal stops the loop.
+Tests first, with a stubbed `getPool` as in `server/utils/tasks/geocode-run` tests: (a) pending result increments `attempts` and schedules +6h, +1d, +3d, +7d, +14d; (b) sixth pending stores `unknown` and `next_check_at` NULL; (c) a final result stores outcome, price, currency and `rental`; (d) a thrown fetch changes nothing and the run continues; (e) abort signal stops the loop.
 
 ```ts
 const RETRY_HOURS = [6, 24, 72, 168, 336]
@@ -191,12 +191,13 @@ export const RESULTS_PER_RUN = 200
 
 export function nextStep(result: FetchedResult, attempts: number, now: Date) {
   if (result.state === 'final') {
-    return { outcome: result.outcome, price: result.price, currency: result.currency, nextCheckAt: null }
+    const { outcome, price, currency, rental } = result
+    return { outcome, price, currency, rental, nextCheckAt: null }
   }
   const hours = RETRY_HOURS[attempts - 1]
   return hours === undefined
-    ? { outcome: 'unknown', price: null, currency: null, nextCheckAt: null }
-    : { outcome: null, price: null, currency: null, nextCheckAt: new Date(now.getTime() + hours * 3_600_000) }
+    ? { outcome: 'unknown', price: null, currency: null, rental: false, nextCheckAt: null }
+    : { outcome: null, price: null, currency: null, rental: false, nextCheckAt: new Date(now.getTime() + hours * 3_600_000) }
 }
 ```
 
@@ -215,7 +216,9 @@ SELECT a.external_id, fs.detail_url_upstream, COALESCE(r.attempts, 0) AS attempt
  LIMIT $2
 ```
 
-(The one-day margin covers time zones and extended bidding.) Upsert per auction on `(platform, external_id)` with `attempts + 1` and `checked_at = now()`. Catch per auction, `console.warn`, continue; skip the rest of a platform on `SourceRateLimitedError`.
+(The one-day margin covers time zones and extended bidding.) Upsert per auction on `(platform, external_id)`, including `rental`, with `attempts + 1` and `checked_at = now()`.
+
+The parsers also throw on a 200 page that is not a lot page (a removed lot). Such a lot gets no row, stays first in the `NULLS FIRST` order and is fetched on every run; keep it from crowding out the other candidates. Catch per auction, `console.warn`, continue; skip the rest of a platform on `SourceRateLimitedError`.
 
 `server/tasks/results.ts` mirrors `server/tasks/geocode.ts`: `isAutomaticCrawlingEnabled()` gate, `runExclusiveTask('results', ...)`. Commit `feat(results): fetch outcomes of ended auctions on a schedule`.
 
@@ -223,11 +226,11 @@ SELECT a.external_id, fs.detail_url_upstream, COALESCE(r.attempts, 0) AS attempt
 
 **Files:** Create `server/utils/auction-result-read.ts`, `components/Auction/ResultCard.vue`, `lib/auction-result.ts`, `lib/auction-result.test.ts`; Modify `server/api/auction/[platform]/[id].get.ts` (+ test), `pages/objekt/[platform]/[id].vue`, `i18n/locales/{de,en}.json`.
 
-1. `readAuctionResult(platform, id): Promise<AuctionResult | null>`: rows with `outcome IS NOT NULL`; no pool -> null.
+1. `readAuctionResult(platform, id): Promise<AuctionResult | null>`: rows with `outcome IS NOT NULL`, including `rental`; `price` is `numeric`, so convert it with `Number`; no pool -> null.
 2. API: add `result: AuctionResult | null` to `AuctionDetail`, read inside the existing `Promise.all` with the same `.catch` + warn pattern. API test: stored result is returned; read failure still answers 200.
-3. `lib/auction-result.ts`: `resultLabelKey(outcome) => \`objektDetail.result.${outcome}\``, `surchargePercent(price, startingBid)` (null unless both > 0); test both.
+3. `lib/auction-result.ts`: `resultLabelKey(outcome) => \`objektDetail.result.${outcome}\``, `surchargePercent(price, startingBid, rental)` (null unless both > 0, and null for rentals: the Latvian rent price can include PVN or NĪN, the start price does not); `resultLabelKey` takes `rental` too; test both.
 4. `ResultCard.vue` (props: `result`, `startingBid`, `detailUrl`): `DetailSectionCard` with label, amount via `formatNative` from `useAuctionDetailFormatters`, surcharge, check date, source link through `safeHref`. Place it above `AuctionDetailSummaryCard` in the page's `aside` when `a.result` is set (wrap both in a `div.space-y-6` that keeps `summaryEl`).
-5. Texts (de / en): title "Ergebnis"/"Result"; sold "Verkauft"/"Sold"; awarded "Zuschlag"/"Winning bid"; bid_not_sold "Höchstgebot, nicht verkauft"/"Highest bid, not sold"; no_bid "Niemand hat geboten"/"No bids"; cancelled "Auktion abgebrochen"/"Auction cancelled"; unknown "Ergebnis nicht veröffentlicht"/"Result not published".
+5. Texts (de / en): title "Ergebnis"/"Result"; sold "Verkauft"/"Sold"; awarded "Zuschlag"/"Winning bid"; bid_not_sold "Höchstgebot, nicht verkauft"/"Highest bid, not sold"; no_bid "Niemand hat geboten"/"No bids"; cancelled "Auktion abgebrochen"/"Auction cancelled"; unknown "Ergebnis nicht veröffentlicht"/"Result not published". With `rental`: awarded "Zuschlag (Miete)"/"Winning bid (rent)", bid_not_sold "Höchstes Mietgebot, nicht vergeben"/"Highest rent bid, not awarded"; the other outcomes keep their text.
 6. Verify in the running app (`pnpm dev`) with a seeded row. Commit `feat(results): show the outcome on the auction page`.
 
 ### Task 7: Make the rule stick
