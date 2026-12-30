@@ -83,12 +83,6 @@ ist vor dem Ausrollen zu bestätigen.
 - Anhänge aus FINAs „Javna objava“.
 - Andere Verkaufsgegenstände als Immobilien.
 
-## Vor dem Plan zu klären
+## Offene Punkte
 
-- 29 von 583 laufenden kroatischen Immobilien fanden in den JSON-Listen keinen `uuid`.
-  Ursache bestimmen.
-- Bedeutet `0,00 EUR` laut FINA-Handbuch sicher „kein Gebot“? Wie werden unterbrochene oder
-  verschobene Versteigerungen vermerkt?
-- Paginierung der slowakischen Suche und Menge der Immobilien darin.
-- Aufbau der slowakischen Ergebnismeldung und der PDFs (OCR-Qualität, LLM-Kosten).
-- Erkennen Regel-Extraktion und Geocoding Kroatisch und Slowakisch ausreichend?
+Stand der Vorabklärung und verbleibende Fragen: [plan.md](plan.md).
