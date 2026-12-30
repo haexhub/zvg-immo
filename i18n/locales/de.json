@@ -13,6 +13,11 @@
     "searchTitle": "Zwangsversteigerungen suchen — ImmoHammer",
     "searchDescription": "Durchsuche aktuelle Zwangsversteigerungen europaweit nach Ort, Preis, Objektart und Umgebung."
   },
+  "legal": {
+    "imprint": "Impressum",
+    "privacy": "Datenschutz",
+    "controller": "Verantwortlich"
+  },
   "nav": {
     "brand": "ImmoHammer",
     "menu": "Menü"

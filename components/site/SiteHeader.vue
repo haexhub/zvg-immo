@@ -87,6 +87,7 @@ onBeforeUnmount(() => {
             <div class="px-4 pt-4">
               <AuthStatus class="flex-col items-stretch gap-2 *:justify-center" />
             </div>
+            <SiteLegalLinks class="mt-auto justify-center p-4" />
           </ShadcnSheetContent>
         </ShadcnSheet>
       </div>

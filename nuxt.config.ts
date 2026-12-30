@@ -267,6 +267,10 @@ export default defineNuxtConfig({
       //   NUXT_PUBLIC_UMAMI_SRC=https://stats.example.org/script.js
       //   NUXT_PUBLIC_UMAMI_WEBSITE_ID=<from the Umami dashboard>
       umami: { src: '', websiteId: '' },
+      // Operator details for /impressum and /datenschutz; an empty name turns
+      // both off (composables/useLegalNotice.ts).
+      //   NUXT_PUBLIC_LEGAL_NAME=, _STREET=, _CITY=, _EMAIL=, _PHONE=
+      legal: { name: '', street: '', city: '', email: '', phone: '' },
       // Browser-side Supabase Auth (GoTrue via Kong). Empty → useAuth()'s
       // client is never created and the login/signup pages show a
       // "not configured" state instead of throwing.

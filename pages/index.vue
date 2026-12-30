@@ -123,6 +123,7 @@ const geoRails = computed(() => {
       </span>
       <span>{{ $t('landing.footer.tagline') }}</span>
       <span>{{ $t('landing.footer.legal') }}</span>
+      <SiteLegalLinks />
     </footer>
   </main>
 </template>

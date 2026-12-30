@@ -13,6 +13,11 @@
     "searchTitle": "Search foreclosure auctions — ImmoHammer",
     "searchDescription": "Search current foreclosure auctions across Europe by location, price, property type and surroundings."
   },
+  "legal": {
+    "imprint": "Legal notice",
+    "privacy": "Privacy",
+    "controller": "Controller"
+  },
   "nav": {
     "brand": "ImmoHammer",
     "menu": "Menu"
