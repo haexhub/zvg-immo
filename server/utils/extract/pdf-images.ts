@@ -15,6 +15,8 @@ import { promisify } from 'node:util'
 import { fetchPdfBuffer } from './pdf-text'
 import { imageContentHash } from './image-bytes'
 import { isPhotographic, isScanForeground } from './pdf-image-content'
+import { countImageWords, isNearGrey, TEXT_PAGE_WORDS } from './pdf-photo-text'
+import { ocrLanguages } from './pdf-ocr'
 import {
   findFragmentedImageClusters,
   imageKey,
@@ -116,7 +118,13 @@ export function dedupByHash<T extends { hash: string }>(items: readonly T[]): T[
 export interface ExtractPhotosOptions {
   destDir: string
   maxPhotos?: number
+  /** Country of the listing, for the language of the text page check. */
+  country?: string
 }
+
+/** From this many text pages that are also half of all judged pictures, the PDF
+ *  is a paper file, and its colourless rest is plans and forms. */
+const MIN_PAPER_FILE_PAGES = 5
 
 async function readImageLayout(
   inputPath: string,
@@ -183,9 +191,7 @@ function pageSizedKeys(layout: readonly PdfImagePageLayout[]): Set<string> {
 }
 
 /** Keys of cover-page and page-sized candidates and strip stacks that are a
- *  logo, letterhead or text sheet rather than a picture. Judged on raw pixels,
- *  which poppler writes without `-png`, one page at a time to bound the disk
- *  space a long scanned appraisal needs. */
+ *  logo, letterhead or text sheet rather than a picture. Judged on raw pixels. */
 async function nonPhotoImages(
   inputPath: string,
   workDir: string,
@@ -196,7 +202,28 @@ async function nonPhotoImages(
 ): Promise<Set<string>> {
   const rejected = new Set<string>()
   const judged = images.filter((i) => i.page === 1 || pageSized.has(imageKey(i.page, i.num)))
-  for (const page of new Set(judged.map((i) => i.page))) {
+  await forEachRawImage(inputPath, workDir, imageList, judged, (key, bytes) => {
+    if (!bytes || !isPhotographic(bytes)) rejected.add(key)
+  })
+  for (const [idx, cluster] of clusters.entries()) {
+    if (cluster.page !== 1 && !cluster.sliced) continue
+    const bytes = await renderImageCluster(inputPath, workDir, cluster, idx, 'ppm').catch(() => null)
+    if (!bytes || !isPhotographic(bytes)) rejected.add(imageKey(cluster.page, cluster.num))
+  }
+  return rejected
+}
+
+/** Hands over the raw pixels of each image, which poppler writes without
+ *  `-png`, one page at a time to bound the disk space a long scanned appraisal
+ *  needs. */
+async function forEachRawImage(
+  inputPath: string,
+  workDir: string,
+  imageList: readonly PdfImageInfo[],
+  images: readonly { page: number; num: number }[],
+  visit: (key: string, bytes: Buffer | null) => void,
+): Promise<void> {
+  for (const page of new Set(images.map((i) => i.page))) {
     const pageDir = await mkdtemp(join(workDir, 'raw-'))
     await exec('pdfimages', ['-f', String(page), '-l', String(page), '-p', inputPath, join(pageDir, 'raw')], {
       timeout: 60_000,
@@ -208,20 +235,14 @@ async function nonPhotoImages(
     // A run over one page numbers its files from 0, in the order of the list.
     const onPage = imageList.filter((i) => i.page === page)
     const files = await readdir(pageDir)
-    for (const info of judged.filter((i) => i.page === page)) {
+    for (const info of images.filter((i) => i.page === page)) {
       const index = onPage.findIndex((i) => i.num === info.num)
       const file = files.find((f) => new RegExp(`^raw-0*${page}-0*${index}\\.p[pb]m$`).test(f))
       const bytes = file ? await readFile(join(pageDir, file)).catch(() => null) : null
-      if (!bytes || !isPhotographic(bytes)) rejected.add(imageKey(info.page, info.num))
+      visit(imageKey(info.page, info.num), bytes)
     }
     await rm(pageDir, { recursive: true, force: true })
   }
-  for (const [idx, cluster] of clusters.entries()) {
-    if (cluster.page !== 1 && !cluster.sliced) continue
-    const bytes = await renderImageCluster(inputPath, workDir, cluster, idx, 'ppm').catch(() => null)
-    if (!bytes || !isPhotographic(bytes)) rejected.add(imageKey(cluster.page, cluster.num))
-  }
-  return rejected
 }
 
 /**
@@ -324,7 +345,10 @@ export async function extractPdfPhotos(
       return a.page - b.page || a.num - b.num
     })
     const maxPhotos = opts.maxPhotos ?? Number.POSITIVE_INFINITY
-    const withBytes: { file: string; bytes: Buffer; hash: string }[] = []
+    const languages = ocrLanguages(opts.country)
+    const withBytes: { file: string; bytes: Buffer; hash: string; page: number; num: number; cluster?: PdfImageCluster }[] = []
+    let judgedForText = 0
+    let textPages = 0
     const seenHashes = new Set<string>()
     let clusterIndex = 0
     for (const entry of sorted) {
@@ -341,10 +365,34 @@ export async function extractPdfPhotos(
         bytes = await readFile(join(workDir, file))
       }
       const hash = imageContentHash(bytes)
+      // Rendered clusters lie in the work dir under another name.
+      const path = join(workDir, file)
+      if (entry.kind === 'cluster') await writeFile(path, bytes)
+      const words = await countImageWords(path, languages, hash)
+      if (words != null) judgedForText++
+      if (words != null && words >= TEXT_PAGE_WORDS) {
+        textPages++
+        continue
+      }
       seenHashes.add(hash)
-      withBytes.push({ file, bytes, hash })
+      withBytes.push({
+        file, bytes, hash,
+        page: entry.page,
+        num: entry.num,
+        cluster: entry.kind === 'cluster' ? entry.cluster : undefined,
+      })
     }
-    const deduped = dedupByHash(withBytes).slice(0, maxPhotos)
+    const grey = new Set<string>()
+    if (textPages >= MIN_PAPER_FILE_PAGES && textPages * 2 >= judgedForText) {
+      const mark = (key: string, pixels: Buffer | null) => {
+        if (pixels && isNearGrey(pixels)) grey.add(key)
+      }
+      await forEachRawImage(inputPath, workDir, imageList, withBytes.filter((e) => !e.cluster), mark)
+      for (const [idx, { cluster, page, num }] of withBytes.entries()) {
+        if (cluster) mark(imageKey(page, num), await renderImageCluster(inputPath, workDir, cluster, idx, 'ppm').catch(() => null))
+      }
+    }
+    const deduped = dedupByHash(withBytes.filter((e) => !grey.has(imageKey(e.page, e.num)))).slice(0, maxPhotos)
     if (deduped.length === 0) return []
 
     await mkdir(opts.destDir, { recursive: true })

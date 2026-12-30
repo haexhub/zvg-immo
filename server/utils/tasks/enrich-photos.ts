@@ -113,6 +113,7 @@ export async function processEnrichPhotos(
       const documentPhotos = await extractDocumentPhotos(a.attachments, {
         destDir,
         onFetchFailure,
+        country: a.country,
         // Crops only repeat a gallery in lower quality, also one the source
         // lists but could not deliver this time.
         cropPages: photos.length === 0 && nativeFotoUrls.length === 0,

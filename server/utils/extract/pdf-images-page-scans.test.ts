@@ -1,23 +1,31 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { extractPdfPhotos } from './pdf-images'
+import { countImageWords } from './pdf-photo-text'
 import { fetchPdfBuffer } from './pdf-text'
 
 vi.mock('./pdf-text', () => ({ fetchPdfBuffer: vi.fn() }))
+// tesseract is only in the app image.
+vi.mock('./pdf-photo-text', async (original) => ({
+  ...(await original<typeof import('./pdf-photo-text')>()),
+  countImageWords: vi.fn(async () => null),
+}))
 
-interface Picture { width: number; height: number; sheet: boolean; box: [number, number, number, number] }
+interface Picture { width: number; height: number; sheet: boolean; box: [number, number, number, number]; colour?: boolean }
 
 /** A "sheet" is white with a few dark lines like a text page; the rest is a
  *  mid-tone gradient like a photo. `seed` keeps the rasters distinct. */
-function pixels({ width, height, sheet }: Picture, seed: number): Buffer {
+function pixels({ width, height, sheet, colour }: Picture, seed: number): Buffer {
   const out = Buffer.alloc(width * height * 3)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const v = sheet ? (y % 40 < 4 && x > seed ? 40 : 250) : 60 + ((x + y + seed * 7) % 120)
-      out.fill(v, (y * width + x) * 3, (y * width + x) * 3 + 3)
+      const at = (y * width + x) * 3
+      out.fill(v, at, at + 3)
+      if (colour) out[at + 2] = v >> 2
     }
   }
   return out
@@ -94,5 +102,49 @@ describe('extractPdfPhotos with scanned pages', () => {
     const files = await extractPdfPhotos('https://example.test/gutachten.pdf', { destDir })
 
     expect(files).toHaveLength(3)
+  })
+})
+
+// The faked recognition reads "text" on pictures 1000 px wide, nothing elsewhere.
+describe('extractPdfPhotos with photographed document pages', () => {
+  let destDir = ''
+  beforeEach(() => {
+    vi.mocked(countImageWords).mockImplementation(async (path) => ((await widthOf(path)) === 1000 ? 120 : 0))
+  })
+  afterEach(async () => {
+    vi.mocked(countImageWords).mockReset()
+    await rm(destDir, { recursive: true, force: true })
+  })
+
+  const widthOf = async (path: string) => (await readFile(path)).readUInt32BE(16)
+  const picture = (width: number, colour = false): Picture =>
+    ({ width, height: 600, sheet: false, colour, box: [100, 100, 400, 300] })
+  const text = picture(1000)
+  const plan = picture(800)
+  const photo = picture(900, true)
+
+  async function widths(pages: Picture[][], maxPhotos?: number): Promise<number[]> {
+    vi.mocked(fetchPdfBuffer).mockResolvedValue(pdfWith(pages))
+    destDir = await mkdtemp(join(tmpdir(), 'zvg-textpages-'))
+    const names = await extractPdfPhotos('/test.pdf', { destDir, country: 'at', maxPhotos })
+    const found = await Promise.all(names.map((name) => widthOf(join(destDir, name))))
+    return found.sort((a, b) => a - b)
+  }
+
+  it('drops pictures full of words, whatever share of the page they fill', async () => {
+    expect(await widths([[photo], [plan], [text]])).toEqual([800, 900])
+  })
+
+  it('also drops colourless pictures of a document that is mostly text pages', async () => {
+    expect(await widths([[photo], [plan], [text], [text], [text], [text], [text]])).toEqual([900])
+  })
+
+  it('keeps them where only a few pages are text', async () => {
+    expect(await widths([[photo], [plan], [text], [text]])).toEqual([800, 900])
+  })
+
+  it('reads no further once the gallery is full', async () => {
+    expect(await widths([[photo], [plan], [picture(700, true)]], 1)).toEqual([900])
+    expect(countImageWords).toHaveBeenCalledTimes(1)
   })
 })

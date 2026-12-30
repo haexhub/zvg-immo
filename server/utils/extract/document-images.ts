@@ -25,6 +25,7 @@ export interface ExtractDocumentPhotosOptions {
   maxPhotos?: number
   /** Crop photos out of rendered pages when no document holds one as an image. */
   cropPages?: boolean
+  country?: string
   /** Called when a document or one of its images could not be fetched or read,
    *  also where other sources still deliver photos and nothing is thrown. */
   onFetchFailure?: () => void
@@ -38,8 +39,8 @@ function childPhotoOptions(
   opts: ExtractDocumentPhotosOptions,
   maxPhotos: number | undefined,
 ): ExtractDocumentPhotosOptions {
-  const { destDir, onFetchFailure } = opts
-  return { destDir, onFetchFailure, ...(maxPhotos == null ? {} : { maxPhotos }) }
+  const { destDir, onFetchFailure, country } = opts
+  return { destDir, onFetchFailure, country, ...(maxPhotos == null ? {} : { maxPhotos }) }
 }
 
 async function fetchDocumentBytes(

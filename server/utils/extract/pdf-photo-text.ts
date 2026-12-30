@@ -1,0 +1,78 @@
+// Tells photographed or scanned document pages from pictures of a property.
+// Appraisal enclosures (building files, house management) are camera shots of
+// binder pages on a grey desk: neither mostly white nor page-sized, so only
+// their words give them away. Without the `tesseract` binary nothing is judged.
+
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+
+const exec = promisify(execFile)
+
+const MIN_WORD_CONFIDENCE = 60
+const MIN_WORD_LENGTH = 3
+/** In a sample of 275 rasters no photo reached one word, text pages had 40+. */
+export const TEXT_PAGE_WORDS = 40
+const OCR_TIMEOUT_MS = 30_000
+/** Units of one building share their enclosures. */
+const MAX_REMEMBERED = 20_000
+/** Mean HSL saturation below which a raster is paper or a line drawing. */
+const MAX_GREY_SATURATION = 0.12
+const SAMPLES = 20_000
+
+export function confidentWords(tsv: string): number {
+  let words = 0
+  for (const line of tsv.split('\n')) {
+    const columns = line.split('\t')
+    const text = columns[11] ?? ''
+    if (columns[0] !== '5' || Number(columns[10]) < MIN_WORD_CONFIDENCE) continue
+    if (text.length >= MIN_WORD_LENGTH && /\p{L}/u.test(text)) words++
+  }
+  return words
+}
+
+const remembered = new Map<string, number>()
+let tesseractMissing = false
+
+/** Words tesseract reads on the picture, or null when it cannot tell. */
+export async function countImageWords(path: string, languages: string, hash: string): Promise<number | null> {
+  const key = `${languages}:${hash}`
+  const known = remembered.get(key)
+  if (known != null) return known
+  if (tesseractMissing) return null
+  try {
+    const { stdout } = await exec('tesseract', [path, 'stdout', '-l', languages, '--psm', '3', 'tsv'], {
+      timeout: OCR_TIMEOUT_MS,
+      maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, OMP_THREAD_LIMIT: '1' },
+    })
+    const words = confidentWords(stdout)
+    if (remembered.size >= MAX_REMEMBERED) remembered.delete(remembered.keys().next().value!)
+    remembered.set(key, words)
+    return words
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') tesseractMissing = true
+    else console.warn(`[extract/pdf-photo-text] OCR failed: ${(err as Error).message.split('\n')[0]}`)
+    return null
+  }
+}
+
+/** Whether a binary PNM raster is (nearly) without colour. */
+export function isNearGrey(pnm: Buffer): boolean {
+  const header = /^P([56])\s+(\d+)\s+(\d+)\s+255\s/.exec(pnm.subarray(0, 64).toString('latin1'))
+  if (!header || header[1] === '5') return true
+  const pixels = Number(header[2]) * Number(header[3])
+  const step = Math.max(1, Math.floor(pixels / SAMPLES))
+  let total = 0
+  let saturation = 0
+  for (let p = 0; p < pixels; p += step) {
+    const at = header[0].length + p * 3
+    if (at + 3 > pnm.length) break
+    const r = pnm[at]!, g = pnm[at + 1]!, b = pnm[at + 2]!
+    const max = Math.max(r, g, b)
+    const min = Math.min(r, g, b)
+    const range = 255 - Math.abs(max + min - 255)
+    saturation += range === 0 ? 0 : (max - min) / range
+    total++
+  }
+  return total > 0 && saturation / total < MAX_GREY_SATURATION
+}
