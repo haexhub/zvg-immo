@@ -70,9 +70,12 @@ const forceLimit = computed(() => {
   if (selection.value.stage !== 'llm' || llmMaxPerRun.value === null) return null
   return llmMaxPerRun.value < counts.value.total ? llmMaxPerRun.value : null
 })
-const forceLabel = computed(() => (forceLimit.value === null
-  ? t('settings.country.force')
-  : t('settings.country.forceLimited', { limit: forceLimit.value.toLocaleString(locale.value) })))
+const forceLabel = computed(() => {
+  if (selection.value.stage === 'crawl') return t('settings.country.crawlNow')
+  return forceLimit.value === null
+    ? t('settings.country.force')
+    : t('settings.country.forceLimited', { limit: forceLimit.value.toLocaleString(locale.value) })
+})
 
 const mainAction = computed(() => {
   const { stage, bucket } = selection.value
@@ -101,7 +104,7 @@ async function forceAll(): Promise<void> {
       count: counts.value.total.toLocaleString(locale.value),
       limit: (forceLimit.value ?? 0).toLocaleString(locale.value),
     }),
-    { title: t('settings.country.forceTitle'), confirm: forceLabel.value },
+    { title: t(`settings.country.${stage === 'crawl' ? 'crawlTitle' : 'forceTitle'}`), confirm: forceLabel.value },
   )
   if (confirmed) await forceStage(stage)
 }
