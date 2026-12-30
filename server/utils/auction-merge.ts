@@ -1,4 +1,5 @@
 import type { Auction } from '~/types/auction'
+import { statesOfficialValue } from '~/lib/official-value'
 import { normalizeAuctionDescription } from './description-normalization'
 import { storedEurConversion } from './exchange-rate'
 import { detailParserOutdated } from './tasks/detail-parser-epochs'
@@ -106,7 +107,10 @@ export function mergeStoredAuction(next: Auction, previous: Auction): Auction {
   }
   if (next.photoCount === 0 && previous.photoCount > 0) next.photoCount = previous.photoCount
   if (next.thumbnailUrl == null && previous.thumbnailUrl != null) next.thumbnailUrl = previous.thumbnailUrl
+  // An official valuation the source now rejects is stated as `null`.
+  const priceRejected = next.marketValue === null && statesOfficialValue(next.platform)
   if (
+    !priceRejected &&
     next.marketValueEur == null &&
     next.marketValue == null &&
     (previous.marketValueEur != null || previous.marketValue != null)

@@ -111,7 +111,10 @@ export function applyRegisterEntry(auction: Auction, entry: RegisterEntry): void
     if (entry.kind === 'Einbýli' && entry.plotAreaSqm != null) auction.sourceLandAreaSqm = entry.plotAreaSqm
   }
 
-  if (!share && !stale && entry.valuationNow != null) {
+  if (share || stale) {
+    // Explicit "no price": the merge must not bring an earlier one back.
+    auction.marketValue = null
+  } else if (entry.valuationNow != null) {
     auction.marketValue = entry.valuationNow * 1000
     auction.currency = 'ISK'
     auction.marketValueText = `${number(auction.marketValue)} ISK`
