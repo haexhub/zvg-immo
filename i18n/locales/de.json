@@ -434,6 +434,7 @@
     },
     "osmImport": {
       "rawRowCount": "{count} OSM-Rohobjekte verfügbar",
+      "noData": "Für dieses Land sind noch keine OSM-Daten geladen.",
       "pending": "Angefordert am {at} — wird beim nächsten täglichen Lauf verarbeitet."
     },
     "geoMetrics": {

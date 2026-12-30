@@ -12,7 +12,6 @@ export interface OsmImportCountryStatus {
   auctionTotal: number
   attachedAuctions: number
   openAuctions: number
-  errorAuctions: number
 }
 
 const STATUS_STATEMENT_TIMEOUT_MS = 60_000
@@ -47,9 +46,7 @@ export async function readOsmStatusByCountry(): Promise<OsmImportCountryStatus[]
   return codes.map((code) => {
     const rowCount = counts.get(code) ?? 0
     const auction = auctions.get(code) ?? { total: 0, attached: 0 }
-    const remaining = Math.max(0, auction.total - auction.attached)
-    const openAuctions = rowCount > 0 ? remaining : 0
     return { code, rowCount, requestedAt: requests[code] ?? null, auctionTotal: auction.total,
-      attachedAuctions: auction.attached, openAuctions, errorAuctions: remaining - openAuctions }
+      attachedAuctions: auction.attached, openAuctions: Math.max(0, auction.total - auction.attached) }
   }).sort((a, b) => a.code.localeCompare(b.code))
 }

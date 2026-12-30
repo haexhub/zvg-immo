@@ -11,7 +11,7 @@ const RUN_OF_STAGE = { crawl: 'enrich', llm: 'reprocess', osm: 'externalEnrichme
  * `refresh` is called right after the start and again while work is expected
  * to show up.
  */
-export function useCountryStatusActions(country: MaybeRefOrGetter<string>, refresh: () => Promise<void>, osmImportRequested: () => boolean) {
+export function useCountryStatusActions(country: MaybeRefOrGetter<string>, refresh: () => Promise<void>, osmImportRequested: () => boolean, osmDataMissing: () => boolean = () => false) {
   const { t } = useI18n()
   const { normalizeSettingsError } = useSettingsError()
   const { startProgressPolling } = useSettingsTaskOverview()
@@ -51,7 +51,8 @@ export function useCountryStatusActions(country: MaybeRefOrGetter<string>, refre
   function retryBucket({ stage, lang }: StageSelection, bucket: 'open' | 'error'): Promise<void> {
     const base = `/api/settings/countries/${toValue(country)}`
     const open = bucket === 'open'
-    const osmImport = stage === 'osm' && !open
+    // Attaching needs the country's OSM data; without it the only useful step is importing it.
+    const osmImport = stage === 'osm' && osmDataMissing()
     return run('bulk', async () => {
       if (stage === 'translation') {
         const result = await post(`${base}/${open ? 'translation-retry-open' : 'translation-retry-failed'}`, { lang })
