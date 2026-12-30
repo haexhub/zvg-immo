@@ -2,6 +2,7 @@ import type { CrawlResult } from '~/types/auction'
 import { createCrawlResult, type CrawlOptions, type PlatformCrawler } from '../types'
 import { PLATFORM_ID, SE_BASE, COUNTRY, SE_REGIONS, regionNameForRegionCode } from './constants'
 import { fetchAllListings, fetchListingById } from './list'
+import { fetchResult } from './result'
 
 async function crawl(opts: CrawlOptions): Promise<CrawlResult> {
   const { auctions, total, complete } = await fetchAllListings(PLATFORM_ID, opts.region)
@@ -24,5 +25,6 @@ export const kronofogdenCrawler: PlatformCrawler = {
   country: COUNTRY,
   regions: SE_REGIONS,
   crawl,
+  fetchResult,
   findOne: (externalId) => fetchListingById(externalId, PLATFORM_ID),
 }
