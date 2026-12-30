@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { crawlSingle, listRegions } from '../crawlers/registry'
 import { regionCrawlAgeMs } from '../utils/crawl-state'
 import { drainOutbox } from '../utils/storage-uploader'
+import { seedMissingAuctionDetails } from '../utils/auction-details'
 
 vi.mock('../crawlers/registry', () => ({
   crawlSingle: vi.fn(),
@@ -10,6 +11,7 @@ vi.mock('../crawlers/registry', () => ({
 }))
 vi.mock('../crawlers/crawl-cadence', () => ({ regionRefreshIntervalMs: vi.fn(() => 3_600_000) }))
 vi.mock('../utils/alert-matching', () => ({ matchAlerts: vi.fn() }))
+vi.mock('../utils/auction-details', () => ({ seedMissingAuctionDetails: vi.fn() }))
 vi.mock('../utils/history', () => ({ recordObservations: vi.fn() }))
 vi.mock('../utils/raw-archive', () => ({ archiveAuction: vi.fn() }))
 vi.mock('../utils/current-auctions', () => ({ ensureAuctionIdentity: vi.fn() }))
@@ -35,6 +37,19 @@ async function loadTask() {
 afterEach(() => {
   vi.resetModules()
   vi.clearAllMocks()
+})
+
+describe('refresh persistence', () => {
+  it('stores the listed details of new auctions', async () => {
+    const auctions = [{ platform: 'ee-portal', externalId: '1' }]
+    vi.mocked(listRegions).mockReturnValue([region('ee', 'all')] as never)
+    vi.mocked(crawlSingle).mockResolvedValue({ auctions } as never)
+    const task = await loadTask()
+
+    await task.run()
+
+    expect(seedMissingAuctionDetails).toHaveBeenCalledWith(auctions)
+  })
 })
 
 describe('refresh failure reporting', () => {

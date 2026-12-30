@@ -108,6 +108,8 @@ export interface WriteAuctionDetailsOptions {
    * result, not a no-op.
    */
   trial?: boolean
+  /** Writes only the first version; an existing one stays as it is. */
+  onlyFirst?: boolean
   /**
    * Only the enrich worker mirrors photos, so only it may change which files
    * the live version shows. Every other writer (reprocess, llm-batch-poll,
@@ -182,6 +184,7 @@ export async function writeAuctionDetails(
       WHERE platform = ${platform} AND external_id = ${externalId} AND is_latest = true
     `)
     const previousRow = previous.rows[0] ?? null
+    if (options.onlyFirst && previousRow) return null
 
     // A trial run (WP-0) skips the unchanged-check — reproducing the live
     // facts with a different model IS the result, not a no-op — and must
@@ -257,5 +260,28 @@ export async function writeAuctionDetails(
     return { version: row.version, changed: true as const }
   })
 
-  return { version: result.version, changed: result.changed }
+  return result && { version: result.version, changed: result.changed }
+}
+
+/**
+ * Stores what a list crawl returned for auctions that have no version yet.
+ * Later runs rebuild auctions from the store, and for a crawler without a
+ * detail step the list is the only source of address, price and description.
+ */
+export async function seedMissingAuctionDetails(auctions: Auction[]): Promise<void> {
+  const db = getDb()
+  if (!db || auctions.length === 0) return
+  for (let start = 0; start < auctions.length; start += 500) {
+    const chunk = auctions.slice(start, start + 500)
+    const identities = sql.join(chunk.map((a) => sql`(${a.platform}, ${a.externalId})`), sql`, `)
+    const { rows } = await db.execute<{ platform: string; external_id: string }>(sql`
+      SELECT platform, external_id FROM auction_details
+      WHERE is_latest = true AND (platform, external_id) IN (${identities})
+    `)
+    const stored = new Set(rows.map((row) => `${row.platform}:${row.external_id}`))
+    for (const auction of chunk) {
+      if (stored.has(`${auction.platform}:${auction.externalId}`)) continue
+      await writeAuctionDetails(auction, null, { onlyFirst: true })
+    }
+  }
 }

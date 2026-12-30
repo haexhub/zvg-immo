@@ -9,6 +9,7 @@ vi.mock('~/server/tasks/external-enrichment', () => ({ runExternalEnrichment: vi
 const {
   deleteAuctionDetailsVersion,
   promoteAuctionDetailsVersion,
+  seedMissingAuctionDetails,
   writeAuctionDetails,
 } = await import('./auction-details')
 const {
@@ -173,6 +174,23 @@ describeDb('writeAuctionDetails (real Postgres)', () => {
 
   afterEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('seeds the listed details of an auction without a version, without an extraction', async () => {
+    await seedMissingAuctionDetails([makeAuction({ startingBid: 1000 })])
+
+    const latest = await readLatestAuctionDetails('zvg-portal', '7265')
+    expect(latest).toMatchObject({ address: 'Berliner Tor 2, 16278 Angermünde', extraction_source: null })
+    expect(Number(latest?.starting_bid)).toBe(1000)
+  })
+
+  it('leaves an existing version alone when seeding', async () => {
+    await writeAuctionDetails(makeAuction(), makeExtraction())
+
+    await seedMissingAuctionDetails([makeAuction({ address: 'coarser list address' })])
+
+    const latest = await readLatestAuctionDetails('zvg-portal', '7265')
+    expect(latest).toMatchObject({ version: 1, address: 'Berliner Tor 2, 16278 Angermünde' })
   })
 
   it('starts at version 1 and appends a new version when a value changes', async () => {
