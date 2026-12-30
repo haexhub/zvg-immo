@@ -262,6 +262,11 @@ export default defineNuxtConfig({
     //   NUXT_SMTP_FROM=zvg-immo <no-reply@example.com>
     smtpFrom: '',
     public: {
+      // Self-hosted Umami visitor statistics (plugins/analytics.client.ts).
+      // Either one empty → nothing is loaded or counted.
+      //   NUXT_PUBLIC_UMAMI_SRC=https://stats.example.org/script.js
+      //   NUXT_PUBLIC_UMAMI_WEBSITE_ID=<from the Umami dashboard>
+      umami: { src: '', websiteId: '' },
       // Browser-side Supabase Auth (GoTrue via Kong). Empty → useAuth()'s
       // client is never created and the login/signup pages show a
       // "not configured" state instead of throwing.
