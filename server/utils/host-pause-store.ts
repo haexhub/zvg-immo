@@ -34,7 +34,7 @@ export function persistHostPauses(limiter: Limiter, db: Pool): Promise<void> {
     }).catch((err: unknown) => {
       console.warn(`[host-pauses] sync failed: ${(err as Error).message}`)
       // A database that is still starting must not leave the stored pauses unused.
-      if (!restored) setTimeout(() => void sync(false), RETRY_LOAD_MS).unref?.()
+      if (!restored) setTimeout(() => void sync(write), RETRY_LOAD_MS).unref?.()
     })
     return queue
   }
