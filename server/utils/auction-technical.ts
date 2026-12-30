@@ -183,7 +183,9 @@ async function readExtractionHistory(db: Pool, platform: string, externalId: str
             extraction_source, extraction_confidence,
             llm_provider, llm_model, llm_profile_id, run_trigger, llm_duration_ms, llm_cost_usd,
             llm_input_tokens, llm_output_tokens
-     FROM auction_details WHERE platform = $1 AND external_id = $2 ORDER BY version DESC`,
+     FROM auction_details WHERE platform = $1 AND external_id = $2
+       AND extraction_source IS NOT NULL -- stored list data is not an extraction run
+     ORDER BY version DESC`,
     [platform, externalId],
   )
   return rows.map((row) => ({

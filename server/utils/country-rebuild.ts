@@ -22,7 +22,7 @@ import { getDb } from './db'
 import { ensureAuctionIdentity } from './current-auctions'
 import { writeAuctionCrawlFetchState } from './auction-fetch-state'
 import { recordCrawlScope } from './crawl-state'
-import { seedMissingAuctionDetails } from './auction-details'
+import { seedListDetails } from './list-details-seed'
 import { invalidateLocationEnrichmentCache } from './external-data/location-enrichment'
 
 export interface CountryRebuildResult {
@@ -151,7 +151,7 @@ export async function rebuildCountry(countryInput: string): Promise<CountryRebui
         await ensureAuctionIdentity(result.auctions)
         await recordCrawlScope(country, region.code, result, capturedAt)
         await writeAuctionCrawlFetchState(result.auctions)
-        await seedMissingAuctionDetails(result.auctions)
+        await seedListDetails(result.auctions)
         await recordObservations(result, capturedAt, 'list')
         await matchAlerts(country, region.code, result)
         for (const auction of result.auctions) {

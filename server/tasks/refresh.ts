@@ -13,7 +13,7 @@ import { matchAlerts } from '../utils/alert-matching'
 import { recordObservations } from '../utils/history'
 import { archiveAuction } from '../utils/raw-archive'
 import { ensureAuctionIdentity } from '../utils/current-auctions'
-import { seedMissingAuctionDetails } from '../utils/auction-details'
+import { seedListDetails } from '../utils/list-details-seed'
 import { writeAuctionCrawlFetchState } from '../utils/auction-fetch-state'
 import { recordCrawlScope, regionCrawlAgeMs } from '../utils/crawl-state'
 import { drainOutbox } from '../utils/storage-uploader'
@@ -104,7 +104,7 @@ async function runRefresh(signal: AbortSignal) {
         // Only after the identities exist can they be stamped as still-offered.
         await recordCrawlScope(r.country, r.code, result, capturedAt)
         await writeAuctionCrawlFetchState(result.auctions)
-        await seedMissingAuctionDetails(result.auctions)
+        await seedListDetails(result.auctions, signal)
         // History and raw-archive writes are part of a successful crawl: their
         // failures propagate into this region's visible failure result.
         // Alert delivery remains independently fault-tolerant.

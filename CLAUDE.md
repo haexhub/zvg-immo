@@ -161,7 +161,9 @@ der separate, breite interne Detail-Leser.
 fehlende Geocodes erzeugt ausschließlich der exklusive geplante/Admin-Task. Der
 crawlt nicht, sondern geocodiert gespeicherte aktuelle Auktionen ohne Koordinaten
 (`server/utils/tasks/geocode-run.ts`); neue Auktionen also erst nach ihrem
-ersten Enrich-Lauf.
+ersten Enrich-Lauf. Plattformen ohne `enrichOne` sind Ausnahme: ihre Listendaten speichert schon der
+Crawl (`server/utils/list-details-seed.ts`), weil spätere Läufe Auktionen aus der Datenbank
+rekonstruieren.
 
 „Aktuell" definiert allein `CURRENT_AUCTION_CONDITIONS`
 (`server/utils/current-auction-sql.ts`): Datum nicht vorbei und vom letzten
