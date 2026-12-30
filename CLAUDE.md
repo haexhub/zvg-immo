@@ -133,6 +133,17 @@ Nie die ganze Auktionstabelle in den Speicher holen: ein Voll-Load von ~54.000 A
 
 Die App loggt `[memory] … rss= heapUsed= heapTotal= external= arrayBuffers= running=…` beim Start/Ende jedes getrackten Tasks (`recordTaskRunStart/End`), bei RSS-Sprüngen ab 64 MB und als 10-Minuten-Heartbeat (`server/utils/memory-diagnostics.ts`, abschaltbar mit `ZVG_MEMORY_LOG=0`). Zuordnung auf dem Host: `podman logs -t zvg-immo | grep '\[memory\]'`.
 
+## Auktionsergebnisse
+
+Jede versteigerte Auktion zeigt am Ende den erzielten Preis oder „kein Bieter“. Jeder Crawler
+hat `fetchResult` oder begründet mit `resultsUnavailable`, warum die Quelle nichts hergibt
+(Test `server/crawlers/result-coverage.test.ts`; seine Liste ungeprüfter Plattformen wird nur
+kürzer). `no_bid` nur mit Beleg der Quelle, nie aus einem leeren Feld.
+Der Task `results` (alle 3 h, `server/utils/tasks/results-run.ts`, unterliegt dem
+Automatik-Schalter für Crawls und pausierten Ländern) speichert in `auction_results`.
+`fetchResult` wirft, wenn die Seite keine Losseite ist: ein Fehler zählt nicht als Versuch,
+die Auktion rückt 24 h nach hinten. Zeilen ohne `outcome` werden nie angezeigt.
+
 ## Abfragen an Portale und Datendienste
 
 `server/utils/host-limiter.ts` legt sich (Nitro-Plugin `host-limiter.ts`) um das globale `fetch` und begrenzt je Domain aus `HOST_LIMITS` die parallel auf Antwort wartenden Anfragen (4; Body-Downloads zählen nicht) und den Abstand zwischen Anfragen (200 ms; `agi` 2 / 1 s). Nach 429 (dreimal 10 s, dann verdoppelnd; `Retry-After` zählt) oder 403 auf zehn verschiedenen URLs in Folge pausiert die Domain; längere Pausen werfen `SourceRateLimitedError`, Enrich überspringt die Plattform dann. **Neue Portale in `HOST_LIMITS` eintragen**, sonst sind sie ungedrosselt. `fetch` aus `undici` muss selbst `hostLimiter.wrap` nutzen. `alo` und `pl` drosseln selbst und fehlen dort absichtlich. Der Zustand ist pro Prozess.
