@@ -137,12 +137,19 @@ export async function prepareEnrichWork({
   // existed and is due for a one-shot backfill. Once the marker is set, the
   // listing drops out of the todo list even if it legitimately has no
   // attachments/description (which would otherwise cause endless retries).
+  // A resumed run forces only what it had not stored before the restart; the
+  // rest is checked like in an ordinary run.
+  const forced = (a: Auction): boolean => {
+    if (!scopedForce) return false
+    const fetchedAt = opts.doneSince ? fetchStates.get(cacheKey(a.platform, a.externalId))?.detailFetchedAt : null
+    return fetchedAt == null || Date.parse(fetchedAt) < Date.parse(opts.doneSince!)
+  }
   const needsEnrich = (a: Auction): boolean => {
     const crawler = byPlatform.get(a.platform)
     if (!crawler?.enrichOne) return false
     const key = cacheKey(a.platform, a.externalId)
     const prev = fetchStates.get(key)
-    return scopedForce || !prev?.detailFetchedAt || detailParserOutdated(a.platform, prev.detailFetchedAt) || upstreamUpdatedSinceDetail(a, prev)
+    return forced(a) || !prev?.detailFetchedAt || detailParserOutdated(a.platform, prev.detailFetchedAt) || upstreamUpdatedSinceDetail(a, prev)
   }
   const needsDocumentSetCheck = (a: Auction): boolean => {
     const key = cacheKey(a.platform, a.externalId)
@@ -154,7 +161,7 @@ export async function prepareEnrichWork({
     // (download failed, set incomplete) would never re-enter the todo list.
     const attachmentCount = a.attachments.length > 0 ? a.attachments.length : prev?.attachments.length ?? 0
     return (
-      scopedForce ||
+      forced(a) ||
       (!latestArtifact && (attachmentCount > 0 || prev?.detailFetchedAt == null)) ||
       // An empty set although attachments are known: written by runs that
       // archived the list shape after a failed detail fetch. Only a complete
@@ -265,22 +272,18 @@ export async function prepareEnrichWork({
       (state.attachments.length > 0 || (state.photoUrls?.length ?? 0) > 0)
     const hasPlausiblePhotoSource =
       photos === 0 || nativePhotoUrls(a).length > 0 || a.attachments.length > 0 || dgaAgPreEnrichBypass || storedSource
-    if (scopedForce) {
+    if (forced(a)) {
       return hasPlausiblePhotoSource && belowFailureCap
     }
     return (pipelineDue || galleryMissing) && hasPlausiblePhotoSource && belowFailureCap
   }
-  const doneBeforeRestart = (a: Auction): boolean => {
-    const fetchedAt = opts.doneSince ? fetchStates.get(cacheKey(a.platform, a.externalId))?.detailFetchedAt : null
-    return fetchedAt != null && Date.parse(fetchedAt) >= Date.parse(opts.doneSince!)
-  }
   const eligible = auctions.filter(
-    (a) => !doneBeforeRestart(a) && (
-      scopedForce ||
+    (a) =>
+      forced(a) ||
       !stored.get(cacheKey(a.platform, a.externalId))?.hasExtraction ||
       needsEnrich(a) ||
       needsDocumentSetCheck(a) ||
-      needsPhotoBackfill(a, 'eligibility')),
+      needsPhotoBackfill(a, 'eligibility'),
   )
   const todo = interleaveByPlatform(eligible)
   // A run can take hours: hold embedded photos only for auctions it works on.

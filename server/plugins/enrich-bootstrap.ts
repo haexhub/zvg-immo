@@ -17,6 +17,7 @@ import { resumeEnrichRuns, runEnrichTask } from '../tasks/enrich'
 import { planEnrichResume } from '../utils/enrich-resume'
 import { shouldSkipBootCrawl, taskStartedWithin } from '../utils/boot-crawl-gate'
 import { untilMigrated } from '../utils/exclusive-task'
+
 // The enrich cron cadence ('30 */6 * * *' in nuxt.config.ts): a run started
 // within it means the next regular tick comes sooner than a boot run would add
 // anything.
@@ -39,7 +40,12 @@ export default defineNitroPlugin(() => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     await untilMigrated()
     const delayMs = await planEnrichResume()
-    if (delayMs !== null) setTimeout(() => void resumeEnrichRuns(), delayMs)
+    if (delayMs === null) return
+    setTimeout(() => {
+      void resumeEnrichRuns().catch((err: unknown) => {
+        console.error('[enrich-bootstrap] resume failed:', (err as Error).message)
+      })
+    }, delayMs)
   })().catch((err: unknown) => {
     console.error('[enrich-bootstrap] resume failed:', (err as Error).message)
   })
