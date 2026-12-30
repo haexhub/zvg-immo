@@ -18,6 +18,7 @@ import { recordCrawlScope, regionCrawlAgeMs } from '../utils/crawl-state'
 import { drainOutbox } from '../utils/storage-uploader'
 import { runExclusiveTask, throwIfTaskAborted } from '../utils/exclusive-task'
 import { isAutomaticCrawlingEnabled } from '../utils/automatic-task-gate'
+import { trackCrawl } from '../utils/crawl-activity'
 
 export default defineTask({
   meta: {
@@ -56,25 +57,33 @@ async function runRefresh(signal: AbortSignal) {
   let skipped = 0
   let cursor = 0
 
+  // Background cadence: skip a region whose cache is still fresh enough for
+  // its portal's interval (rate-limit / IP-ban protection). A cold region
+  // (age === null) or one past its interval is crawled. The hourly cron
+  // thus keeps robust portals current while sparing sensitive ones. Decided
+  // up front so /settings knows which countries this run still has to crawl.
+  const due: typeof regions = []
+  for (const r of regions) {
+    throwIfTaskAborted(signal)
+    const platformIds = r.platforms.map((p) => p.id)
+    const interval = regionRefreshIntervalMs(platformIds)
+    const attemptedAt = lastAttemptAt.get(`${r.country}/${r.code}`)
+    const age = await regionCrawlAgeMs(r.country, r.code, platformIds)
+    if ((age !== null && age < interval) || (attemptedAt !== undefined && Date.now() - attemptedAt < interval)) {
+      skipped++
+      continue
+    }
+    due.push(r)
+  }
+  const activity = trackCrawl(due.map((r) => r.country))
+  activity.start()
+
   async function worker() {
-    while (cursor < regions.length) {
+    while (cursor < due.length) {
       throwIfTaskAborted(signal)
-      const idx = cursor++
-      const r = regions[idx]
+      const r = due[cursor++]
       if (!r) continue
-      // Background cadence: skip a region whose cache is still fresh enough for
-      // its portal's interval (rate-limit / IP-ban protection). A cold region
-      // (age === null) or one past its interval is crawled. The hourly cron
-      // thus keeps robust portals current while sparing sensitive ones.
-      const platformIds = r.platforms.map((p) => p.id)
-      const interval = regionRefreshIntervalMs(platformIds)
       const regionKey = `${r.country}/${r.code}`
-      const attemptedAt = lastAttemptAt.get(regionKey)
-      const age = await regionCrawlAgeMs(r.country, r.code, platformIds)
-      if ((age !== null && age < interval) || (attemptedAt !== undefined && Date.now() - attemptedAt < interval)) {
-        skipped++
-        continue
-      }
       // The run's start, like the capturedAt recordCrawlScope stamps: a
       // per-region timestamp taken later in the run would make the next
       // hourly run see an hourly region as not yet due.
@@ -109,11 +118,17 @@ async function runRefresh(signal: AbortSignal) {
         console.warn(`[refresh] ${message}`)
         failureMessages.push(message)
         failed++
+      } finally {
+        activity.finished(r.country)
       }
     }
   }
 
-  await Promise.all(Array.from({ length: 4 }, worker))
+  try {
+    await Promise.all(Array.from({ length: 4 }, worker))
+  } finally {
+    activity.end()
+  }
 
   // Drain the raw-archive outbox to Supabase Storage once per run
   // (best-effort, never throws) — this is the single scheduled trigger
