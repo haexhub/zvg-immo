@@ -54,7 +54,6 @@ const {
   view,
   debouncedSearch,
   authorityFilter,
-  categoryFilter,
   mapLat,
   mapLng,
   mapZoom,
@@ -70,7 +69,7 @@ const injectedSearchResult = inject(AUCTION_SEARCH_RESULT_KEY)
 if (!injectedSearchResult) {
   throw new Error('pages/search.vue requires the auction search result provided by layouts/search.vue')
 }
-const { data, pending, error: searchError, refresh, courts, categories: kategorienMitCount } = injectedSearchResult
+const { data, pending, error: searchError, refresh, courts } = injectedSearchResult
 
 // The map pane is visible whenever it's actually on screen: always on
 // desktop, or only during the "map" mobile tab. Drives both the geo-fetch
@@ -393,8 +392,8 @@ function handleMapViewChange(mapView: { lat: number; lng: number; zoom: number }
   updateMapView(mapView.lat, mapView.lng, mapView.zoom)
 }
 
-// Validate URL-restored authorityFilter / categoryFilter once data has loaded.
-// Invalid values produce silent 0-result filtering otherwise.
+// Validate the URL-restored authorityFilter once data has loaded.
+// An invalid value produces silent 0-result filtering otherwise.
 watch(data, () => {
   // A failed request resets data to null; its empty facets say nothing about
   // the filters.
@@ -402,8 +401,6 @@ watch(data, () => {
   if (!isAllScope(authorityFilter.value) && !courts.value.includes(authorityFilter.value)) {
     authorityFilter.value = ALL_SCOPE
   }
-  const knownCategories = categoryFilter.value.filter((id) => kategorienMitCount.value.some((k) => k.id === id))
-  if (knownCategories.length !== categoryFilter.value.length) categoryFilter.value = knownCategories
 })
 
 const { watchlistIds, toggleWatchlist } = useAuctionWatchlist({

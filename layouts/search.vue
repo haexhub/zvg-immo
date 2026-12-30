@@ -50,7 +50,12 @@ const { data, pending, error, refresh } = useLazyFetch<AuctionSearchResponse | n
 })
 const courts = computed<string[]>(() => data.value?.facets.authorities ?? [])
 const categories = computed<Array<{ id: string; label: string; count: number }>>(() => {
-  return (data.value?.facets.categories ?? [])
+  const counted = data.value?.facets.categories ?? []
+  // A selected type without hits stays listed, so it can still be unchecked.
+  const empty = state.categoryFilter.value
+    .filter((id) => !counted.some((k) => k.id === id))
+    .map((id) => ({ id, count: 0 }))
+  return [...counted, ...empty]
     .map(({ id, count }) => ({ id, label: propertyTypeLabel(id), count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, locale.value))
 })
