@@ -43,6 +43,7 @@ import { bimaCrawler } from './bima'
 import { bulgarianHouseCrawler } from './bulgarianhouse'
 import { aloCrawler } from './alo'
 import { bcpeaCrawler } from './bcpea'
+import { finaCrawler } from './hr'
 
 /**
  * All registered platform crawlers. Adding a new platform is purely additive:
@@ -86,6 +87,7 @@ export const platforms: readonly PlatformCrawler[] = [
   bulgarianHouseCrawler,
   aloCrawler,
   bcpeaCrawler,
+  finaCrawler,
 ] as const
 
 export interface RegionEntry extends RegionInfo {

@@ -31,6 +31,7 @@ export const HOST_LIMITS: Record<string, HostLimit> = {
     'e-arveres.mnv.hu', 'sodnedrazbe.si', 'izsoles.ta.gov.lv', 'zapori.mjs.bg', 'bcpea.org',
     'bulgarianhouse.com', 'kip.net', 'ontariotaxsales.ca', 'portaldrazeb.cz', 'island.is',
     'auctionhouse.co.uk', 'bid4assets.com', 'bundesimmobilien.de', 'dga-ag.de', 'diia.de',
+    'ponip.fina.hr',
     'boe.es', 'discomap.eea.europa.eu', 'maps.effis.emergency.copernicus.eu',
   ].map((host) => [host, DEFAULT_LIMIT])),
   // Answers 429 under load.

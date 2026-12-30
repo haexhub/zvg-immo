@@ -168,3 +168,27 @@ describe('titles of the Baltic, Balkan, Hungarian and Polish portals', () => {
     expect(classifyPropertyType(title).id).toBe(id)
   })
 })
+
+describe('classifyPropertyType — Croatian register kinds', () => {
+  it.each([
+    ['Stambena zgrada', 'mehrfamilienhaus'],
+    ['Zgrada mješovite uporabe', 'wohn-geschaefts'],
+    ['Apartman', 'eigentumswohnung'],
+    ['Stambeni prostor', 'eigentumswohnung'],
+    ['Oranica', 'land-forst'],
+    ['Voćnjak-rasadnik', 'land-forst'],
+    ['Livada', 'land-forst'],
+    ['Pašnjak', 'land-forst'],
+    ['Vinograd', 'land-forst'],
+    ['Maslinik', 'land-forst'],
+    ['Vrt', 'land-forst'],
+    ['Šuma', 'land-forst'],
+    ['Dvorište', 'unbebaut'],
+    ['Neizgrađeno građevinsko zemljište', 'unbebaut'],
+    ['Garaža', 'garage-stellplatz'],
+    ['Parkirališno mjesto', 'garage-stellplatz'],
+    ['Gospodarska zgrada', 'sonstiges'],
+  ])('%s → %s', (title, id) => {
+    expect(classifyPropertyType(title).id).toBe(id)
+  })
+})
