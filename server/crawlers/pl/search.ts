@@ -91,10 +91,10 @@ export function applySearchItems(auctions: Auction[], items: SearchItem[]): void
     // Several lots carry one price each and no figure for the notice.
     if (lots.length !== 1) continue
     const { estimate, openingValue } = lots[0]!
+    if (openingValue || estimate) auction.currency = 'PLN'
     if (openingValue) auction.startingBid = Math.round(openingValue)
     if (estimate) {
       auction.marketValue = Math.round(estimate)
-      auction.currency = 'PLN'
       auction.marketValueText = formatPln(Math.round(estimate))
     }
   }

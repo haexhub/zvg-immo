@@ -45,6 +45,12 @@ describe('applySearchItems', () => {
     expect(a).toMatchObject({ photoCount: 1, marketValue: 1600, startingBid: 1200, currency: 'PLN' })
   })
 
+  it('names the currency of an opening value without an estimate', () => {
+    const auction = { externalId: '1' } as Auction
+    applySearchItems([auction], [{ ...lot, estimate: null }])
+    expect(auction).toMatchObject({ startingBid: 1200, currency: 'PLN' })
+  })
+
   it('collects the photos of several lots without picking one price', () => {
     const a = notice('1')
     applySearchItems([a], [lot, { ...lot, mainPhoto: '/9j/bbb', estimate: 2500 }])

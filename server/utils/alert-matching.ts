@@ -18,6 +18,7 @@ import { filterAuctions, type AuctionFilters } from '~/lib/auction-filters'
 import { parseAuctionSearchFilters, unsupportedAlertFilterKeys } from '~/lib/auction-search-filter-contract'
 import { listCountries } from '../crawlers/registry'
 import { loadRatesOrPegged } from './exchange-rate'
+import { readAuctionRecordsByKeys } from './auction-record'
 import { isNationwideOnlyCountry } from './region-picker'
 import { getServiceClient } from './supabase'
 import { canonicalAppOrigin, enqueueAlertDelivery } from './outbound-delivery'
@@ -101,11 +102,25 @@ export async function matchAlerts(country: string, region: string, result: Crawl
     return copies
   })()
 
+  // A list crawl carries no appraisal the LLM stored earlier. Without it a
+  // price alert would judge a known auction by its starting bid.
+  let stored: ReturnType<typeof readAuctionRecordsByKeys> | undefined
+  const withStoredValues = async (auctions: Auction[]) => {
+    const records = await (stored ??= readAuctionRecordsByKeys(
+      result.auctions.filter((a) => a.marketValueEur == null),
+      { includePhotos: false },
+    ))
+    const values = new Map([...records.values()].map(({ auction }) => [`${auction.platform}:${auction.externalId}`, auction.marketValueEur]))
+    return auctions.map((a) => a.marketValueEur != null
+      ? a
+      : { ...a, marketValueEur: values.get(`${a.platform}:${a.externalId}`) ?? null })
+  }
+
   for (const sub of subscriptions) {
     try {
       const savedSearch = Array.isArray(sub.saved_searches) ? sub.saved_searches[0] : sub.saved_searches
       if (!savedSearch) continue
-      await processSubscription(supabase, sub.id, sub.user_id, savedSearch.filters, result.auctions, locatedAuctions)
+      await processSubscription(supabase, sub.id, sub.user_id, savedSearch.filters, result.auctions, locatedAuctions, withStoredValues)
     } catch (err) {
       console.warn(`[alert-matching] subscription ${sub.id}: ${(err as Error).message}`)
     }
@@ -119,6 +134,7 @@ async function processSubscription(
   storedFilters: Record<string, unknown>,
   auctions: Auction[],
   locatedAuctions: () => Promise<Auction[]>,
+  withStoredValues: (auctions: Auction[]) => Promise<Auction[]>,
 ): Promise<void> {
   const filters = toAuctionFilters(storedFilters ?? {})
   const unsupported = unsupportedAlertFilterKeys(filters)
@@ -130,10 +146,12 @@ async function processSubscription(
     return
   }
   const radiusSearch = filters.nearLat != null && filters.nearLng != null
+  const priced = filters.priceMin != null || filters.priceMax != null
+  const batch = radiusSearch ? await locatedAuctions() : auctions
   const matched = filterAuctions(
-    radiusSearch ? await locatedAuctions() : auctions,
+    priced ? await withStoredValues(batch) : batch,
     filters,
-    filters.priceMin != null || filters.priceMax != null ? await loadRatesOrPegged() : {},
+    priced ? await loadRatesOrPegged() : {},
   )
   if (matched.length === 0) return
 
