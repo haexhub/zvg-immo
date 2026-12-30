@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { AuctionSearchResponse, AuctionSummary } from '~/server/api/auctions.get'
 import type { GeoAuction, GeoCrawlResult } from '~/server/api/auctions-geo.get'
-import { ALL_SCOPE, isAllScope } from '~/lib/auction-constants'
 import { auctionKey } from '~/lib/auction-key'
 import { useMediaQuery } from '@vueuse/core'
 import { apiErrorMessage } from '~/lib/api-error'
@@ -53,7 +52,6 @@ const {
   queryParams,
   view,
   debouncedSearch,
-  authorityFilter,
   mapLat,
   mapLng,
   mapZoom,
@@ -61,7 +59,7 @@ const {
 } = injectedSearchState
 const isDesktop = computed(() => mounted.value && mediaIsDesktop.value)
 
-// The main /api/auctions fetch (+ its derived courts/categories facets) lives
+// The main /api/auctions fetch (+ its derived categories facet) lives
 // in layouts/search.vue — the header's Properties popover needs the same
 // facets the results list does, and a layout is the only common ancestor of
 // header and page content (see useAuctionSearchResult.ts).
@@ -69,7 +67,7 @@ const injectedSearchResult = inject(AUCTION_SEARCH_RESULT_KEY)
 if (!injectedSearchResult) {
   throw new Error('pages/search.vue requires the auction search result provided by layouts/search.vue')
 }
-const { data, pending, error: searchError, refresh, courts } = injectedSearchResult
+const { data, pending, error: searchError, refresh } = injectedSearchResult
 
 // The map pane is visible whenever it's actually on screen: always on
 // desktop, or only during the "map" mobile tab. Drives both the geo-fetch
@@ -233,10 +231,10 @@ async function loadMoreUnbounded(): Promise<void> {
 // Bounds-scoped pagination — /api/auctions filters server-side on a.lat/lng
 // once north/south/east/west are present, so page 1 always matches what's on
 // screen instead of hoping a relevance/date/price-ordered page happens to.
-// skipFacets suppresses the courts/categories facet queries: the header's
-// Properties popover already gets those from the unscoped fetch above, and
-// re-deriving them on every pan/zoom would double a request that already
-// opens four DB connections.
+// skipFacets suppresses the categories facet query: the header's
+// Properties popover already gets it from the unscoped fetch above, and
+// re-deriving it on every pan/zoom would double a request that already
+// opens three DB connections.
 //
 // Plain $fetch behind a manual watch, not useFetch: bounds only ever exist
 // client-side after the map's first moveend, so there's nothing here for SSR
@@ -391,17 +389,6 @@ const initialMapView = computed(() => (
 function handleMapViewChange(mapView: { lat: number; lng: number; zoom: number }): void {
   updateMapView(mapView.lat, mapView.lng, mapView.zoom)
 }
-
-// Validate the URL-restored authorityFilter once data has loaded.
-// An invalid value produces silent 0-result filtering otherwise.
-watch(data, () => {
-  // A failed request resets data to null; its empty facets say nothing about
-  // the filters.
-  if (!data.value) return
-  if (!isAllScope(authorityFilter.value) && !courts.value.includes(authorityFilter.value)) {
-    authorityFilter.value = ALL_SCOPE
-  }
-})
 
 const { watchlistIds, toggleWatchlist } = useAuctionWatchlist({
   onError: (message) => {

@@ -42,13 +42,12 @@ provide(AUCTION_SEARCH_STATE_KEY, { ...state, countries })
 // Search results are filtered and paginated in Postgres. Only compact card
 // summaries reach the browser; detail text, documents and galleries stay on
 // the per-auction endpoint. Lives here (not pages/search.vue) so the header's
-// Properties popover can read the same facets (courts/categories) the list
-// derives them from — see AUCTION_SEARCH_RESULT_KEY.
+// Properties popover can read the same categories facet
+// the list request returns — see AUCTION_SEARCH_RESULT_KEY.
 const { data, pending, error, refresh } = useLazyFetch<AuctionSearchResponse | null>('/api/auctions', {
   query: state.queryParams,
   default: () => null,
 })
-const courts = computed<string[]>(() => data.value?.facets.authorities ?? [])
 const categories = computed<Array<{ id: string; label: string; count: number }>>(() => {
   const counted = data.value?.facets.categories ?? []
   // A selected type without hits stays listed, so it can still be unchecked.
@@ -59,7 +58,7 @@ const categories = computed<Array<{ id: string; label: string; count: number }>>
     .map(({ id, count }) => ({ id, label: propertyTypeLabel(id), count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, locale.value))
 })
-provide(AUCTION_SEARCH_RESULT_KEY, { data, pending, error, refresh, courts, categories })
+provide(AUCTION_SEARCH_RESULT_KEY, { data, pending, error, refresh, categories })
 
 const {
   search, selectedCountries, selectedRegionKeys, availableRegions, headerLabel,

@@ -1016,6 +1016,8 @@
     "renovationYear": "Last renovated",
     "from": "from",
     "to": "to",
+    "authority": "Court",
+    "removeAuthority": "Remove court filter",
     "propertyType": "Property type",
     "allPropertyTypes": "All property types",
     "platform": "Origin",

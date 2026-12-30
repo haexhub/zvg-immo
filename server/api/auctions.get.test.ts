@@ -110,9 +110,6 @@ describe('/api/auctions', () => {
       if (sql.includes('count(*)::int AS total')) {
         return { rows: [{ total: 61, active: 60, cancelled: 1 }], rowCount: 1 }
       }
-      if (sql.includes('SELECT DISTINCT a.authority')) {
-        return { rows: [{ authority: 'AG München' }], rowCount: 1 }
-      }
       if (sql.includes('SELECT d.property_type AS id')) {
         return { rows: [{ id: 'einfamilienhaus', count: 61 }], rowCount: 1 }
       }
@@ -144,7 +141,7 @@ describe('/api/auctions', () => {
     expect(card.extraction).not.toHaveProperty('photos')
   })
 
-  it('runs the four facet queries as four independent connections instead of serializing them on one', async () => {
+  it('runs the three search queries as independent connections instead of serializing them on one', async () => {
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('getQuery', () => ({ country: 'de' }))
     vi.stubGlobal('setResponseHeader', vi.fn())
@@ -152,7 +149,6 @@ describe('/api/auctions', () => {
 
     const query = vi.fn(async (sql: string) => {
       if (sql.includes('count(*)::int AS total')) return { rows: [{ total: 0, active: 0, cancelled: 0 }] }
-      if (sql.includes('SELECT DISTINCT a.authority')) return { rows: [] }
       if (sql.includes('SELECT d.property_type AS id')) return { rows: [] }
       if (sql.includes('LIMIT $') && sql.includes('OFFSET $')) return { rows: [] }
       throw new Error(`unexpected query: ${sql}`)
@@ -164,12 +160,12 @@ describe('/api/auctions', () => {
 
     await handler({})
 
-    // One connect() per facet query — bundling all four onto one connection
+    // One connect() per facet query — bundling all three onto one connection
     // would serialize them (a connection only processes one statement at a
     // time) and let their SET LOCAL statement_timeout windows add up instead
     // of capping the whole request at SEARCH_STATEMENT_TIMEOUT_MS.
-    expect(pool.connect).toHaveBeenCalledTimes(4)
-    expect(pool.clients).toHaveLength(4)
+    expect(pool.connect).toHaveBeenCalledTimes(3)
+    expect(pool.clients).toHaveLength(3)
     for (const client of pool.clients) {
       expect(client.release).toHaveBeenCalledOnce()
     }
@@ -192,7 +188,7 @@ describe('/api/auctions', () => {
     expect(rows[0]).toContain('d.property_type = ANY(')
   })
 
-  it('skips the two facet queries and their connections when skipFacets is set', async () => {
+  it('skips the facet query and its connection when skipFacets is set', async () => {
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('getQuery', () => ({ country: 'de', skipFacets: '1' }))
     vi.stubGlobal('setResponseHeader', vi.fn())
@@ -210,9 +206,9 @@ describe('/api/auctions', () => {
 
     const result = await handler({})
 
-    expect(result).toMatchObject({ facets: { authorities: [], categories: [] } })
-    // Only the row and stats queries open a connection — the facet queries
-    // never run, so pool.connect() is called twice instead of four times.
+    expect(result).toMatchObject({ facets: { categories: [] } })
+    // Only the row and stats queries open a connection — the facet query
+    // never runs, so pool.connect() is called twice instead of three times.
     expect(pool.connect).toHaveBeenCalledTimes(2)
   })
 
