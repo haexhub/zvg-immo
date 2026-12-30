@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   deleteRawArchiveCountry: vi.fn(),
   ensureAuctionIdentity: vi.fn(),
   writeAuctionCrawlFetchState: vi.fn(),
+  seedMissingAuctionDetails: vi.fn(),
   invalidateLocationEnrichmentCache: vi.fn(),
 }))
 
@@ -49,6 +50,7 @@ vi.mock('../crawlers/registry', () => ({
 
 vi.mock('./db', () => ({ getDb: vi.fn(() => state.db) }))
 vi.mock('./crawl-state', () => ({ recordCrawlScope: state.recordCrawlScope }))
+vi.mock('./auction-details', () => ({ seedMissingAuctionDetails: state.seedMissingAuctionDetails }))
 vi.mock('./history', () => ({ recordObservations: state.recordObservations }))
 vi.mock('./alert-matching', () => ({ matchAlerts: state.matchAlerts }))
 vi.mock('./raw-archive', () => ({ archiveAuction: state.archiveAuction }))
@@ -194,6 +196,7 @@ describe('rebuildCountry', () => {
     expect(state.recordObservations).toHaveBeenCalledWith(seResult, expect.any(String), 'list')
     expect(state.matchAlerts).toHaveBeenCalledWith('se', 'all', seResult)
     expect(state.archiveAuction).toHaveBeenCalledWith(seResult.auctions[0], expect.any(String))
+    expect(state.seedMissingAuctionDetails).toHaveBeenCalledWith(seResult.auctions)
   })
 
   it('rolls the whole delete back when one table fails, and keeps the cache untouched', async () => {
