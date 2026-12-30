@@ -29,11 +29,14 @@ const MODEL_PRICING: Record<string, ModelPricing> = {
   // Anthropic (claude-proxy) — https://www.anthropic.com/pricing. Mirrors
   // haex-claude-proxy's advertised model list (its /v1/models), including
   // the dated Haiku 4.5 id the proxy serves.
+  'claude-fable-5-2': { inputPerMillion: 8, outputPerMillion: 40 },
   'claude-fable-5-1': { inputPerMillion: 10, outputPerMillion: 50 },
   'claude-fable-5': { inputPerMillion: 10, outputPerMillion: 50 },
+  'claude-opus-5-6': { inputPerMillion: 4, outputPerMillion: 20 },
   'claude-opus-5-5': { inputPerMillion: 4, outputPerMillion: 20 },
   'claude-opus-5': { inputPerMillion: 5, outputPerMillion: 25 },
   'claude-opus-4-8': { inputPerMillion: 5, outputPerMillion: 25 },
+  'claude-sonnet-5-6': { inputPerMillion: 2, outputPerMillion: 10 },
   'claude-sonnet-5-5': { inputPerMillion: 2, outputPerMillion: 10 },
   // SettingsLlmProfilesCard.vue's claude-proxy default template.
   'claude-sonnet-5': { inputPerMillion: 2, outputPerMillion: 10 },
