@@ -14,7 +14,7 @@ Jeder Bereich hat eine eigene Seite unter `pages/settings/`; Navigation und Reih
 
 | Seite | Inhalt |
 |---|---|
-| `/settings` | SettingsProblemList (Problemliste, `lib/settings-problems.ts`; nicht ladbare Quellen werden genannt; häufigster Grund je Land aus GET `/api/settings/status-error-reasons`, `server/utils/status-error-reasons.ts`, fehlt ohne Hinweis), SettingsAutomationCard (Automatik-Schalter, KI-Not-Aus), Gesamtstand |
+| `/settings` | SettingsProblemList (Problemliste, `lib/settings-problems.ts`; nicht ladbare Quellen werden genannt; pausierte Portale aus GET `/api/settings/host-pauses`, häufigster Grund je Land aus GET `/api/settings/status-error-reasons`, `server/utils/status-error-reasons.ts`, fehlt ohne Hinweis), SettingsAutomationCard (Automatik-Schalter, KI-Not-Aus), Gesamtstand |
 | `/settings/countries` | Ländertabelle mit Aktiv-Schalter und Filter „Nur Länder mit Fehlern“ |
 | `/settings/countries/[country]` | Schritte, Zustände, Auktionen, Aktionen, Verlauf; Auswahl in `?stage=&lang=&status=` (`lib/settings-status.ts`) |
 | `/settings/runs` | SettingsRunsCard (alle verfolgten Läufe, Liste in `lib/settings-runs.ts`; neue Tasks dort eintragen), SettingsEnrichLanesCard (parallele Länderläufe für Enrich und Reprocess), SettingsReprocessCard, SettingsLlmBatchCard |
@@ -152,7 +152,7 @@ Zeilen ohne `outcome` werden nie angezeigt.
 
 ## Abfragen an Portale und Datendienste
 
-`server/utils/host-limiter.ts` legt sich (Nitro-Plugin `host-limiter.ts`) um das globale `fetch` und begrenzt je Domain aus `HOST_LIMITS` die parallel auf Antwort wartenden Anfragen (4; Body-Downloads zählen nicht) und den Abstand zwischen Anfragen (200 ms; `agi` 2 / 1 s). Nach 429 (dreimal 10 s, dann verdoppelnd; `Retry-After` zählt) oder 403 auf zehn verschiedenen URLs in Folge pausiert die Domain; längere Pausen werfen `SourceRateLimitedError`, Enrich überspringt die Plattform dann. **Neue Portale in `HOST_LIMITS` eintragen**, sonst sind sie ungedrosselt. `fetch` aus `undici` muss selbst `hostLimiter.wrap` nutzen. `alo` und `pl` drosseln selbst und fehlen dort absichtlich. Der Zustand ist pro Prozess.
+`server/utils/host-limiter.ts` legt sich (Nitro-Plugin `host-limiter.ts`) um das globale `fetch` und begrenzt je Domain aus `HOST_LIMITS` die parallel auf Antwort wartenden Anfragen (4; Body-Downloads zählen nicht) und den Abstand zwischen Anfragen (200 ms; `agi` 2 / 1 s). Nach 429 (dreimal 10 s, dann verdoppelnd; `Retry-After` zählt) oder 403 auf zehn verschiedenen URLs in Folge pausiert die Domain; längere Pausen werfen `SourceRateLimitedError`, Enrich überspringt die Plattform dann. **Neue Portale in `HOST_LIMITS` eintragen**, sonst sind sie ungedrosselt. `fetch` aus `undici` muss selbst `hostLimiter.wrap` nutzen. Die 403-Pause verdoppelt sich, solange die Domain weiter ablehnt (30 min bis 24 h), und gilt wieder ab 30 min, sobald sie antwortet. `alo` und `pl` drosseln selbst und fehlen dort absichtlich; ihre Sperren legen sie mit `notePause` im Limiter ab. Pausen samt Stufe liegen in `app_settings` (`host_pauses`, `host-pause-store.ts`) und überstehen Neustarts; `boe` hat dafür eine eigene Datei. Von Hand aufheben: `host_pauses` löschen und die App neu starten.
 
 ## Modulgrößen
 
