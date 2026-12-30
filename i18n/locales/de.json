@@ -876,7 +876,7 @@
       "inactiveHint": "Dieses Land ist inaktiv. Aktionen gibt es erst, wenn du es in der Länderliste einschaltest."
     },
     "problems": {
-      "hostPaused": "{host} weist Anfragen ab, Pause bis {until}",
+      "hostPaused": "Keine Anfragen an {host} bis {until}",
       "hostPausesLoadError": "Portalsperren konnten nicht geladen werden",
       "title": "Braucht Aufmerksamkeit",
       "checking": "Wird geprüft …",

@@ -7,6 +7,7 @@ import { readSetting, writeSetting } from './app-settings-store'
 import type { HostPauses, hostLimiter } from './host-limiter'
 
 const KEY = 'host_pauses'
+const RETRY_LOAD_MS = 30_000
 
 type Limiter = Pick<typeof hostLimiter, 'snapshot' | 'restore' | 'onChange'>
 
@@ -32,6 +33,8 @@ export function persistHostPauses(limiter: Limiter, db: Pool): Promise<void> {
       if (write) await writeSetting(db, KEY, limiter.snapshot())
     }).catch((err: unknown) => {
       console.warn(`[host-pauses] sync failed: ${(err as Error).message}`)
+      // A database that is still starting must not leave the stored pauses unused.
+      if (!restored) setTimeout(() => void sync(false), RETRY_LOAD_MS).unref?.()
     })
     return queue
   }

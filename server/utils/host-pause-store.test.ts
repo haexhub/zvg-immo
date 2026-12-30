@@ -23,6 +23,16 @@ describe('persistHostPauses', () => {
     expect(Object.keys(vi.mocked(writeSetting).mock.calls[0]![2] as object)).toEqual(['kip.net', 'alo.bg/detail'])
   })
 
+  it('keeps trying to load while the database is not reachable', async () => {
+    vi.useFakeTimers()
+    vi.mocked(readSetting).mockRejectedValueOnce(new Error('db down')).mockResolvedValue(stored())
+    const limiter = createHostLimiter({})
+    await persistHostPauses(limiter, db)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(limiter.pausedUntil('kip.net')).toBeGreaterThan(Date.now())
+    vi.useRealTimers()
+  })
+
   it('does not overwrite the stored pauses before it could load them', async () => {
     vi.mocked(readSetting).mockRejectedValueOnce(new Error('db down')).mockResolvedValue(stored())
     const limiter = createHostLimiter({})
