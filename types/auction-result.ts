@@ -1,7 +1,8 @@
 export type AuctionOutcome = 'sold' | 'awarded' | 'bid_not_sold' | 'no_bid' | 'cancelled' | 'unknown'
 
 export type FetchedResult =
-  | { state: 'pending' }
+  /** recheckAt: the source says when it will know more. */
+  | { state: 'pending'; recheckAt?: Date }
   | { state: 'final'; outcome: Exclude<AuctionOutcome, 'unknown'>; price: number | null; currency: string; rental: boolean; inclExtras?: boolean }
 
 export interface AuctionResult {

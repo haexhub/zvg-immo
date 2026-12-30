@@ -1,0 +1,115 @@
+import { load } from 'cheerio'
+import type { FetchedResult } from '~/types/auction-result'
+import type { ResultRef } from '../types'
+import { throwIfRateLimited } from '~/server/utils/source-rate-limit'
+import { AT_REGION_NAMES, UA } from './constants'
+import { buildSearchUrl, parseListingHtml } from './list'
+
+/** Overbids are due 14 days after publication and then still have to be
+ *  decided; only after this does the announced amount stand. */
+const OVERBID_DAYS = 28
+/** More notices than this for one day, title and postcode: not told apart. */
+const MAX_NOTICES = 12
+const HEADING = /^(Zuschlag|Schriftliche Anbote|Entfall|Versteigerung|Verschiebung)/
+
+interface Notice {
+  heading: string
+  authority: string
+  caseNumber: string
+  ez: string | null
+  result: FetchedResult
+}
+
+const squash = (value: string) => value.replace(/\s+/g, ' ').trim()
+
+/** Edicts never change their address: the outcome is either written into the
+ *  announced edict or published as a new notice. */
+export function parseAtNotice(html: string, now = new Date()): Notice {
+  // Below this mark the portal repeats the superseded versions.
+  const $ = load(html.split('Änderungsprotokoll')[0]!)
+  const heading = $('h1 small').map((_, el) => squash($(el).text())).get().find((text) => HEADING.test(text))
+  const court = squash($('#title2').text()).match(/^([^,]+),\s*(.+)$/)
+  if (!heading || !court) throw new Error('edikte.justiz.gv.at result: not a notice')
+  const text = squash($.root().text())
+  const final = { state: 'final', currency: 'EUR', rental: false } as const
+  const notice = (result: FetchedResult): Notice => ({
+    heading, authority: court[1]!.trim(), caseNumber: court[2]!.trim(),
+    ez: text.match(/(?:Einlagezahl:|\bEZ\b:?)\s*(\d+)/)?.[1] ?? null, result,
+  })
+
+  if (heading.startsWith('Entfall')) return notice({ ...final, outcome: 'cancelled', price: null })
+  if (heading.startsWith('Schriftliche Anbote')) {
+    // Written offers may follow; nobody bid at the auction itself.
+    if (!/beim Versteigerungstermin kein Bietanbot abgegeben/.test(text)) {
+      throw new Error('edikte.justiz.gv.at result: written offers without the statement that there was no bid')
+    }
+    return notice({ ...final, outcome: 'no_bid', price: null })
+  }
+  if (!heading.startsWith('Zuschlag')) return notice({ state: 'pending' })
+
+  const amount = text.match(/um das Meistbot von ([\d.]+(?:,\d+)?) ?EUR zugeschlagen/)?.[1]
+  const price = Number(amount?.replace(/\./g, '').replace(',', '.'))
+  if (!(price > 0)) throw new Error(`edikte.justiz.gv.at result: no amount in "${heading}"`)
+  if (/^Zuschlag mit Überbot/.test(heading)) {
+    const published = text.match(/Bekannt gemacht am:? ?(\d{2})\.(\d{2})\.(\d{4})/)
+    if (!published) throw new Error('edikte.justiz.gv.at result: no publication date')
+    const recheckAt = new Date(Date.UTC(Number(published[3]), Number(published[2]) - 1, Number(published[1]) + OVERBID_DAYS))
+    if (now < recheckAt) return notice({ state: 'pending', recheckAt })
+  }
+  return notice({ ...final, outcome: 'awarded', price })
+}
+
+/** Null for a page that is gone: announced edicts are removed after a while. */
+async function fetchPage(url: string): Promise<string | null> {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'de-AT,de;q=0.9' },
+    signal: AbortSignal.timeout(20_000),
+  })
+  throwIfRateLimited(res)
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`edikte.justiz.gv.at result: HTTP ${res.status}`)
+  return res.text()
+}
+
+/** The one notice of this lot among those published for its hearing day. */
+async function findNotice({ externalId, detailUrl, day, region, authority, caseNumber, title, address, description }: ResultRef): Promise<Notice | null> {
+  const regionCode = Object.keys(AT_REGION_NAMES).find((code) => AT_REGION_NAMES[code] === region)
+  if (!day || !regionCode || !authority || !caseNumber || !title) return null
+  const [year, month, date] = day.split('-').map(Number)
+  const hearing = new Date(year!, month! - 1, date)
+  const html = await fetchPage(buildSearchUrl(regionCode, hearing, hearing))
+  const list = html == null ? null : parseListingHtml(html, regionCode, 'at-edikte')
+  if (list?.totalReported == null) throw new Error('edikte.justiz.gv.at result: not a result list')
+
+  const postcode = address?.match(/\b(\d{4}) \p{L}/u)?.[1]
+  const rows = list.auctions.filter((row) =>
+    row.externalId !== externalId
+    && /^(Zuschlag|Schriftliche Anbote|Entfall)/.test(row.auctionDateText ?? '')
+    && squash(row.title ?? '') === squash(title)
+    && (!postcode || row.address?.startsWith(postcode)))
+  if (rows.length > MAX_NOTICES) return null
+
+  const ez = description?.match(/Grundbuch: [^\n]*, EZ (\d+)/)?.[1]
+  const matches: Notice[] = []
+  for (const row of rows) {
+    const page = await fetchPage(new URL(row.detailUrlUpstream!, detailUrl).href)
+    if (page == null) continue
+    const notice = parseAtNotice(page)
+    if (notice.authority !== authority || notice.caseNumber !== caseNumber) continue
+    if (ez && notice.ez && notice.ez !== ez) continue
+    matches.push(notice)
+  }
+  // An award after a higher offer replaces the one that allowed it.
+  const after = matches.filter((match) => match.heading.startsWith('Zuschlag nach Überbot'))
+  const best = after.length > 0 ? after : matches
+  return best.length === 1 ? best[0]! : null
+}
+
+export async function fetchResult(ref: ResultRef): Promise<FetchedResult> {
+  const stored = await fetchPage(ref.detailUrl)
+  if (stored != null) {
+    const { result } = parseAtNotice(stored)
+    if (result.state === 'final' || result.recheckAt) return result
+  }
+  return (await findNotice(ref))?.result ?? { state: 'pending' }
+}

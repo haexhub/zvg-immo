@@ -57,6 +57,11 @@ describe('nextStep', () => {
     })
   })
 
+  it('waits as long as the source says, however many tries it took', () => {
+    const recheckAt = new Date('2027-01-27T00:00:00.000Z')
+    expect(nextStep({ state: 'pending', recheckAt }, 9, NOW)).toMatchObject({ outcome: null, nextCheckAt: recheckAt })
+  })
+
   it('gives up as unknown on the sixth pending try', () => {
     expect(nextStep(pending, 6, NOW)).toEqual({ outcome: 'unknown', price: null, currency: null, rental: false, inclExtras: false, nextCheckAt: null })
   })
@@ -193,5 +198,18 @@ describe('runResults', () => {
   it('does nothing without a database', async () => {
     vi.mocked(getPool).mockReturnValue(null)
     await expect(run()).resolves.toEqual({ result: { checked: 0, failed: 0 } })
+  })
+})
+
+describe('runResults references', () => {
+  it('hands the crawler what it needs to find a notice published elsewhere', async () => {
+    const fetchResult = vi.fn(async () => pending)
+    registry.platforms.push({ id: 'at', country: 'lt', fetchResult })
+    rows.at = [{ ...candidate('a'), day: '2026-12-09', region: 'Wien', authority: 'BG Hietzing', case_number: '012 4 E 9/26h', title: 'Top 1', address: '1130 Wien', description: null } as never]
+    await run()
+    expect(fetchResult).toHaveBeenCalledWith({
+      externalId: 'a', detailUrl: 'https://x.test/a', day: '2026-12-09', region: 'Wien',
+      authority: 'BG Hietzing', caseNumber: '012 4 E 9/26h', title: 'Top 1', address: '1130 Wien', description: null,
+    })
   })
 })

@@ -27,6 +27,7 @@ export function nextStep(result: FetchedResult, attempts: number, now: Date) {
   }
   const hours = RETRY_HOURS[attempts - 1]
   const open = { price: null, currency: null, rental: false, inclExtras: false }
+  if (result.recheckAt) return { ...open, outcome: null, nextCheckAt: result.recheckAt }
   return hours === undefined
     ? { ...open, outcome: 'unknown' as const, nextCheckAt: null }
     : { ...open, outcome: null, nextCheckAt: hoursAfter(now, hours) }
@@ -37,6 +38,13 @@ interface Candidate {
   detail_url_upstream: string
   attempts: number
   failures: number
+  day: string | null
+  region: string
+  authority: string
+  case_number: string
+  title: string | null
+  address: string | null
+  description: string | null
 }
 
 /** Ended auctions of one platform that are due for a look. Cancelled ones stay
@@ -46,10 +54,13 @@ interface Candidate {
 async function findCandidates(db: Pool, platform: string): Promise<Candidate[]> {
   const { rows } = await db.query<Candidate>(
     `SELECT a.external_id, fs.detail_url_upstream,
+            to_char(a.auction_date_iso AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+            a.region, a.authority, a.case_number, a.title, d.address, d.description,
             CASE WHEN a.auction_date_iso > r.checked_at THEN 0 ELSE COALESCE(r.attempts, 0) END AS attempts,
             CASE WHEN a.auction_date_iso > r.checked_at THEN 0 ELSE COALESCE(r.failures, 0) END AS failures
        FROM auctions a
        JOIN auction_fetch_state fs ON fs.platform = a.platform AND fs.external_id = a.external_id
+       LEFT JOIN auction_details d ON d.platform = a.platform AND d.external_id = a.external_id AND d.is_latest
        LEFT JOIN auction_results r ON r.platform = a.platform AND r.external_id = a.external_id
       WHERE a.platform = $1
         AND fs.detail_url_upstream IS NOT NULL
@@ -99,7 +110,17 @@ async function runPlatform(db: Pool, crawler: PlatformCrawler, signal: AbortSign
     const externalId = candidate.external_id
     let result: FetchedResult
     try {
-      result = await crawler.fetchResult!({ externalId, detailUrl: candidate.detail_url_upstream })
+      result = await crawler.fetchResult!({
+        externalId,
+        detailUrl: candidate.detail_url_upstream,
+        day: candidate.day,
+        region: candidate.region,
+        authority: candidate.authority,
+        caseNumber: candidate.case_number,
+        title: candidate.title,
+        address: candidate.address,
+        description: candidate.description,
+      })
     } catch (err) {
       console.warn(`[results] ${crawler.id}/${externalId}: ${(err as Error).message}`)
       // The portal wants no more requests: that is not about this auction.

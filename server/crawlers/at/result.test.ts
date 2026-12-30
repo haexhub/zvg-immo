@@ -1,0 +1,128 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
+import { fetchResult, parseAtNotice } from './result'
+
+/** Cut-down Ediktsdatei notice. */
+const notice = (heading: string, body = '', { court = 'BG Test', az = '001 4 E 9/26h', ez = '230', published = '10.12.2026', older = '' } = {}) => `
+  <h1><small>Gerichtliche Versteigerungen</small></h1>
+  <div id="title2">${court}, ${az}</div>
+  <h1><small>${heading}</small></h1>
+  <span class="col-sm-3">Bekannt gemacht am:</span><p class="col-sm-9">${published}</p>
+  <p>01215 Testdorf EZ ${ez} BLNr. 32</p>
+  <p>${body}</p>
+  <!-- EdiBody: Änderungsprotokoll --><p>${older}</p>`
+
+const meistbot = (amount: string) => `wird dem Meistbietenden um das Meistbot von <strong>${amount}</strong>&nbsp;EUR zugeschlagen.`
+const without = notice('Zuschlag ohne Überbot - Top 1', meistbot('330.000,50'))
+const final = (outcome: string, price: number | null) => ({ state: 'final', outcome, price, currency: 'EUR', rental: false })
+const NOW = new Date('2026-12-31T00:00:00Z')
+
+describe('parseAtNotice', () => {
+  it('reads the hammer price, to the cent', () => {
+    expect(parseAtNotice(without, NOW).result).toEqual(final('awarded', 330_000.5))
+    expect(parseAtNotice(notice('Zuschlag nach Überbot - Top 1', meistbot('51.252,00')), NOW).result).toEqual(final('awarded', 51_252))
+  })
+
+  it('waits while a higher offer can still be made', () => {
+    const open = notice('Zuschlag mit Überbot - Top 1', meistbot('170.000,00'), { published: '10.12.2026' })
+    expect(parseAtNotice(open, NOW).result).toEqual({ state: 'pending', recheckAt: new Date('2027-01-07T00:00:00Z') })
+    expect(parseAtNotice(open, new Date('2027-01-07T00:00:00Z')).result).toEqual(final('awarded', 170_000))
+  })
+
+  it('reports no bid when the notice says nobody made one', () => {
+    const offers = notice('Schriftliche Anbote - Haus', 'wurde beim Versteigerungstermin kein Bietanbot abgegeben.')
+    expect(parseAtNotice(offers, NOW).result).toEqual(final('no_bid', null))
+  })
+
+  it('reports a dropped date as cancelled and an announced one as open', () => {
+    expect(parseAtNotice(notice('Entfall des Termins - Top 1'), NOW).result).toEqual(final('cancelled', null))
+    expect(parseAtNotice(notice('Versteigerung - Top 1'), NOW).result).toEqual({ state: 'pending' })
+    expect(parseAtNotice(notice('Verschiebung - Top 1'), NOW).result).toEqual({ state: 'pending' })
+  })
+
+  it('ignores the superseded versions below the notice', () => {
+    const changed = notice('Schriftliche Anbote - Haus', 'neu', { older: meistbot('1,00') + ' kein Bietanbot' })
+    expect(() => parseAtNotice(changed, NOW)).toThrow('no bid')
+  })
+
+  it('throws on another page or a notice without its statement', () => {
+    expect(() => parseAtNotice('<h1><small>Ediktsdatei</small></h1>', NOW)).toThrow('not a notice')
+    expect(() => parseAtNotice(notice('Zuschlag ohne Überbot - Top 1'), NOW)).toThrow('no amount')
+    expect(() => parseAtNotice(notice('Zuschlag mit Überbot - Top 1', meistbot('1,00'), { published: '' }), NOW)).toThrow('no publication date')
+  })
+})
+
+describe('fetchResult', () => {
+  const ref = {
+    externalId: 'orig', detailUrl: 'https://edikte.justiz.gv.at/edikte/ex/exedi3.nsf/alldoc/orig!OpenDocument',
+    day: '2026-12-09', region: 'Wien', authority: 'BG Test', caseNumber: '001 4 E 9/26h',
+    title: 'Top 1', address: 'Teststraße 1, 1130 Wien', description: 'Grundbuch: 01215 Testdorf, EZ 230',
+  }
+  const row = (id: string, status: string, title = 'Top 1', plz = '1130') => `<tr><td></td>
+    <td data-sort=""><a href="alldoc/${id}!OpenDocument">${status}</a></td><td>${plz} Wien Teststraße 1<br>Wohnung</td><td>${title}</td></tr>`
+  const list = (...rows: string[]) => `<p id="treffer">${rows.length}</p><table class="table"><tbody>${rows.join('')}</tbody></table>`
+
+  /** Serves the stored page, the search and notices by id; the rest is gone. */
+  function portal(pages: Record<string, string>) {
+    const fetch = vi.fn(async (url: string) => {
+      const key = url.includes('submitSuche') ? 'search' : url.match(/alldoc\/([^!]+)/)![1]!
+      return key in pages ? new Response(pages[key]) : new Response('', { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetch)
+    return fetch
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('reads the stored page when it turned into the outcome', async () => {
+    const fetch = portal({ orig: notice('Entfall des Termins - Top 1') })
+    await expect(fetchResult(ref)).resolves.toEqual(final('cancelled', null))
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('finds the notice of this lot among those of the hearing day', async () => {
+    const fetch = portal({
+      search: list(
+        row('aaa1', 'Zuschlag ohne Überbot'), row('aaa2', 'Zuschlag ohne Überbot', 'Top 2'),
+        row('aaa3', 'Zuschlag ohne Überbot', 'Top 1', '1010'), row('aaa4', 'Zuschlag ohne Überbot'),
+      ),
+      aaa1: without,
+      aaa4: notice('Zuschlag ohne Überbot - Top 1', meistbot('5,00'), { az: '001 4 E 8/26h' }),
+    })
+    await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 330_000.5))
+    const search = fetch.mock.calls.map(([url]) => url).find((url) => url.includes('submitSuche'))!
+    expect(search).toContain('BL=0&VVDat1=09.12.2026&VVDat2=09.12.2026')
+  })
+
+  it('prefers the award after a higher offer', async () => {
+    portal({
+      search: list(row('aaa1', 'Zuschlag mit Überbot'), row('aaa2', 'Zuschlag nach Überbot')),
+      aaa1: notice('Zuschlag mit Überbot - Top 1', meistbot('10,00')),
+      aaa2: notice('Zuschlag nach Überbot - Top 1', meistbot('20,00')),
+    })
+    await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 20))
+  })
+
+  it.each([
+    ['two notices fit', { search: list(row('aaa1', 'Zuschlag ohne Überbot'), row('aaa2', 'Zuschlag ohne Überbot')), aaa1: without, aaa2: without }],
+    ['the notice belongs to another court', { search: list(row('aaa1', 'Zuschlag ohne Überbot')), aaa1: notice('Zuschlag ohne Überbot - Top 1', meistbot('1,00'), { court: 'BG Other' }) }],
+    ['the notice belongs to another land register entry', { search: list(row('aaa1', 'Zuschlag ohne Überbot')), aaa1: notice('Zuschlag ohne Überbot - Top 1', meistbot('1,00'), { ez: '231' }) }],
+    ['nothing is published', { search: list() }],
+  ])('waits when %s', async (_, pages) => {
+    portal(pages as Record<string, string>)
+    await expect(fetchResult(ref)).resolves.toEqual({ state: 'pending' })
+  })
+
+  it('waits without the facts that identify the lot', async () => {
+    const fetch = portal({})
+    await expect(fetchResult({ ...ref, caseNumber: '' })).resolves.toEqual({ state: 'pending' })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('throws on an unreadable search and pauses when rate limited', async () => {
+    portal({ search: '<h1>Wartung</h1>' })
+    await expect(fetchResult(ref)).rejects.toThrow('not a result list')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 429 })))
+    await expect(fetchResult(ref)).rejects.toBeInstanceOf(SourceRateLimitedError)
+  })
+})

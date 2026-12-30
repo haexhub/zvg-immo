@@ -149,6 +149,9 @@ die Auktion rückt 24 h nach hinten, ab 14 Fehlern in Folge 30 Tage (nie aufgebe
 bei einem Portalausfall Ergebnisse verloren). Bei 429 (oder 503 mit `Retry-After`) wirft es `SourceRateLimitedError`
 (`throwIfRateLimited`): nichts wird geschrieben, die Plattform ruht bis zum nächsten Lauf.
 Zeilen ohne `outcome` werden nie angezeigt.
+Weiß die Quelle erst später mehr (Österreich: 'Zuschlag mit Überbot'), liefert `fetchResult`
+`pending` mit `recheckAt`. Veröffentlicht sie Ergebnisse als eigene Meldung (`at-edikte`), sucht der
+Crawler sie über die Angaben in `ResultRef`; ist die Zuordnung nicht eindeutig, bleibt es `pending`.
 
 ## Abfragen an Portale und Datendienste
 
