@@ -15,15 +15,24 @@ const MAX_RESUMES = 2
 // auction, so a later interruption starts the count again. A full run takes
 // many hours and several deploys can hit it on one day.
 const STABLE_RUN_MS = 30 * 60_000
+// Never reset: ends the loop of a run that reliably dies after STABLE_RUN_MS.
+const MAX_TOTAL_RESUMES = 8
+
+export interface ResumeCount {
+  /** Resumes in quick succession. */
+  resumes: number
+  /** Resumes since the run was started. */
+  total: number
+}
 
 let stableTimer: ReturnType<typeof setTimeout> | undefined
 
 /** Marks an automatic run as unfinished. Best-effort: without the marker the
  *  run still works, it just cannot be resumed. */
-export async function markEnrichRunStarted(resumes = 0): Promise<void> {
-  await writeMarker({ resumes })
+export async function markEnrichRunStarted(count: ResumeCount = { resumes: 0, total: 0 }): Promise<void> {
+  await writeMarker(count)
   clearTimeout(stableTimer)
-  stableTimer = setTimeout(() => void writeMarker({ resumes: 0 }), STABLE_RUN_MS)
+  stableTimer = setTimeout(() => void writeMarker({ resumes: 0, total: count.total }), STABLE_RUN_MS)
   stableTimer.unref?.()
 }
 
@@ -33,21 +42,22 @@ export async function markEnrichRunEnded(): Promise<void> {
   await writeMarker({})
 }
 
-/** The number of this resume (1 = first), or null when no run is unfinished
- *  or it was interrupted too often in quick succession. */
-export async function nextEnrichResume(): Promise<number | null> {
+/** The counts of this resume (resumes 1 = first), or null when no run is
+ *  unfinished or it was interrupted too often. */
+export async function nextEnrichResume(): Promise<ResumeCount | null> {
   const db = getPool()
   if (!db) return null
   const value = (await readSetting(db, UNFINISHED_RUN_KEY))?.value
   if (!value || typeof value !== 'object' || !('resumes' in value) || typeof value.resumes !== 'number') return null
-  if (value.resumes >= MAX_RESUMES) {
-    console.log(`[enrich-resume] run was interrupted again after ${value.resumes} resumes — leaving it to the cron`)
+  const total = 'total' in value && typeof value.total === 'number' ? value.total : value.resumes
+  if (value.resumes >= MAX_RESUMES || total >= MAX_TOTAL_RESUMES) {
+    console.log(`[enrich-resume] run was interrupted again after ${total} resumes — leaving it to the cron`)
     return null
   }
-  return value.resumes + 1
+  return { resumes: value.resumes + 1, total: total + 1 }
 }
 
-async function writeMarker(value: { resumes?: number }): Promise<void> {
+async function writeMarker(value: Partial<ResumeCount>): Promise<void> {
   try {
     const db = getPool()
     if (db) await writeSetting(db, UNFINISHED_RUN_KEY, value)

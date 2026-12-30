@@ -55,15 +55,19 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
   const activity = trackCrawl(options.resumeInterrupted ? [] : crawlScope(options))
   const automatic = options.trigger !== 'manual'
   if (automatic) automaticRuns++
+  // Marked before it waits: a restart must not lose a queued run.
+  const marked = automatic && !options.resumeInterrupted ? markEnrichRunStarted() : undefined
   return await queue.run(lockScope(options), async () => {
-    // The switch may have been turned off while the resume was queued.
-    if (options.resumeInterrupted && !await isAutomaticCrawlingEnabled()) {
-      console.log('[enrich] automatic crawling disabled — skipping the queued resume')
+    await marked
+    // The switch may have been turned off while the run was queued.
+    if (automatic && !await isAutomaticCrawlingEnabled()) {
+      console.log('[enrich] automatic crawling disabled — skipping the queued run')
+      if (marked) await markEnrichRunEnded()
       return {}
     }
-    const resume = options.resumeInterrupted ? await nextEnrichResume() : 0
+    const resume = options.resumeInterrupted ? await nextEnrichResume() : undefined
     if (resume === null) return {}
-    if (resume > 0) console.log(`[enrich] resuming the run a restart interrupted (attempt ${resume})`)
+    if (resume) console.log(`[enrich] resuming the run a restart interrupted (attempt ${resume.total})`)
     // Manual runs carry their own scope and leave the marker of an interrupted
     // automatic run alone.
     if (automatic) await markEnrichRunStarted(resume)
