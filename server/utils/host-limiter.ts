@@ -1,7 +1,8 @@
 // Politeness limiter for the portals and data services this app scrapes: a
 // per-host cap on parallel requests, a minimum gap between their starts, and a
 // pause once a host answers 429 (or 403 again and again). server/plugins/
-// host-limiter.ts puts it around the global fetch.
+// host-limiter.ts puts it around the global fetch and keeps the pauses across
+// restarts (host-pause-store.ts).
 
 import { SourceRateLimitedError } from './source-rate-limit'
 
@@ -49,7 +50,20 @@ const MAX_INLINE_WAIT_MS = 10_000
 /** Distinct URLs answering 403 with nothing else in between. A few dead or
  *  private documents must not block a whole portal. */
 const FORBIDDEN_STREAK = 10
+/** Doubles each time the host is still refusing after the pause, up to a day. */
 const FORBIDDEN_PAUSE_MS = 30 * 60_000
+const MAX_FORBIDDEN_PAUSE_MS = 24 * 60 * 60_000
+/** A level this long after its pause no longer says anything about the host. */
+const FORGET_AFTER_MS = 7 * 24 * 60 * 60_000
+
+/** What a restart must not forget about a host. */
+export interface HostPause {
+  until: number
+  strikes: number
+  forbiddenStrikes: number
+}
+
+export type HostPauses = Record<string, HostPause>
 
 interface HostState {
   active: number
@@ -58,10 +72,12 @@ interface HostState {
   blockedUntil: number
   strikes: number
   forbidden: Set<string>
+  forbiddenStrikes: number
 }
 
 export function createHostLimiter(limits: Record<string, HostLimit>) {
   const states = new Map<string, HostState>()
+  let changed: () => void = () => {}
 
   const urlOf = (input: FetchInput) => String(typeof input === 'string' || input instanceof URL ? input : input.url)
 
@@ -83,7 +99,7 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
 
   function stateFor(host: string): HostState {
     let state = states.get(host)
-    if (!state) states.set(host, state = { active: 0, queue: [], nextStart: 0, blockedUntil: 0, strikes: 0, forbidden: new Set() })
+    if (!state) states.set(host, state = { active: 0, queue: [], nextStart: 0, blockedUntil: 0, strikes: 0, forbidden: new Set(), forbiddenStrikes: 0 })
     return state
   }
 
@@ -131,9 +147,13 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
     const now = Date.now()
     const retryAfter = parseRetryAfter(res.headers.get('retry-after'))
     if (res.status === 403) {
+      // Answers to requests sent before the pause say nothing new.
+      if (now < state.blockedUntil) return
       if (state.forbidden.add(url).size >= FORBIDDEN_STREAK) {
         state.forbidden.clear()
-        pause(host, state, FORBIDDEN_PAUSE_MS, res.status)
+        state.forbiddenStrikes++
+        const ms = FORBIDDEN_PAUSE_MS * 2 ** (state.forbiddenStrikes - 1)
+        pause(host, state, ms, `HTTP ${res.status}`, MAX_FORBIDDEN_PAUSE_MS)
       }
       return
     }
@@ -142,24 +162,68 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
       // Requests already in flight when the pause began must not lengthen it,
       // unless the host now names a time of its own.
       if (now < state.blockedUntil) {
-        if (retryAfter != null) pause(host, state, retryAfter, res.status)
+        if (retryAfter != null) pause(host, state, retryAfter, `HTTP ${res.status}`)
         return
       }
       state.strikes++
       const backoff = state.strikes <= SHORT_PAUSES
         ? SHORT_PAUSE_MS
         : LONG_PAUSE_MS * 2 ** (state.strikes - SHORT_PAUSES - 1)
-      pause(host, state, retryAfter ?? backoff, res.status)
-    } else if (res.status < 400) {
+      pause(host, state, retryAfter ?? backoff, `HTTP ${res.status}`)
+    } else if (res.status < 400 && (state.strikes > 0 || state.forbiddenStrikes > 0)) {
       state.strikes = 0
+      if (now >= state.blockedUntil) state.forbiddenStrikes = 0
+      changed()
     }
   }
 
-  function pause(host: string, state: HostState, ms: number, status: number) {
-    const until = Date.now() + Math.min(ms, MAX_PAUSE_MS)
+  function pause(host: string, state: HostState, ms: number, reason: string, maxMs = MAX_PAUSE_MS) {
+    const until = Date.now() + Math.min(ms, maxMs)
     if (until <= state.blockedUntil) return
     state.blockedUntil = until
-    console.warn(`[host-limiter] ${host}: HTTP ${status}, pausing ${Math.round((until - Date.now()) / 1000)}s`)
+    console.warn(`[host-limiter] ${host}: ${reason}, pausing ${Math.round((until - Date.now()) / 1000)}s`)
+    changed()
+  }
+
+  /** For a crawler that paces itself: keeps its pause here, so it survives a
+   *  restart and shows in the settings. `key` is its host, with a suffix where
+   *  only part of the site is refused. The crawler does its own logging. */
+  function notePause(key: string, ms: number): void {
+    const state = stateFor(key)
+    const until = Date.now() + ms
+    if (until <= state.blockedUntil) return
+    state.blockedUntil = until
+    changed()
+  }
+
+  function pausedUntil(key: string): number {
+    return states.get(key)?.blockedUntil ?? 0
+  }
+
+  function snapshot(): HostPauses {
+    const pauses: HostPauses = {}
+    for (const [host, { blockedUntil: until, strikes, forbiddenStrikes }] of states) {
+      const age = Date.now() - until
+      if (age < 0 || (age < FORGET_AFTER_MS && (strikes > 0 || forbiddenStrikes > 0))) {
+        pauses[host] = { until, strikes, forbiddenStrikes }
+      }
+    }
+    return pauses
+  }
+
+  /** Adds pauses from an earlier process; what this one already knows wins. */
+  function restore(pauses: HostPauses): void {
+    for (const [host, saved] of Object.entries(pauses)) {
+      if (Date.now() - saved.until >= FORGET_AFTER_MS) continue
+      const state = stateFor(host)
+      state.blockedUntil = Math.max(state.blockedUntil, saved.until)
+      state.strikes = Math.max(state.strikes, saved.strikes)
+      state.forbiddenStrikes = Math.max(state.forbiddenStrikes, saved.forbiddenStrikes)
+    }
+  }
+
+  function onChange(listener: () => void): void {
+    changed = listener
   }
 
   function wrap<I extends FetchInput, O extends { signal?: AbortSignal | null }, R extends FetchResult>(
@@ -186,7 +250,7 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
     return !!match && stateFor(match.host).blockedUntil - Date.now() > MAX_INLINE_WAIT_MS
   }
 
-  return { wrap, isPaused }
+  return { wrap, isPaused, notePause, pausedUntil, snapshot, restore, onChange }
 }
 
 function throwIfBlockedLong(host: string, state: HostState) {
