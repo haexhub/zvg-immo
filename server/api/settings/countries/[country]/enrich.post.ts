@@ -4,7 +4,7 @@
 //
 // Every long-running phase goes through its task wrapper so /settings can poll
 // status (enrich waits for its country and a free lane, see scoped-queue.ts;
-// the follow-ups here queue: one country's chain must not abort another's).
+// the follow-ups here queue: one must not abort a run for the same country).
 // The whole chain is
 // detached: a country-wide crawl alone can take far longer than the reverse
 // proxy keeps a request open, so the request only validates and answers

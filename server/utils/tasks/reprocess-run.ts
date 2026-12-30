@@ -12,13 +12,13 @@ import { readAuctionFetchStates, writeAuctionLlmClaim, writeAuctionLlmPipelineSt
 import { cacheKey } from '~/server/utils/verkehrswert-cache'
 import { interleaveByPlatform } from '~/server/utils/interleave-by-platform'
 import { recordTaskRunError } from '~/server/utils/task-run-errors'
-import { recordTaskRunProgress } from '~/server/utils/task-runs'
 import { throwIfTaskAborted } from '~/server/utils/exclusive-task'
 import { runPool } from '~/server/utils/run-pool'
+import type { ReportRunProgress } from '~/server/utils/shared-run-status'
 import { buildLlmRateLimitWarning, buildReprocessInput, buildRulesOnlyEntry, effectiveCandidateCountries, findCandidates, inputNeedsMultimodal, type Candidate, type ReprocessInput, type ReprocessOptions, type ReprocessResult } from './reprocess-input'
 import { resolveLlmConcurrency, resolveMaxLlmPerRun } from './reprocess-budget'
 import { persistReprocessEntry } from './reprocess-persist'
-import { createReprocessProgress } from './reprocess-progress'
+import { createReprocessProgress, recordReprocessProgress, withReprocessSlot } from './reprocess-progress'
 import { reprocessAuction } from './reprocess-single'
 import { isReprocessEligible, rulesOnlyRebuildChangesEntry } from './reprocess-eligibility'
 import { submitReprocessBatch } from './reprocess-batch-submit'
@@ -27,7 +27,7 @@ import { submitReprocessBatch } from './reprocess-batch-submit'
  *  gives up; see transientProviderErrors in runReprocess. */
 const MAX_TRANSIENT_PROVIDER_ERRORS = 3
 
-export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSignal): Promise<ReprocessResult> {
+export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSignal, report: ReportRunProgress = recordReprocessProgress): Promise<ReprocessResult> {
   const startedAt = Date.now()
   if (opts.force && !opts.country && !opts.platform && !opts.externalId && !opts.caseNumber && !opts.limit) {
     throw new Error(
@@ -45,7 +45,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   }
   // Per chunk of candidates, not the whole table (~350 MB held for the run's hour).
   const records = createCandidateRecordLoader(candidates)
-  const fetchStates = await readAuctionFetchStates()
+  const fetchStates = await readAuctionFetchStates(candidates)
   // Batch submission (below) is committed to one model per job, so only the
   // sync path (reprocessAuction, further down) gets the rest of the chain as
   // automatic fallback — llmConfig itself stays the primary everywhere else
@@ -452,28 +452,27 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
       }
     } finally {
       releaseReservation(reservedCalls)
-      void recordTaskRunProgress(
-        'reprocess',
+      void report(
         { candidatesTotal: candidates.length, ...totals, rulesFalsified },
         { lastLlmError, progressByCountry: Object.fromEntries(progressByCountry) },
       )
     }
   }
 
-  await runPool(candidates, concurrency, handleCandidate, () => stopRun)
+  const inSlot = (candidate: Candidate) => withReprocessSlot(concurrency, async () => { if (!stopRun) await handleCandidate(candidate) })
+  await runPool(candidates, concurrency, inSlot, () => stopRun)
   // Fair-share pass done: whatever budget the other platforms did not use goes
   // to the deferred candidates (alo is ~95 % of the bulgarian backlog but only
   // one platform among ~13). Each candidate is handled exactly once overall.
   if (deferred.size > 0 && !stopRun) {
     llmCapPerPlatform = Infinity
     console.log(`[reprocess] second pass: ${deferred.size} candidates deferred by the per-platform share, ${Math.max(0, maxLlmPerRun - totals.llmCalls)} calls left`)
-    await runPool(candidates.filter((candidate) => deferred.has(candidate)), concurrency, handleCandidate, () => stopRun)
+    await runPool(candidates.filter((candidate) => deferred.has(candidate)), concurrency, inSlot, () => stopRun)
   }
   // The per-country snapshot outlives the run in /settings, so its final
   // state has to get past the progress throttle — with a fast loop the last
   // in-loop reports above are routinely swallowed by it.
-  await recordTaskRunProgress(
-    'reprocess',
+  await report(
     { candidatesTotal: candidates.length, ...totals, rulesFalsified },
     { lastLlmError, progressByCountry: Object.fromEntries(progressByCountry), flush: true },
   )

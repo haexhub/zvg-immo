@@ -8,13 +8,12 @@
 //
 // Detached, not awaited: up to MAX_LIMIT forced extractions (incl. vision
 // calls) can outlast the reverse proxy's request timeout, and a client retry
-// after a perceived 504 would let runExclusiveTask abort the almost-finished
+// after a perceived 504 would abort the almost-finished
 // first run (see geo-metrics.post.ts). The run's summary, warning and LLM
 // error land in reprocessStatus (server/utils/task-runs.ts), which the
 // settings card polls via /api/settings/llm-batch-jobs.
 
-import { runReprocessTask, type ReprocessOptions } from '~/server/tasks/reprocess'
-import { isTaskActive } from '~/server/utils/exclusive-task'
+import { isReprocessActive, runReprocessTask, type ReprocessOptions } from '~/server/tasks/reprocess'
 
 const MAX_LIMIT = 200
 
@@ -24,7 +23,7 @@ export default defineEventHandler(async (event) => {
   if (typeof body.limit !== 'number' || !Number.isInteger(body.limit) || body.limit < 1 || body.limit > MAX_LIMIT) {
     throw createError({ statusCode: 400, statusMessage: `limit: ganze Zahl zwischen 1 und ${MAX_LIMIT} erforderlich.` })
   }
-  if (isTaskActive('reprocess')) {
+  if (isReprocessActive()) {
     throw createError({ statusCode: 409, statusMessage: 'Ein Reprocess läuft bereits. Bitte erst dessen Abschluss abwarten.' })
   }
 

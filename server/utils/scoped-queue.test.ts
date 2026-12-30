@@ -78,4 +78,33 @@ describe('createScopedQueue', () => {
     await tick()
     expect(started).toEqual(['it'])
   })
+
+  it('lets a superseding run abort only the runs that share a country', async () => {
+    const queue = createScopedQueue('test', async () => 3)
+    const signals = new Map<string, AbortSignal>()
+    const release = new Map<string, () => void>()
+    const run = (name: string, scope: string[] | null, supersede = false) => queue.run(scope, async (signal) => {
+      signals.set(name, signal)
+      await new Promise<void>((resolve) => release.set(name, resolve))
+    }, { supersede })
+    const itRun = run('it', ['it'])
+    const grRun = run('gr', ['gr'])
+    const waiting = run('waiting', ['it'])
+    const waitingResult = expect(waiting).rejects.toThrow('neueren Lauf')
+    const itResult = expect(itRun).rejects.toThrow('neueren Lauf')
+    await tick()
+    const newer = run('newer', ['it'], true)
+    // A waiting run leaves at once; the active one first cleans up.
+    await waitingResult
+    expect(signals.get('it')!.aborted).toBe(true)
+    expect(signals.get('gr')!.aborted).toBe(false)
+    expect(signals.has('newer')).toBe(false)
+    release.get('it')!()
+    await itResult
+    await tick()
+    expect(signals.has('waiting')).toBe(false)
+    release.get('newer')!()
+    release.get('gr')!()
+    await Promise.all([newer, grRun])
+  })
 })

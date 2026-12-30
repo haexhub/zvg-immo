@@ -1,7 +1,8 @@
 import { logTaskMemory } from '~/server/utils/memory-diagnostics'
-import { startEnrichRunStatus } from '~/server/utils/enrich-run-status'
+import { createSharedRunStatus } from '~/server/utils/shared-run-status'
 import { createScopedQueue } from '~/server/utils/scoped-queue'
 import { resolveEnrichLanes } from '~/server/utils/tasks/enrich-lanes'
+import { lockScope } from '~/server/utils/tasks/run-scope'
 import { isAutomaticCrawlingEnabled } from '~/server/utils/automatic-task-gate'
 import { markEnrichRunEnded, markEnrichRunStarted, nextEnrichResume } from '~/server/utils/enrich-resume'
 import { runEnrich, type EnrichOptions } from '../utils/tasks/enrich-worker'
@@ -11,21 +12,13 @@ import { trackCrawl } from '../utils/crawl-activity'
 export { runEnrich, type EnrichOptions } from '../utils/tasks/enrich-worker'
 
 const queue = createScopedQueue('enrich', resolveEnrichLanes)
+const startRunStatus = createSharedRunStatus('enrich')
 
 function crawlScope({ country, identities }: EnrichOptions): string[] {
   if (identities?.length) {
     return identities.flatMap(({ platform }) => platforms.find((p) => p.id === platform)?.country ?? [])
   }
   return country ? [country.toLowerCase()] : [...new Set(listRegions().map((region) => region.country))]
-}
-
-/** The countries a run must have to itself; null for a run over all of them
- *  (its list is only known once the enabled countries are loaded). */
-function lockScope(options: EnrichOptions): string[] | null {
-  if (!options.country && !options.identities?.length) return null
-  // Platforms no longer registered name no country: better alone than unguarded.
-  const countries = crawlScope(options)
-  return countries.length > 0 ? countries : null
 }
 
 /**
@@ -73,7 +66,7 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     // The enabled countries may not have been loaded when the run was queued.
     await ensureEnabledCountriesLoaded()
     activity.start(crawlScope(options))
-    const status = await startEnrichRunStatus()
+    const status = await startRunStatus()
     // One line per run: the status only logs the first start and the last end.
     const label = `enrich[${lockScope(options)?.join('+') ?? 'all'}]`
     logTaskMemory(label, 'start')

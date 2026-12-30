@@ -3,7 +3,8 @@
 **Ziel:** Ein Länder-Enrich muss nicht mehr warten, bis der Lauf eines anderen Landes fertig
 ist. Höchstens zwei Läufe gleichzeitig, nie zwei mit demselben Land.
 
-**Nicht Ziel:** parallele Reprocess- oder External-Enrichment-Läufe. Der automatische Lauf
+**Nicht Ziel:** parallele External-Enrichment-Läufe. (Parallele Reprocess-Läufe kamen als
+Folge-PR dazu: dieselbe Schlange und derselbe Grenzwert, gemeinsame KI-Parallelität.) Der automatische Lauf
 über alle Länder bleibt allein: Er überschneidet sich mit jedem Land.
 
 ## Ausgangslage (haex.space, 2026-12-30)

@@ -1,14 +1,26 @@
-import { recordTaskRunEnd, recordTaskRunStart } from '~/server/utils/task-runs'
-import { isTaskActive, runExclusiveTask } from '~/server/utils/exclusive-task'
+import { TaskSupersededError } from '~/server/utils/exclusive-task'
+import { logTaskMemory } from '~/server/utils/memory-diagnostics'
+import { createScopedQueue } from '~/server/utils/scoped-queue'
+import { createSharedRunStatus } from '~/server/utils/shared-run-status'
 import { isAutomaticLlmEnabled } from '~/server/utils/automatic-task-gate'
 import type { ReprocessOptions, ReprocessResult } from './reprocess-input'
 import { runReprocess } from './reprocess-run'
 import { isPlainScheduledRun, runLockedRetrySlice } from './reprocess-locked-slice'
+import { resolveEnrichLanes } from './enrich-lanes'
+import { lockScope } from './run-scope'
+
+// Runs for different countries share the time, up to the same limit as enrich.
+const queue = createScopedQueue('reprocess', resolveEnrichLanes)
+const startRunStatus = createSharedRunStatus('reprocess')
+
+/** Whether a reprocess run is open, running or waiting. */
+export const isReprocessActive = queue.isActive
 
 /**
- * Runs reprocessing with durable task status, exclusivity, and the scheduled
+ * Runs reprocessing with durable task status, the run queue, and the scheduled
  * locked-auction retry slice. The task facade keeps only Nitro's public entry
- * point; orchestration stays with the other reprocess modules.
+ * point; orchestration stays with the other reprocess modules. A newer run
+ * aborts the runs that share a country with it, unless it asks to `queue`.
  */
 export async function runReprocessTask(
   options: ReprocessOptions = {},
@@ -18,17 +30,21 @@ export async function runReprocessTask(
     console.log('[reprocess] automatic LLM processing disabled — skipping scheduled/boot run')
     return {}
   }
-  if (options.trigger !== 'manual' && isTaskActive('reprocess')) {
+  if (options.trigger !== 'manual' && queue.isActive()) {
     console.log('[reprocess] a run is already active — skipping scheduled/boot run')
     return {}
   }
-  return await runExclusiveTask('reprocess', async (signal) => {
-    await recordTaskRunStart('reprocess')
+  const scope = lockScope(options)
+  // No await up to queue.run: registered right away, so isActive() sees it.
+  return await queue.run(scope, async (signal) => {
+    const status = await startRunStatus()
+    const label = `reprocess[${scope?.join('+') ?? 'all'}]`
+    logTaskMemory(label, 'start')
     try {
       // Before the long full-backlog pass: that one can run for an hour and is
       // cut short by a restart or a rate limit, which would starve the slice.
-      const slice = isPlainScheduledRun(options) ? await runLockedRetrySlice(signal) : null
-      const fullPass = await runReprocess(options, signal)
+      const slice = isPlainScheduledRun(options) ? await runLockedRetrySlice(signal, status.progress) : null
+      const fullPass = await runReprocess(options, signal, status.progress)
       const result = slice
         ? {
             ...fullPass,
@@ -48,11 +64,13 @@ export async function runReprocessTask(
           }
         : fullPass
       const { warning, lastLlmError, ...summary } = result
-      await recordTaskRunEnd('reprocess', { result: summary, warning, llmError: lastLlmError })
+      await status.end({ result: summary, warning, llmError: lastLlmError })
       return { result }
     } catch (err) {
-      await recordTaskRunEnd('reprocess', { error: (err as Error).message })
+      await status.end({ error: (err as Error).message, superseded: err instanceof TaskSupersededError })
       throw err
+    } finally {
+      logTaskMemory(label, 'end')
     }
-  }, run)
+  }, { supersede: !run.queue })
 }

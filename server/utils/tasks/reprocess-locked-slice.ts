@@ -1,4 +1,5 @@
 import { readExtractionLlmConfigChain } from '~/server/utils/extract/llm-task-config'
+import type { ReportRunProgress } from '~/server/utils/shared-run-status'
 import type { ReprocessOptions, ReprocessResult } from './reprocess-input'
 import { runReprocess } from './reprocess-run'
 
@@ -36,7 +37,7 @@ export function isPlainScheduledRun(options: ReprocessOptions): boolean {
  * runReprocess and is reported through the result's `warning`; it never counts
  * as a failure for the auctions concerned.
  */
-export async function runLockedRetrySlice(signal?: AbortSignal): Promise<ReprocessResult | null> {
+export async function runLockedRetrySlice(signal?: AbortSignal, report?: ReportRunProgress): Promise<ReprocessResult | null> {
   const limit = readLockedRetryPerRun()
   if (limit === 0) return null
   // Without a configured chain runReprocess would only rebuild rules-only
@@ -52,7 +53,7 @@ export async function runLockedRetrySlice(signal?: AbortSignal): Promise<Reproce
     limit,
     trigger: 'cron',
     preserveCandidateOrder: true,
-  }, signal)
+  }, signal, report)
   console.log(
     `[reprocess] locked retry slice: candidates=${result.candidates} processed=${result.processed} llmCalls=${result.llmCalls} llmErrors=${result.llmErrors}${result.warning ? ` warning="${result.warning}"` : ''}`,
   )

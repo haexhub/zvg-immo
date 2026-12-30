@@ -113,10 +113,19 @@ export async function readAuctionFetchState(platform: string, externalId: string
   return rows[0] ? fromRow(rows[0]) : null
 }
 
-export async function readAuctionFetchStates(): Promise<Map<string, AuctionFetchState>> {
+/** Every row, or with `only` just those of the named auctions. */
+export async function readAuctionFetchStates(
+  only?: ReadonlyArray<{ platform: string; externalId: string }>,
+): Promise<Map<string, AuctionFetchState>> {
   const db = getPool()
   if (!db) return new Map()
-  const { rows } = await db.query<AuctionFetchStateRow>('SELECT * FROM auction_fetch_state')
+  const { rows } = only
+    ? await db.query<AuctionFetchStateRow>(
+        `SELECT s.* FROM auction_fetch_state s
+         JOIN unnest($1::text[], $2::text[]) AS k(platform, external_id) USING (platform, external_id)`,
+        [only.map((a) => a.platform), only.map((a) => a.externalId)],
+      )
+    : await db.query<AuctionFetchStateRow>('SELECT * FROM auction_fetch_state')
   return new Map(rows.map((row) => {
     const state = fromRow(row)
     return [cacheKey(state.platform, state.externalId), state]

@@ -20,7 +20,7 @@ import { seedListDetails } from '~/server/utils/list-details-seed'
 import { refreshExtractionSizes } from '~/server/utils/extract/reprocess-fields'
 import { applyDescriptionMarketValue } from '~/server/utils/description-market-value'
 import { normalizeAuctionDescription, normalizeAuctionDescriptions } from '~/server/utils/description-normalization'
-import type { ReportEnrichProgress } from '~/server/utils/enrich-run-status'
+import type { ReportRunProgress } from '~/server/utils/shared-run-status'
 import { recordTaskRunEnd, recordTaskRunProgress, recordTaskRunStart, type TaskRunSummary } from '~/server/utils/task-runs'
 import { recordTaskRunError } from '~/server/utils/task-run-errors'
 import { isSourceRateLimited } from '~/server/utils/source-rate-limit'
@@ -60,7 +60,7 @@ export interface EnrichOptions {
   identities?: { platform: string; externalId: string }[]
 }
 /** Crawls, selects, enriches, and persists the auctions in one enrich run. */
-export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, report: ReportEnrichProgress = (progress, extra) => recordTaskRunProgress('enrich', progress, extra)) {
+export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, report: ReportRunProgress = (progress, extra) => recordTaskRunProgress('enrich', progress, extra)) {
     const startedAt = Date.now()
     const capturedAt = new Date(startedAt).toISOString()
     const scopedRetry = (opts.identities?.length ?? 0) > 0

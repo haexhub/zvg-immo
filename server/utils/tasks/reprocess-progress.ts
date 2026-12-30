@@ -1,4 +1,6 @@
-import { type TaskRunSummary } from '~/server/utils/task-runs'
+import { createSharedSlots } from '~/server/utils/shared-slots'
+import type { ReportRunProgress } from '~/server/utils/shared-run-status'
+import { recordTaskRunProgress, type TaskRunSummary } from '~/server/utils/task-runs'
 import type { Candidate } from './reprocess-input'
 
 export type ReprocessCounter = 'processed' | 'skipped' | 'llmCalls' | 'llmErrors'
@@ -30,3 +32,9 @@ export function createReprocessProgress(candidates: readonly Candidate[]) {
   }
   return { totals, bump, progressByCountry }
 }
+
+/** Runs that share the time also share the configured parallel candidates. */
+export const withReprocessSlot = createSharedSlots()
+
+/** Where a run reports to when it has the task status to itself. */
+export const recordReprocessProgress: ReportRunProgress = (progress, extra) => recordTaskRunProgress('reprocess', progress, extra)
