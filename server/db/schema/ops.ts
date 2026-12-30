@@ -51,6 +51,8 @@ export const locationEnrichment = pgTable('location_enrichment', {
   platform: text('platform').notNull(),
   externalId: text('external_id').notNull(),
   enrichment: jsonb('enrichment').notNull(),
+  // Stored beside the JSON so status queries need not decompress it per row.
+  contextSourceId: text('context_source_id').generatedAlwaysAs(sql`enrichment #>> '{locationContext,source,id}'`),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [

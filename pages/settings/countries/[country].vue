@@ -45,7 +45,7 @@ async function refresh(): Promise<void> {
   await Promise.all([load(), table.value?.reload()])
 }
 
-const osmDataMissing = computed(() => osmStatus(country)?.rowCount === 0)
+const osmDataMissing = computed(() => osmStatus(country)?.hasData === false)
 
 const { actionPending, actionError, actionStarted, retryBucket, forceStage, retryItem, itemKey } = useCountryStatusActions(
   country, refresh, () => !!osmStatus(country)?.requestedAt, () => osmDataMissing.value,
@@ -168,7 +168,7 @@ onMounted(async () => {
           <p v-if="selection.stage === 'osm'" class="text-sm text-muted-foreground">
             <template v-if="osmStatus(country)?.requestedAt">{{ $t('settings.osmImport.pending', { at: formatBatchDate(osmStatus(country)!.requestedAt) }) }}</template>
             <template v-else-if="osmDataMissing">{{ $t('settings.osmImport.noData') }}</template>
-            <template v-else>{{ $t('settings.osmImport.rawRowCount', { count: (osmStatus(country)?.rowCount ?? 0).toLocaleString(locale) }) }}</template>
+            <template v-else-if="osmStatus(country)?.hasData">{{ $t('settings.osmImport.imported') }}</template>
           </p>
         </ShadcnCardHeader>
         <ShadcnCardContent class="space-y-4">
