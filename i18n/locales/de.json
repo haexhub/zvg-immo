@@ -1016,6 +1016,8 @@
     "renovationYear": "Letzte Sanierung",
     "from": "von",
     "to": "bis",
+    "authority": "Gericht",
+    "removeAuthority": "Gerichtsfilter entfernen",
     "propertyType": "Objektart",
     "allPropertyTypes": "Alle Objektarten",
     "platform": "Herkunft",

@@ -5,6 +5,8 @@
 // refs — select/checkbox/slider changes take effect immediately, and number
 // inputs use `.lazy` so a re-search fires on blur rather than per keystroke
 // (see composables/useAuctionSearchState.ts's query-sync watcher).
+import { X } from '@lucide/vue'
+import { ALL_SCOPE } from '~/lib/auction-constants'
 import { CONDITIONS } from '~/lib/condition'
 import { FEATURES } from '~/lib/features'
 
@@ -24,6 +26,7 @@ const yearBuiltMin = defineModel<number | null>('yearBuiltMin', { required: true
 const yearBuiltMax = defineModel<number | null>('yearBuiltMax', { required: true })
 const renovationYearMin = defineModel<number | null>('renovationYearMin', { required: true })
 const renovationYearMax = defineModel<number | null>('renovationYearMax', { required: true })
+const authorityFilter = defineModel<string>('authorityFilter', { required: true })
 const categoryFilter = defineModel<string[]>('categoryFilter', { required: true })
 const platformFilter = defineModel<string[]>('platformFilter', { required: true })
 const conditionFilter = defineModel<string[]>('conditionFilter', { required: true })
@@ -120,6 +123,22 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
           <span class="text-muted-foreground">–</span>
           <ShadcnInput v-model.lazy.number="renovationYearMax" type="number" min="1800" step="1" :placeholder="$t('filters.to')" class="flex-1 min-w-0" />
         </div>
+      </div>
+
+      <!-- No picker: only links and saved searches set a court, this removes it. -->
+      <div v-if="authorityFilter !== ALL_SCOPE" class="space-y-2">
+        <ShadcnLabel>{{ $t('filters.authority') }}</ShadcnLabel>
+        <ShadcnButton
+          variant="plain"
+          size="none"
+          type="button"
+          class="max-w-full gap-1 rounded-full border px-3 py-1 text-xs hover:border-primary hover:text-primary"
+          :title="$t('filters.removeAuthority')"
+          @click="authorityFilter = ALL_SCOPE"
+        >
+          <span class="truncate">{{ authorityFilter }}</span>
+          <X class="size-3 shrink-0" />
+        </ShadcnButton>
       </div>
 
       <div v-if="categories.length" class="space-y-2">

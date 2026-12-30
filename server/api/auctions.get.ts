@@ -128,7 +128,6 @@ export interface AuctionSearchResponse {
   pageSize: number
   fetchedAt: string
   facets: {
-    authorities: string[]
     categories: Array<{ id: string; count: number }>
   }
 }
@@ -248,9 +247,9 @@ export default defineEventHandler(async (event): Promise<AuctionSearchResponse> 
 
   // Search-Grid: once the map has a viewport, pages/search.vue repeats this
   // request on every pan/zoom purely to page through the visible rows — the
-  // header's Properties popover already gets its courts/categories facets
-  // from the initial, unscoped call. Skip re-deriving them here so a pan
-  // doesn't double a request that already opens four DB connections.
+  // header's Properties popover already gets its categories facet
+  // from the initial, unscoped call. Skip re-deriving it here so a pan
+  // doesn't double a request that already opens three DB connections.
   const skipFacets = String(query.skipFacets ?? '') === '1'
 
   // Counted without the property-type filter: a multi-select has to keep
@@ -268,9 +267,6 @@ export default defineEventHandler(async (event): Promise<AuctionSearchResponse> 
       count(*) FILTER (WHERE a.cancelled = false)::int AS active,
       count(*) FILTER (WHERE a.cancelled = true)::int AS cancelled
     ${from} ${predicate}`
-  const authoritiesSql = `SELECT DISTINCT a.authority ${from} ${
-    predicate ? `${predicate} AND a.authority <> ''` : `WHERE a.authority <> ''`
-  } ORDER BY a.authority`
   const categoriesSql = `SELECT d.property_type AS id, count(*)::int AS count
     ${from} ${categoryFacet.predicate ? `${categoryFacet.predicate} AND d.property_type IS NOT NULL` : `WHERE d.property_type IS NOT NULL`}
     GROUP BY d.property_type ORDER BY count DESC, d.property_type`
@@ -278,26 +274,19 @@ export default defineEventHandler(async (event): Promise<AuctionSearchResponse> 
   // Facet queries reuse the filter parameters but not LIMIT/OFFSET. Each gets
   // its own withStatementTimeout call — and therefore its own connection —
   // run together via Promise.all: a single Postgres connection only ever
-  // processes one statement at a time, so bundling all four onto one
+  // processes one statement at a time, so bundling all three onto one
   // connection would silently serialize them (no real parallelism despite
   // the Promise.all) and, worse, would let their SET LOCAL statement_timeout
-  // windows add up to ~4x SEARCH_STATEMENT_TIMEOUT_MS worst case instead of
-  // capping the whole request at SEARCH_STATEMENT_TIMEOUT_MS. Four
-  // connections per search request is unchanged from before this file
-  // started using withStatementTimeout.
+  // windows add up to ~3x SEARCH_STATEMENT_TIMEOUT_MS worst case instead of
+  // capping the whole request at SEARCH_STATEMENT_TIMEOUT_MS.
   let rowsResult, statsResult
-  let authoritiesResult: { rows: Array<{ authority: string }> } = { rows: [] }
   let categoriesResult: { rows: Array<{ id: string; count: number }> } = { rows: [] }
   try {
-    ;[rowsResult, statsResult, authoritiesResult, categoriesResult] = await Promise.all([
+    ;[rowsResult, statsResult, categoriesResult] = await Promise.all([
       withStatementTimeout(db, SEARCH_STATEMENT_TIMEOUT_MS, (client) =>
         client.query<SearchRow>(rowsSql, [...filterValues, pageSize, offset])),
       withStatementTimeout(db, SEARCH_STATEMENT_TIMEOUT_MS, (client) =>
         client.query<{ total: number; active: number; cancelled: number }>(statsSql, filterValues)),
-      skipFacets
-        ? Promise.resolve(authoritiesResult)
-        : withStatementTimeout(db, SEARCH_STATEMENT_TIMEOUT_MS, (client) =>
-          client.query<{ authority: string }>(authoritiesSql, filterValues)),
       skipFacets
         ? Promise.resolve(categoriesResult)
         : withStatementTimeout(db, SEARCH_STATEMENT_TIMEOUT_MS, (client) =>
@@ -320,7 +309,6 @@ export default defineEventHandler(async (event): Promise<AuctionSearchResponse> 
     pageSize,
     fetchedAt: new Date().toISOString(),
     facets: {
-      authorities: authoritiesResult.rows.map((row) => row.authority),
       categories: categoriesResult.rows,
     },
   }

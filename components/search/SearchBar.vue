@@ -180,6 +180,7 @@ const environmentSummary = computed(() => {
         v-model:year-built-max="yearBuiltMax"
         v-model:renovation-year-min="renovationYearMin"
         v-model:renovation-year-max="renovationYearMax"
+        v-model:authority-filter="authorityFilter"
         v-model:category-filter="categoryFilter"
         v-model:platform-filter="platformFilter"
         v-model:condition-filter="conditionFilter"
