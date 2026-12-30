@@ -39,5 +39,6 @@ describe('surchargePercent', () => {
     expect(surchargePercent(100.4, 100, false)).toBeNull()
     expect(surchargePercent(99.6, 100, false)).toBeNull()
     expect(surchargePercent(99.9, 99, false)).toBeNull()
+    expect(surchargePercent(99.5, 100, false)).toBeNull()
   })
 })

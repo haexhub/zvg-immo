@@ -15,6 +15,8 @@ const MIN_COMPARABLE_START = 100
  *  where the figure would be no more than rounding. */
 export function surchargePercent(price: number | null, startingBid: number | null | undefined, rental: boolean, inclExtras = false): number | null {
   if (rental || inclExtras || !price || !startingBid || startingBid < MIN_COMPARABLE_START) return null
+  // The dropped cents move a starting price by up to half a unit.
+  if (Math.abs(price - startingBid) <= 0.5) return null
   const percent = (price / startingBid - 1) * 100
   return Math.round(percent) === 0 ? null : percent
 }
