@@ -11,7 +11,7 @@ import { downloadBlob, findLatestCapture, readDocumentSet } from '../storage-dow
 import { readArchivedAuctionSnapshot } from '../archived-auction'
 import { detectImageExt, type ImageExt } from './image-bytes'
 import { doclingBaseUrl, markdownForPdf } from './docling'
-import { docxBufferToText } from './docx-text'
+import { docBufferToText, docxBufferToText } from './docx-text'
 import { buildDocumentLlmParts, buildDocumentSummaryInputs, MAP_REDUCE_DOCUMENT_THRESHOLD, SCANNED_PDF_TEXT_THRESHOLD, type DocumentSummaryInput } from './pdf-documents'
 import { ocrPdfText } from './pdf-ocr'
 import { extractPdfTextFromBuffer, isBrokenTextLayer, pdfHasTrustworthyEncoding } from './pdf-text'
@@ -23,7 +23,7 @@ import type { LlmInput } from './llm'
 // budget while allowing Docling's structured Markdown to use the larger cap.
 const LEGACY_PDFTOTEXT_MAX_CHARS = 60_000
 
-type LlmAttachmentFormat = 'pdf' | 'docx' | 'html' | 'text' | 'image' | 'unsupported'
+type LlmAttachmentFormat = 'pdf' | 'docx' | 'doc' | 'html' | 'text' | 'image' | 'unsupported'
 
 export interface PreparedAttachmentDocument {
   attachment: Attachment
@@ -67,6 +67,7 @@ export function formatHint(att: Attachment): LlmAttachmentFormat {
   const haystack = extensionHaystack(att)
   if (/\.(?:pdf)(?:[\s?#]|$)/.test(haystack) || /(?:^|[/.?=&_-])pdf(?:[\s?#&._=-]|$)/.test(haystack)) return 'pdf'
   if (/\.(?:docx)(?:[\s?#]|$)/.test(haystack) || /(?:^|[/.?=&_-])docx(?:[\s?#&._=-]|$)/.test(haystack)) return 'docx'
+  if (/\.doc(?:[\s?#]|$)/.test(haystack)) return 'doc'
   if (/\.(?:html?|xhtml)(?:[\s?#]|$)/.test(haystack)) return 'html'
   if (/\.(?:txt|text|csv|rtf)(?:[\s?#]|$)/.test(haystack)) return 'text'
   if (/\.(?:jpe?g|png|webp)(?:[\s?#]|$)/.test(haystack)) return 'image'
@@ -117,6 +118,9 @@ function inferFormat(att: Attachment, bytes: Buffer): { format: LlmAttachmentFor
   if (imageExt) return { format: 'image', contentType: imageMime(imageExt) }
   if (hint === 'docx' && bytes.length >= 4 && bytes.readUInt32LE(0) === 0x04034b50) {
     return { format: 'docx', contentType: 'application/vnd.docx' }
+  }
+  if (hint === 'doc' && bytes.length >= 8 && bytes.readUInt32LE(0) === 0xe011cfd0) {
+    return { format: 'doc', contentType: 'application/msword' }
   }
   if (looksTextual(bytes)) {
     const text = bytes.toString('utf8', 0, Math.min(bytes.length, 4096)).toLowerCase()
@@ -176,9 +180,10 @@ function rtfToText(rtf: string): string {
     .trim()
 }
 
-function textForPrepared(format: LlmAttachmentFormat, bytes: Buffer): string | null {
+async function textForPrepared(format: LlmAttachmentFormat, bytes: Buffer): Promise<string | null> {
   if (format === 'pdf') return null
   if (format === 'docx') return docxBufferToText(bytes)
+  if (format === 'doc') return docBufferToText(bytes)
   if (format === 'html') return htmlToText(bytes.toString('utf8'))
   if (format === 'text') {
     const text = bytes.toString('utf8').replace(/^\uFEFF/, '')
@@ -190,7 +195,7 @@ function textForPrepared(format: LlmAttachmentFormat, bytes: Buffer): string | n
 function unsupportedNotice(doc: PreparedAttachmentDocument): string | null {
   if (doc.format !== 'unsupported') return null
   return `=== ${doc.label} (nicht dekodierbarer Anhang) ===\n` +
-    `Der archivierte Anhang konnte nicht als PDF, DOCX, HTML/Text oder Bild gelesen werden. Dateiname: ${doc.attachment.filename || 'unbekannt'}.`
+    `Der archivierte Anhang konnte nicht als PDF, Word, HTML/Text oder Bild gelesen werden. Dateiname: ${doc.attachment.filename || 'unbekannt'}.`
 }
 
 function combineDocumentText(documents: readonly PreparedAttachmentDocument[], extraText: string[] = []): string | null {
@@ -332,7 +337,7 @@ export async function prepareDocument(
       text = (await extractPdfTextFromBuffer(bytes))?.slice(0, LEGACY_PDFTOTEXT_MAX_CHARS) ?? null
     }
   } else {
-    text = textForPrepared(format, bytes)
+    text = await textForPrepared(format, bytes)
   }
   // A PDF whose fonts use a CJK CID encoding (seen from scanner OCR software
   // that mismapped Cyrillic onto a Japanese font) still yields plenty of

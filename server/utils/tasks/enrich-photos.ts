@@ -15,6 +15,7 @@ import { isSafePathSegment } from '~/server/utils/path-segment'
 import { archivePhotoBlob, type DocumentIdentity } from '~/server/utils/raw-archive'
 
 const IMAGES_DIR = join(process.cwd(), '.cache_zvg', 'images')
+const MAX_GALLERY_IMAGES = 60
 
 const CONTENT_HASH_IMAGE_FILE_RE = /^([0-9a-f]{8,32})\.(?:jpe?g|png|webp)$/i
 function imageContentHashFromFilename(name: string): string | null {
@@ -89,9 +90,13 @@ export async function processEnrichPhotos(
   // transient upstream problem) doesn't discard photos the other
   // already found, and doesn't skip the other source entirely.
   const sourceErrors: string[] = []
+  let fetchFailed = false
+  const onFetchFailure = () => { fetchFailed = true }
   if (nativeFotoUrls.length > 0) {
     try {
-      const nativePhotos = await downloadNativeImages([...new Set(nativeFotoUrls)], { destDir })
+      const nativePhotos = await downloadNativeImages([...new Set(nativeFotoUrls)], {
+        destDir, maxImages: MAX_GALLERY_IMAGES, onFetchFailure,
+      })
       addNewlyDownloadedPhotos(nativePhotos)
       addDisplayedPhotos(nativePhotos)
       for (const name of nativePhotos) {
@@ -107,6 +112,7 @@ export async function processEnrichPhotos(
     try {
       const documentPhotos = await extractDocumentPhotos(a.attachments, {
         destDir,
+        onFetchFailure,
         // Crops only repeat a gallery in lower quality, also one the source
         // lists but could not deliver this time.
         cropPages: photos.length === 0 && nativeFotoUrls.length === 0,
@@ -143,6 +149,14 @@ export async function processEnrichPhotos(
     }
   } catch (err) {
     sourceErrors.push((err as Error).message)
+  }
+  // A rebuild starts from an empty set. Photos a source no longer contains are
+  // meant to go, photos it merely failed to deliver this time are not.
+  const lostToFailure =
+    rebuildingPhotoSet && !ctx.scopedForce && fetchFailed && photos.length < priorPhotos.length
+  if (lostToFailure) {
+    sourceErrors.push('Fotoabruf unvollständig, bisheriger Fotosatz bleibt')
+    photos = priorPhotos.map((photo) => photo.file)
   }
   let error: string | undefined
   if (sourceErrors.length > 0) {

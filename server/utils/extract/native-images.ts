@@ -16,7 +16,7 @@ const MAX_IMAGE_BYTES = 20 * 1024 * 1024
 // never even completed" apart from "server responded, no image here" so it
 // can avoid reporting a transient network failure as a confirmed absence of
 // photos (see photosCheckedAt/photoFailures in enrich.ts).
-async function fetchImageBytes(url: string): Promise<Buffer | null> {
+async function fetchImageBytes(url: string, onFetchFailure?: () => void): Promise<Buffer | null> {
   // Photo URLs are upstream values too, so they go through the same
   // public-host/redirect guard as attachments.
   const res = await fetchPublicUrl(url, {
@@ -35,6 +35,7 @@ async function fetchImageBytes(url: string): Promise<Buffer | null> {
       throw new Error(`image fetch failed with HTTP ${res.status}`)
     }
     await res.body?.cancel().catch(() => undefined)
+    onFetchFailure?.()
     return null
   }
   // Null (skipped like a non-image) rather than buffering an unbounded body.
@@ -47,6 +48,8 @@ const MIN_BYTES = 512
 export interface DownloadNativeImagesOptions {
   destDir: string
   maxImages?: number
+  /** Called for every URL that delivered no response body, dead links included. */
+  onFetchFailure?: () => void
 }
 
 /**
@@ -90,9 +93,10 @@ export async function downloadNativeImages(
     if (written.length >= cap) break
     let buf: Buffer | null
     try {
-      buf = await fetchImageBytes(url)
+      buf = await fetchImageBytes(url, opts.onFetchFailure)
     } catch (err) {
       hadFetchError = true
+      opts.onFetchFailure?.()
       lastFetchError = (err as Error).message
       continue
     }

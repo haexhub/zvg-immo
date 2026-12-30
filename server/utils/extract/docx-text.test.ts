@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
@@ -14,7 +14,37 @@ vi.mock('../db', () => ({ getDb: vi.fn() }))
 vi.mock('node:dns/promises', () => ({ lookup: vi.fn(async () => [{ address: '93.184.216.34', family: 4 }]) }))
 
 // Imported after the mock so the module under test picks up the mocked getDb.
-const { docxBufferToText, docxToText } = await import('./docx-text')
+const { docBufferToText, docxBufferToText, docxToText } = await import('./docx-text')
+
+describe('docBufferToText', () => {
+  it('reads the text of a binary Word document', async () => {
+    const buf = await readFile(new URL('./fixtures/sample.doc', import.meta.url))
+    await expect(docBufferToText(buf)).resolves.toContain('vrijednost nekretnine iznosi 45.000,00 KM')
+  })
+
+  it('returns null for anything else', async () => {
+    await expect(docBufferToText(Buffer.from('<html></html>'))).resolves.toBeNull()
+  })
+
+  it('returns null for a sector chain that loops instead of exhausting memory', async () => {
+    const buf = Buffer.from(await readFile(new URL('./fixtures/sample.doc', import.meta.url)))
+    const fatOffset = (buf.readInt32LE(0x4c) + 1) * 512
+    const dirSector = buf.readInt32LE(0x30)
+    const other = dirSector === 0 ? 1 : 0
+    buf.writeInt32LE(other, fatOffset + dirSector * 4)
+    buf.writeInt32LE(dirSector, fatOffset + other * 4)
+    await expect(docBufferToText(buf)).resolves.toBeNull()
+  })
+
+  it('returns null when the header claims more table sectors than the file holds', async () => {
+    const buf = Buffer.from(await readFile(new URL('./fixtures/sample.doc', import.meta.url)))
+    buf.writeInt32LE(0x00ffffff, 0x2c)
+    const alloc = vi.spyOn(Buffer, 'alloc')
+    await expect(docBufferToText(buf)).resolves.toBeNull()
+    expect(Math.max(0, ...alloc.mock.calls.map(([size]) => size))).toBeLessThan(1024 * 1024)
+    alloc.mockRestore()
+  })
+})
 
 function writeUInt16(n: number): Buffer {
   const b = Buffer.alloc(2)

@@ -27,6 +27,7 @@ export type BlobContentType =
   | 'application/octet-stream'
   | 'application/pdf'
   | 'application/vnd.docx'
+  | 'application/msword'
   | 'image/jpeg'
   | 'image/png'
   | 'image/webp'
@@ -47,6 +48,7 @@ export const EXT: Record<BlobContentType, string> = {
   'application/octet-stream': '.bin',
   'application/pdf': '.pdf',
   'application/vnd.docx': '.docx',
+  'application/msword': '.doc',
   'image/jpeg': '.jpg',
   'image/png': '.png',
   'image/webp': '.webp',
@@ -318,7 +320,7 @@ export async function archivePhotoBlob(
 
 export async function archiveDocument(
   bytes: Buffer,
-  contentType: 'application/pdf' | 'application/vnd.docx',
+  contentType: 'application/pdf' | 'application/vnd.docx' | 'application/msword',
   identity: DocumentIdentity,
   sourceUrl: string,
   capturedAt: string,

@@ -21,12 +21,13 @@ const SNAPSHOT_CONCURRENCY = 4
 const MAX_PHOTO_FAILURES = 3
 const PHOTO_FAILURE_RETRY_COOLDOWN_HOURS = 24
 // Bumping this re-mines every current auction's photos once. 7: cover-page
-// photos, pictures stored as strips, no more scan layers.
-const PHOTO_PIPELINE_VERSION = 7
+// photos, pictures stored as strips, no more scan layers. 9: no more scanned
+// text pages, whole source galleries instead of the first dozen.
+const PHOTO_PIPELINE_VERSION = 9
 // Same, but only for auctions that show no photo. 8: photos cropped from the
 // rendered pages of scanned documents, which only run when nothing else is found.
-// The next PHOTO_PIPELINE_VERSION has to be higher than this one.
-const EMPTY_GALLERY_PIPELINE_VERSION = 8
+// Never lower than PHOTO_PIPELINE_VERSION.
+const EMPTY_GALLERY_PIPELINE_VERSION = 9
 
 /** What the run-start eligibility check (and the EUR-conversion fallback) needs
  *  from a stored auction. The full record — extraction, photos, description —
@@ -255,10 +256,15 @@ export async function prepareEnrichWork({
       cooldownElapsed(state?.photoLastAttemptedAt)
     const dgaAgPreEnrichBypass = phase === 'eligibility' && a.platform === 'dga-ag'
     // The list crawl of zvg-portal and others carries no attachments, so a
-    // failed attempt has to find its source in the stored detail.
-    const failedBefore = phase === 'eligibility' && (state?.photoFailures ?? 0) > 0 && (state?.attachments.length ?? 0) > 0
+    // failed attempt or a version rebuild has to find its source in the stored
+    // detail.
+    const storedSource =
+      phase === 'eligibility' &&
+      state != null &&
+      (state.photoFailures > 0 || (state.photoPipelineVersion ?? 1) < targetVersion) &&
+      (state.attachments.length > 0 || (state.photoUrls?.length ?? 0) > 0)
     const hasPlausiblePhotoSource =
-      photos === 0 || nativePhotoUrls(a).length > 0 || a.attachments.length > 0 || dgaAgPreEnrichBypass || failedBefore
+      photos === 0 || nativePhotoUrls(a).length > 0 || a.attachments.length > 0 || dgaAgPreEnrichBypass || storedSource
     if (scopedForce) {
       return hasPlausiblePhotoSource && belowFailureCap
     }

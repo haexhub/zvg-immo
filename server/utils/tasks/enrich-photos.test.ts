@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Auction } from '~/types/auction'
+import type { Auction, AuctionExtraction } from '~/types/auction'
+import type { AuctionFetchState } from '../auction-fetch-state'
 import { extractDocumentPhotos } from '../extract/document-images'
 import { downloadNativeImages } from '../extract/native-images'
 import { archivePhotoBlob } from '../raw-archive'
-import { processEnrichPhotos } from './enrich-photos'
+import { processEnrichPhotos, type EnrichPhotoOutcome } from './enrich-photos'
 
 vi.mock('../extract/native-images', () => ({ downloadNativeImages: vi.fn() }))
 vi.mock('../extract/document-images', () => ({ extractDocumentPhotos: vi.fn() }))
@@ -34,6 +35,18 @@ const ctx = {
 }
 
 describe('processEnrichPhotos', () => {
+  it('mirrors the whole gallery of a source, not only the first dozen', async () => {
+    vi.mocked(downloadNativeImages).mockResolvedValue([])
+
+    await processEnrichPhotos(listing, undefined, undefined, {
+      platform: 'test-platform', country: 'de', region: 'Berlin', externalId: '42', caseNumber: null, authority: null,
+    }, ctx)
+
+    expect(downloadNativeImages).toHaveBeenCalledWith(
+      ['https://example.test/front.gif'], expect.objectContaining({ maxImages: 60 }),
+    )
+  })
+
   it('reports a downloaded file of unknown image type instead of archiving it as an image', async () => {
     vi.mocked(downloadNativeImages).mockResolvedValue(['front.gif'])
 
@@ -56,5 +69,33 @@ describe('processEnrichPhotos', () => {
     await processEnrichPhotos({ ...listing, attachments, photoUrls: [] } as Auction, undefined, undefined, identity, ctx)
 
     expect(vi.mocked(extractDocumentPhotos).mock.calls.map(([, opts]) => opts.cropPages)).toEqual([false, true])
+  })
+
+  describe('version rebuild of an existing gallery', () => {
+    const identity = { platform: 'test-platform', country: 'de', region: 'Berlin', externalId: '42', caseNumber: null, authority: null }
+    const prior = { photos: ['a.jpg', 'b.jpg'].map((file) => ({ file, category: 'sonstiges', caption: null, isPropertyPhoto: true })) } as unknown as AuctionExtraction
+    const state = { photoPipelineVersion: 3, photoFailures: 0 } as AuctionFetchState
+    const files = (outcome: EnrichPhotoOutcome) => outcome.curatedPhotos?.map((p) => p.file)
+
+    it('keeps the set and stays due when a fetch failed and the gallery would shrink', async () => {
+      vi.mocked(downloadNativeImages).mockImplementation(async (_urls, opts) => {
+        opts.onFetchFailure?.()
+        return []
+      })
+
+      const outcome = await processEnrichPhotos(listing, prior, state, identity, ctx)
+
+      expect(files(outcome)).toEqual(['a.jpg', 'b.jpg'])
+      expect(outcome.photoState).toMatchObject({ photoFailures: 1, photoPipelineVersion: 3 })
+    })
+
+    it('empties the gallery when every source answered and held no photo', async () => {
+      vi.mocked(downloadNativeImages).mockResolvedValue([])
+
+      const outcome = await processEnrichPhotos(listing, prior, state, identity, ctx)
+
+      expect(files(outcome)).toBeUndefined()
+      expect(outcome.photoState).toMatchObject({ photoFailures: 0, photoPipelineVersion: 4 })
+    })
   })
 })

@@ -1,12 +1,13 @@
-// Fetches an attachment DOCX and extracts its text. A .docx is a ZIP archive
-// containing `word/document.xml` — this reads just that one entry via a
+// Fetches a Word attachment and extracts its text. Binary .doc files go through
+// word-extractor. A .docx is a ZIP archive containing `word/document.xml` — this reads just that one entry via a
 // minimal ZIP central-directory walk plus zlib's raw inflate, avoiding a
-// dependency on a full archive/DOCX library for a single-file read.
+// dependency on a full archive/DOCX library for that single-file read.
 
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
+import WordExtractor from 'word-extractor'
 import { archiveDocument, type DocumentIdentity } from '../raw-archive'
 import { fetchPublicUrl } from './public-fetch'
 
@@ -99,14 +100,60 @@ export function docxBufferToText(buf: Buffer): string | null {
   return text || null
 }
 
+const OLE_SIGNATURE = 0xe011cfd0
+
+/** word-extractor sizes its buffers from these header counts without checking them. */
+function hasPlausibleOleHeader(buf: Buffer): boolean {
+  if (buf.length < 512 || buf.readUInt32LE(0) !== OLE_SIGNATURE) return false
+  const sectorShift = buf.readUInt16LE(0x1e)
+  if (sectorShift !== 9 && sectorShift !== 12) return false
+  const sectors = buf.length >> sectorShift
+  const fatSectors = buf.readUInt32LE(0x2c)
+  const difatSectors = buf.readUInt32LE(0x48)
+  return fatSectors <= sectors && difatSectors <= sectors
+}
+
+/** Extract plain text from already-fetched binary Word (.doc) bytes. */
+export async function docBufferToText(buf: Buffer): Promise<string | null> {
+  if (buf.length > MAX_DOCX_BYTES || !hasPlausibleOleHeader(buf)) return null
+  try {
+    const document = await new WordExtractor().extract(buf)
+    return document.getBody().replace(/\n{3,}/g, '\n\n').trim() || null
+  } catch {
+    return null
+  }
+}
+
+interface WordFormat {
+  contentType: 'application/vnd.docx' | 'application/msword'
+  accept: string
+  magic: number
+  toText: (buf: Buffer) => string | null | Promise<string | null>
+}
+
+const DOCX: WordFormat = {
+  contentType: 'application/vnd.docx',
+  accept: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document,*/*',
+  magic: 0x04034b50,
+  toText: docxBufferToText,
+}
+
+const DOC: WordFormat = {
+  contentType: 'application/msword',
+  accept: 'application/msword,*/*',
+  magic: OLE_SIGNATURE,
+  toText: docBufferToText,
+}
+
 /**
- * Fetch the DOCX at `url` and return its text, or null on any failure. When
- * `archive` is given, the raw DOCX bytes are captured into the G1 archive
+ * Fetch the Word file at `url` and return its text, or null on any failure.
+ * When `archive` is given, the raw bytes are captured into the G1 archive
  * (kind='document') right after the fetch — a text-cache hit skips the fetch
- * entirely, so it never re-archives an already-seen DOCX just to serve
- * cached text.
+ * entirely, so it never re-archives an already-seen file just to serve cached
+ * text.
  */
-export async function docxToText(
+async function wordToText(
+  format: WordFormat,
   url: string,
   archive?: { identity: DocumentIdentity; capturedAt: string },
 ): Promise<string | null> {
@@ -121,7 +168,7 @@ export async function docxToText(
   let buf: Buffer
   try {
     const res = await fetchPublicUrl(url, {
-      headers: { 'User-Agent': 'zvg-immo/1.0', Accept: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document,*/*' },
+      headers: { 'User-Agent': 'zvg-immo/1.0', Accept: format.accept },
       signal: AbortSignal.timeout(30_000),
     })
     if (!res.ok) return null
@@ -132,12 +179,12 @@ export async function docxToText(
     return null
   }
   if (buf.length > MAX_DOCX_BYTES) return null
-  if (buf.length < 4 || buf.readUInt32LE(0) !== 0x04034b50) return null
+  if (buf.length < 4 || buf.readUInt32LE(0) !== format.magic) return null
   if (archive) {
-    await archiveDocument(buf, 'application/vnd.docx', archive.identity, url, archive.capturedAt)
+    await archiveDocument(buf, format.contentType, archive.identity, url, archive.capturedAt)
   }
 
-  const text = docxBufferToText(buf)
+  const text = await format.toText(buf)
   if (!text) return null
 
   try {
@@ -149,4 +196,12 @@ export async function docxToText(
     // Cache failures must not turn a successful extraction into a failed one.
   }
   return text
+}
+
+export function docxToText(url: string, archive?: { identity: DocumentIdentity; capturedAt: string }): Promise<string | null> {
+  return wordToText(DOCX, url, archive)
+}
+
+export function docToText(url: string, archive?: { identity: DocumentIdentity; capturedAt: string }): Promise<string | null> {
+  return wordToText(DOC, url, archive)
 }

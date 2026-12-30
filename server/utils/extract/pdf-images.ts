@@ -72,8 +72,9 @@ export interface ImageFilterOptions {
 /**
  * Apply size and aspect-ratio filters. Masks, small/elongated rasters,
  * near-square smallish images (typical letterhead crests) and the colour layers
- * of scanned pages are never the property photos we want. Page 1 passes here;
- * its rasters are additionally checked for content (see isPhotographic).
+ * of scanned pages are never the property photos we want. Page 1 and page-sized
+ * rasters pass here and are additionally checked for content (see
+ * isPhotographic).
  */
 export function filterImages(
   items: readonly PdfImageInfo[],
@@ -165,29 +166,55 @@ async function renderImageCluster(
   }
 }
 
-/** Keys of page-1 candidates and strip stacks that are a logo, letterhead or
- *  text sheet rather than a picture. Judged on raw pixels, which poppler writes
- *  without `-png`. */
+/** Share of the page from which a raster counts as the page itself. */
+const PAGE_SIZED_SHARE = 0.8
+
+function pageSizedKeys(layout: readonly PdfImagePageLayout[]): Set<string> {
+  const keys = new Set<string>()
+  for (const page of layout) {
+    for (const image of page.images) {
+      if (image.num == null) continue
+      if (image.width * image.height >= page.width * page.height * PAGE_SIZED_SHARE) {
+        keys.add(imageKey(image.page, image.num))
+      }
+    }
+  }
+  return keys
+}
+
+/** Keys of cover-page and page-sized candidates and strip stacks that are a
+ *  logo, letterhead or text sheet rather than a picture. Judged on raw pixels,
+ *  which poppler writes without `-png`, one page at a time to bound the disk
+ *  space a long scanned appraisal needs. */
 async function nonPhotoImages(
   inputPath: string,
   workDir: string,
+  imageList: readonly PdfImageInfo[],
   images: readonly PdfImageInfo[],
   clusters: readonly PdfImageCluster[],
+  pageSized: ReadonlySet<string>,
 ): Promise<Set<string>> {
   const rejected = new Set<string>()
-  const onCover = images.filter((i) => i.page === 1)
-  if (onCover.length > 0) {
-    await exec('pdfimages', ['-f', '1', '-l', '1', '-p', inputPath, join(workDir, 'cover')], {
+  const judged = images.filter((i) => i.page === 1 || pageSized.has(imageKey(i.page, i.num)))
+  for (const page of new Set(judged.map((i) => i.page))) {
+    const pageDir = await mkdtemp(join(workDir, 'raw-'))
+    await exec('pdfimages', ['-f', String(page), '-l', String(page), '-p', inputPath, join(pageDir, 'raw')], {
       timeout: 60_000,
       maxBuffer: 10 * 1024 * 1024,
-    }).catch(() => undefined)
-    for (const info of onCover) {
-      const stem = `cover-001-${String(info.num).padStart(3, '0')}`
-      const bytes = await readFile(join(workDir, `${stem}.ppm`))
-        .catch(() => readFile(join(workDir, `${stem}.pbm`)))
-        .catch(() => null)
+    }).catch((err) => {
+      // Not a verdict on the pictures: without their pixels they stay unjudged.
+      throw new Error(`pdfimages failed on page ${page}: ${execErrorMessage(err)}`)
+    })
+    // A run over one page numbers its files from 0, in the order of the list.
+    const onPage = imageList.filter((i) => i.page === page)
+    const files = await readdir(pageDir)
+    for (const info of judged.filter((i) => i.page === page)) {
+      const index = onPage.findIndex((i) => i.num === info.num)
+      const file = files.find((f) => new RegExp(`^raw-0*${page}-0*${index}\\.p[pb]m$`).test(f))
+      const bytes = file ? await readFile(join(pageDir, file)).catch(() => null) : null
       if (!bytes || !isPhotographic(bytes)) rejected.add(imageKey(info.page, info.num))
     }
+    await rm(pageDir, { recursive: true, force: true })
   }
   for (const [idx, cluster] of clusters.entries()) {
     if (cluster.page !== 1 && !cluster.sliced) continue
@@ -235,7 +262,8 @@ export async function extractPdfPhotos(
     if (wanted.length === 0 && imageList.length < 3) return []
 
     const wantedKeys = new Set(wanted.map((info) => imageKey(info.page, info.num)))
-    const clusters = findFragmentedImageClusters(await readImageLayout(inputPath, workDir, imageList), wantedKeys)
+    const layout = await readImageLayout(inputPath, workDir, imageList)
+    const clusters = findFragmentedImageClusters(layout, wantedKeys)
     const clusteredKeys = new Set(clusters.flatMap((cluster) => cluster.imageKeys))
     const individualWanted = wanted.filter((info) => !clusteredKeys.has(imageKey(info.page, info.num)))
 
@@ -256,7 +284,9 @@ export async function extractPdfPhotos(
         console.warn(`[extract/pdf-images] partial extraction of ${proxyUrl}: ${execErrorMessage(err).slice(0, 200)}`)
       }
     }
-    const rejects = await nonPhotoImages(inputPath, workDir, individualWanted, clusters)
+    const rejects = await nonPhotoImages(
+      inputPath, workDir, imageList, individualWanted, clusters, pageSizedKeys(layout),
+    )
 
     const files = await readdir(workDir)
     const fileByPageNum = new Map<string, string>()

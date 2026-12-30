@@ -1,0 +1,13 @@
+diff --git a/lib/ole-allocation-table.js b/lib/ole-allocation-table.js
+index ab0006d1309e0ef2f25192e1ca1325bad3eab5d2..d03c50ff73c985621a53f7e1fd8fd7fe6c2890cf 100644
+--- a/lib/ole-allocation-table.js
++++ b/lib/ole-allocation-table.js
+@@ -26,6 +26,8 @@ class AllocationTable {
+     let secId = startSecId;
+     const secIds = [];
+     while (secId > ALLOCATION_TABLE_SEC_ID_FREE) {
++      // A corrupt table can loop (A -> B -> A) and grow this array until the process dies.
++      if (secIds.length >= 65536) throw new Error('Sector chain too long');
+       secIds.push(secId);
+       const secIdPrior = secId;
+       secId = this._table[secId];
