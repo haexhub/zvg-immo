@@ -8,7 +8,7 @@
 export const AUCTION_TIME_ZONES: Readonly<Record<string, string>> = {
   at: 'Europe/Vienna', ba: 'Europe/Sarajevo', be: 'Europe/Brussels', bg: 'Europe/Sofia', ca: 'America/Toronto',
   cz: 'Europe/Prague', de: 'Europe/Berlin', dk: 'Europe/Copenhagen', ee: 'Europe/Tallinn', es: 'Europe/Madrid',
-  fi: 'Europe/Helsinki', fr: 'Europe/Paris', gb: 'Europe/London', gr: 'Europe/Athens', hu: 'Europe/Budapest',
+  fi: 'Europe/Helsinki', fr: 'Europe/Paris', gb: 'Europe/London', gr: 'Europe/Athens', hr: 'Europe/Zagreb', hu: 'Europe/Budapest',
   is: 'Atlantic/Reykjavik', it: 'Europe/Rome', lt: 'Europe/Vilnius', lv: 'Europe/Riga', pl: 'Europe/Warsaw',
   pt: 'Europe/Lisbon', se: 'Europe/Stockholm', si: 'Europe/Ljubljana',
 }

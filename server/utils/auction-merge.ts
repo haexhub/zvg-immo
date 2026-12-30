@@ -6,7 +6,7 @@ import { detailParserOutdated } from './tasks/detail-parser-epochs'
 
 /** Platforms whose list only carries a generic title ("Property For Sale")
  *  that the detail page replaces. */
-const DETAIL_TITLE_PLATFORMS = new Set(['ba-pravosudje', 'bg-bulgarianhouse', 'dga-ag', 'gb-auctionhouse'])
+const DETAIL_TITLE_PLATFORMS = new Set(['ba-pravosudje', 'bg-bulgarianhouse', 'dga-ag', 'gb-auctionhouse', 'hr-fina'])
 
 type SourceFactField = 'sourceLivingAreaSqm' | 'sourceLandAreaSqm' | 'sourceRooms'
 

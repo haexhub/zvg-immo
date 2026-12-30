@@ -37,6 +37,7 @@ notarielle Register und überlässt Objektdaten der vorhandenen PDF-Extraktion m
 - `COUNTRY_NAMES` (`server/utils/countries.ts`), `countries.*` in `i18n/locales/{de,en}.json`
 - Zeitzonen (`lib/auction-time.ts`), beide Ländertabellen (`lib/country-bounds.ts`)
 - `HOST_LIMITS` (`server/utils/host-limiter.ts`): `ponip.fina.hr`, `notar.sk`
+- `DETAIL_TITLE_PLATFORMS` (`server/utils/auction-merge.ts`): `hr-fina`, die Liste nennt keine Objektart
 - Nur Slowakei: `COUNTRY_LANGUAGES` (`pdf-ocr.ts`) mit `sk: ['slk']`, `Dockerfile` mit
   `tesseract-ocr-data-slk`, slowakische Objektarten in `lib/property-type.ts`
 
@@ -90,8 +91,8 @@ Flurstücke, Wohnfläche die der Wohnungen; bei Miteigentum (`Suvlasništvo`) bl
 4. Höchstes Gebot `0,00` → `no_bid`.
 5. Feld fehlt → Fehler werfen (keine Losseite).
 
-Schritt 2 braucht eine Fixture von einer echten unterbrochenen Versteigerung. Findet sich
-keine, liefert Schritt 4 `unknown` statt `no_bid`.
+Schritt 2 ist belegt: 4 von 115 geprüften gebotslosen Seiten vermerken „Postupak je
+odgođen“ oder „prekinut“ und zeigen ebenfalls `0,00`.
 
 ## Phase 2: Slowakei (`sk-notar`)
 
