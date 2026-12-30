@@ -81,6 +81,8 @@ export default defineNuxtConfig({
     //   NUXT_EXTRACT_LLM_BASE_URL=https://generativelanguage.googleapis.com
     //   NUXT_EXTRACT_LLM_API_KEY=...
     //   NUXT_EXTRACT_LLM_MODEL=gemini-flash-latest (NOT gemini-2.5-flash — 404s for new keys)
+    // Enrich runs at once (NUXT_ENRICH_LANES); the /settings value wins.
+    enrichLanes: '',
     extractLlm: {
       provider: '',
       baseUrl: '',

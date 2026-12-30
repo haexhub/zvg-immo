@@ -16,6 +16,15 @@ export function holdTasksUntilMigrated(migrations: Promise<unknown>): void {
   migrationsReady = migrations
 }
 
+/** Settles once a run may touch the database. */
+export function untilMigrated(): Promise<unknown> {
+  return migrationsReady
+}
+
+export function migrationFailure(task: string, cause: unknown): Error {
+  return new Error(`${task} übersprungen: Datenbank-Migration fehlgeschlagen`, { cause })
+}
+
 export class TaskSupersededError extends Error {
   constructor(task: string) {
     super(`${task} wurde durch einen neueren Lauf beendet`)
@@ -29,9 +38,9 @@ export class TaskSupersededError extends Error {
  * burst of clicks runs only the latest.
  *
  * With `queue`, a newer invocation instead waits for the runs ahead of it
- * without aborting them: for invocations that each carry their own scope
- * (enrich, whose aborted run would also lose hours of crawl work, and the
+ * without aborting them: for invocations that each carry their own scope (the
  * follow-up runs of a country's enrich). A later non-queued one aborts it.
+ * Enrich itself has its own queue (scoped-queue.ts).
  */
 export async function runExclusiveTask<T>(
   task: string,
@@ -50,7 +59,7 @@ export async function runExclusiveTask<T>(
     try {
       await migrationsReady
     } catch (err) {
-      throw new Error(`${task} übersprungen: Datenbank-Migration fehlgeschlagen`, { cause: err })
+      throw migrationFailure(task, err)
     }
     throwIfTaskAborted(controller.signal)
     const result = await operation(controller.signal)

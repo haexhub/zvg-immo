@@ -328,7 +328,10 @@
       "loadError": "Could not load automation status.",
       "saveError": "Could not save automation status.",
       "retry": "Retry",
-      "limitsTitle": "Amount per run"
+      "limitsTitle": "Amount per run",
+      "lanesTitle": "Parallelism",
+      "lanesLabel": "Parallel enrich runs",
+      "lanesHelp": "How many countries are crawled and enriched at once; further runs wait. A run over all countries always runs alone. Empty = default ({default}). Every run needs additional memory. Applies as soon as the next run starts or ends."
     },
     "llm": {
       "title": "LLM configuration",

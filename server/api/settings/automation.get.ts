@@ -8,15 +8,21 @@ import {
   DEFAULT_AUTOMATIC_LLM_ENABLED,
   getAutomaticCrawlingEnabled,
   getAutomaticLlmEnabled,
+  getEnrichLanes,
   getLlmConcurrency,
   getLlmMaxPerRun,
 } from '~/server/utils/app-settings'
+import { readEnrichLanes } from '~/server/utils/tasks/enrich-lanes'
 import { readLlmConcurrency, readMaxLlmPerRun } from '~/server/utils/tasks/reprocess-budget'
 
 export default defineEventHandler(async () => {
-  // `llmMaxPerRun` / `llmConcurrency` are the admin-set values (null = none
-  // stored); the `*Default` fields are what applies then (env or built-in).
-  const defaults = { llmMaxPerRunDefault: readMaxLlmPerRun(), llmConcurrencyDefault: readLlmConcurrency() }
+  // The numbers are the admin-set values (null = none stored); the `*Default`
+  // fields are what applies then (env or built-in).
+  const defaults = {
+    llmMaxPerRunDefault: readMaxLlmPerRun(),
+    llmConcurrencyDefault: readLlmConcurrency(),
+    enrichLanesDefault: readEnrichLanes(),
+  }
   const db = getPool()
   if (!db) {
     return {
@@ -24,14 +30,16 @@ export default defineEventHandler(async () => {
       llmEnabled: DEFAULT_AUTOMATIC_LLM_ENABLED,
       llmMaxPerRun: null,
       llmConcurrency: null,
+      enrichLanes: null,
       ...defaults,
     }
   }
-  const [crawlersEnabled, llmEnabled, llmMaxPerRun, llmConcurrency] = await Promise.all([
+  const [crawlersEnabled, llmEnabled, llmMaxPerRun, llmConcurrency, enrichLanes] = await Promise.all([
     getAutomaticCrawlingEnabled(db),
     getAutomaticLlmEnabled(db),
     getLlmMaxPerRun(db),
     getLlmConcurrency(db),
+    getEnrichLanes(db),
   ])
-  return { crawlersEnabled, llmEnabled, llmMaxPerRun, llmConcurrency, ...defaults }
+  return { crawlersEnabled, llmEnabled, llmMaxPerRun, llmConcurrency, enrichLanes, ...defaults }
 })
