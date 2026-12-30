@@ -224,3 +224,25 @@ describe('downloadNativeImages', () => {
     expect(files).toHaveLength(2)
   })
 })
+
+describe('downloadNativeImages onFetchFailure', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('reports a dead link and a network error, but not a non-image', async () => {
+    stubFetch({
+      'https://example.test/front.jpg': { ok: true, body: makeImage(JPEG_MAGIC, 7) },
+      'https://example.test/gone.jpg': { ok: false, status: 404, body: null },
+      'https://example.test/page.jpg': { ok: true, body: Buffer.alloc(1024, 1) },
+    })
+    const destDir = await mkdtemp(join(tmpdir(), 'native-failure-'))
+    const onFetchFailure = vi.fn()
+
+    await downloadNativeImages(
+      ['https://example.test/front.jpg', 'https://example.test/gone.jpg', 'https://example.test/page.jpg', 'https://example.test/unstubbed.jpg'],
+      { destDir, onFetchFailure },
+    )
+
+    expect(onFetchFailure).toHaveBeenCalledTimes(2)
+    await rm(destDir, { recursive: true, force: true })
+  })
+})

@@ -201,7 +201,10 @@ async function nonPhotoImages(
     await exec('pdfimages', ['-f', String(page), '-l', String(page), '-p', inputPath, join(pageDir, 'raw')], {
       timeout: 60_000,
       maxBuffer: 10 * 1024 * 1024,
-    }).catch(() => undefined)
+    }).catch((err) => {
+      // Not a verdict on the pictures: without their pixels they stay unjudged.
+      throw new Error(`pdfimages failed on page ${page}: ${execErrorMessage(err)}`)
+    })
     // A run over one page numbers its files from 0, in the order of the list.
     const onPage = imageList.filter((i) => i.page === page)
     const files = await readdir(pageDir)

@@ -171,6 +171,21 @@ describe('prepareEnrichWork needsPhotoBackfill — dga-ag stale-version backfill
     expect(todo).not.toContain(a)
   })
 
+  it('rebuilds a list-only gallery whose sources exist only in the stored detail', async () => {
+    const a = auction({ platform: 'zvg-portal', externalId: '42' })
+    const key = 'zvg-portal:42'
+    const due = async (sources: Partial<AuctionFetchState>) => (await prepareEnrichWork({
+      opts: {},
+      auctions: [a],
+      fetchStates: new Map([[key, fetchState({ platform: 'zvg-portal', externalId: '42', photoPipelineVersion: 8, ...sources })]]),
+      artifactVersions: new Map([[key, artifactVersion('zvg-portal', '42')]]),
+      stored: new Map([[key, summarizeRecord(recordWithPhotos(a, ['0.jpg']))]]),
+    })).needsPhotoBackfill(a, 'eligibility')
+
+    expect(await due({ attachments: [{ kind: 'gutachten', filename: 'g.pdf', proxyUrl: 'https://example.test/g.pdf' }] as AuctionFetchState['attachments'] })).toBe(true)
+    expect(await due({ photoUrls: ['https://example.test/front.jpg'] })).toBe(true)
+  })
+
   it('does NOT bypass the source check at the extraction phase — a dga-ag auction enrichOne left without any source must not be treated as having one', async () => {
     // Simulates enrichOne throwing (e.g. a transient detail-fetch failure):
     // `a` stays exactly as the fresh crawl left it — no attachments, no
