@@ -33,17 +33,4 @@ describe('enrich lanes', () => {
     finish.get('it')!()
     await Promise.all(runs)
   })
-
-  it('does not block a lane for a boot resume with nothing to resume', async () => {
-    finish.clear()
-    const first = runEnrichTask({ country: 'it', trigger: 'manual' })
-    const resume = runEnrichTask({ resumeInterrupted: true })
-    // The resume reads the automation switch first; the click comes after that.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    const second = runEnrichTask({ country: 'gr', trigger: 'manual' })
-    await vi.waitFor(() => expect([...finish.keys()]).toEqual(['it', 'gr']))
-    finish.get('it')!()
-    finish.get('gr')!()
-    await Promise.all([first, resume, second])
-  })
 })

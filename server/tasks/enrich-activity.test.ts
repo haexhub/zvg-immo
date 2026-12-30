@@ -3,7 +3,12 @@ import { runEnrich } from '../utils/tasks/enrich-worker'
 import { readCrawlActivity } from '../utils/crawl-activity'
 
 vi.mock('../utils/tasks/enrich-worker', () => ({ runEnrich: vi.fn() }))
-vi.mock('../utils/enrich-resume', () => ({ markEnrichRunEnded: vi.fn(), markEnrichRunStarted: vi.fn(), nextEnrichResume: vi.fn(async () => null) }))
+vi.mock('../utils/enrich-resume', () => ({
+  addPendingRun: vi.fn(async () => ({ id: 'run' })),
+  removePendingRun: vi.fn(),
+  noteEnrichProgress: vi.fn(),
+  takeInterruptedRuns: vi.fn(async () => []),
+}))
 vi.mock('../utils/automatic-task-gate', () => ({ isAutomaticCrawlingEnabled: vi.fn(async () => true) }))
 vi.mock('../utils/task-runs', () => ({ recordTaskRunStart: vi.fn(), recordTaskRunEnd: vi.fn() }))
 vi.mock('../crawlers/registry', () => ({
@@ -30,23 +35,5 @@ describe('runEnrichTask crawl activity', () => {
     await expect(first).rejects.toThrow('boom')
     await second
     expect(readCrawlActivity()).toEqual({})
-  })
-})
-
-describe('boot resume', () => {
-  it('lists no country while it waits to check what there is to resume', async () => {
-    const { listRegions } = await import('../crawlers/registry')
-    vi.mocked(listRegions).mockReturnValue([{ country: 'de' }] as never)
-    const { runEnrichTask } = await import('./enrich')
-    let finish!: () => void
-    vi.mocked(runEnrich).mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ result: {} } as never) }))
-
-    const first = runEnrichTask({ country: 'fr', trigger: 'manual' })
-    const resume = runEnrichTask({ resumeInterrupted: true })
-    await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
-    expect(readCrawlActivity()).toEqual({ fr: 'running' })
-
-    finish()
-    await Promise.all([first, resume])
   })
 })

@@ -4,7 +4,7 @@ import { createScopedQueue } from '~/server/utils/scoped-queue'
 import { resolveEnrichLanes } from '~/server/utils/tasks/enrich-lanes'
 import { lockScope } from '~/server/utils/tasks/run-scope'
 import { isAutomaticCrawlingEnabled } from '~/server/utils/automatic-task-gate'
-import { markEnrichRunEnded, markEnrichRunStarted, nextEnrichResume } from '~/server/utils/enrich-resume'
+import { addPendingRun, noteEnrichProgress, removePendingRun, takeInterruptedRuns, type PendingRun } from '~/server/utils/enrich-resume'
 import { runEnrich, type EnrichOptions } from '../utils/tasks/enrich-worker'
 import { ensureEnabledCountriesLoaded, listRegions, platforms } from '../crawlers/registry'
 import { trackCrawl } from '../utils/crawl-activity'
@@ -33,44 +33,41 @@ function crawlScope({ country, identities }: EnrichOptions): string[] {
  * the lane limit (/settings); the others wait (scoped-queue.ts).
  * A scheduled/boot run queues behind manual runs, so that a stream of single
  * retries cannot keep it from ever starting, and skips only while another
- * scheduled/boot run is active or queued. A resume of an interrupted run only
- * checks once it is its turn whether there is still something to resume.
+ * scheduled/boot run is active or queued. Every run is stored until it ends, so
+ * that a restart queues it again (enrich-resume.ts).
  * ponytail: queued payloads are not coalesced — repeated identical clicks run
  * back to back; dedupe would need a payload-keyed queue.
  */
-export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaited<ReturnType<typeof runEnrich>> | Record<string, never>> {
-  if (options.trigger !== 'manual' && !await isAutomaticCrawlingEnabled()) {
+export async function runEnrichTask(
+  options: EnrichOptions = {},
+  resumed?: PendingRun,
+): Promise<Awaited<ReturnType<typeof runEnrich>> | Record<string, never>> {
+  const automatic = options.trigger !== 'manual'
+  if (automatic && !await isAutomaticCrawlingEnabled()) {
     console.log('[enrich] automatic crawling disabled — skipping scheduled/boot run')
+    if (resumed) await removePendingRun(resumed.id)
     return {}
   }
-  if (options.trigger !== 'manual' && !options.resumeInterrupted && automaticRuns > 0) {
+  if (automatic && !resumed && automaticRuns > 0) {
     console.log('[enrich] a scheduled/boot run is already active — skipping this one')
     return {}
   }
-  // A resume with nothing to resume must not wait in the queue as a run over
-  // every country: later runs would not overtake it.
-  if (options.resumeInterrupted && await nextEnrichResume() === null) return {}
-  // Else no await up to the count below, so that the next tick sees this run.
-  // A resume lists nothing until it knows that there is something to resume.
-  const activity = trackCrawl(options.resumeInterrupted ? [] : crawlScope(options))
-  const automatic = options.trigger !== 'manual'
+  // No await up to the count below, so that the next tick sees this run.
+  const activity = trackCrawl(crawlScope(options))
   if (automatic) automaticRuns++
-  // Marked before it waits: a restart must not lose a queued run.
-  const marked = automatic && !options.resumeInterrupted ? markEnrichRunStarted() : undefined
+  // Stored before it waits: a restart must not lose a queued run.
+  const pending = resumed ? Promise.resolve(resumed) : addPendingRun(options)
   return await queue.run(lockScope(options), async () => {
-    await marked
+    const run = await pending
     // The switch may have been turned off while the run was queued.
     if (automatic && !await isAutomaticCrawlingEnabled()) {
       console.log('[enrich] automatic crawling disabled — skipping the queued run')
-      if (marked) await markEnrichRunEnded()
+      await removePendingRun(run.id)
       return {}
     }
-    const resume = options.resumeInterrupted ? await nextEnrichResume() : undefined
-    if (resume === null) return {}
-    if (resume) console.log(`[enrich] resuming the run a restart interrupted (attempt ${resume.total})`)
-    // Manual runs carry their own scope and leave the marker of an interrupted
-    // automatic run alone.
-    if (automatic) await markEnrichRunStarted(resume)
+    // A forced or scoped run redoes everything it lists: not what it already
+    // did before the restart.
+    const redoes = options.force || (options.identities?.length ?? 0) > 0
     // The enabled countries may not have been loaded when the run was queued.
     await ensureEnabledCountriesLoaded()
     activity.start(crawlScope(options))
@@ -79,7 +76,18 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     const label = `enrich[${lockScope(options)?.join('+') ?? 'all'}]`
     logTaskMemory(label, 'start')
     try {
-      const outcome = await runEnrich(options, undefined, status.progress)
+      let progressed = false
+      const outcome = await runEnrich(
+        resumed && redoes ? { ...options, doneSince: run.startedAt } : options,
+        undefined,
+        (progress, extra) => {
+          if (!progressed && (progress.archivedDone ?? 0) > 0) {
+            progressed = true
+            void noteEnrichProgress()
+          }
+          return status.progress(progress, extra)
+        },
+      )
       await status.end({ result: outcome.result, warning: outcome.warning })
       return outcome
     } catch (err) {
@@ -87,12 +95,21 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
       throw err
     } finally {
       logTaskMemory(label, 'end')
-      if (automatic) await markEnrichRunEnded()
+      await removePendingRun(run.id)
     }
   }).finally(() => {
     if (automatic) automaticRuns--
     activity.end()
   })
+}
+
+/** Queues the runs a restart cut off, in the order they were requested. */
+export async function resumeEnrichRuns(): Promise<void> {
+  const runs = await takeInterruptedRuns()
+  if (runs.length > 0) console.log(`[enrich] resuming ${runs.length} interrupted run(s)`)
+  await Promise.all(runs.map((run) => runEnrichTask(run.options, run).catch((err: unknown) => {
+    console.error('[enrich] resumed run failed:', (err as Error).message)
+  })))
 }
 
 export default defineTask({

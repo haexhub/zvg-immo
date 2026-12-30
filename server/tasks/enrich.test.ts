@@ -570,6 +570,19 @@ describe('runEnrich concurrent extraction writes', () => {
 })
 
 describe('runEnrich scoped identity retry', () => {
+  it('does not redo what a resumed forced run stored before the restart', async () => {
+    const listing = auction()
+    vi.mocked(crawlAll).mockResolvedValue(crawlResult([listing]) as never)
+    vi.mocked(readAuctionFetchStates).mockResolvedValue(new Map([
+      ['test-platform:42', { detailFetchedAt: '2026-12-02T00:00:00.000Z' }],
+    ]) as never)
+
+    await expect(runEnrich({ force: true, doneSince: '2026-12-01T00:00:00.000Z' }))
+      .resolves.toMatchObject({ result: expect.objectContaining({ todo: 0 }) })
+    await expect(runEnrich({ force: true, doneSince: '2026-12-03T00:00:00.000Z' }))
+      .resolves.toMatchObject({ result: expect.objectContaining({ todo: 1 }) })
+  })
+
   it('skips the live crawl and force-reprocesses exactly the requested identity, bypassing finalizeEnrichPersistence', async () => {
     const listing = auction()
     vi.mocked(readAuctionRecordMap).mockResolvedValue(new Map([

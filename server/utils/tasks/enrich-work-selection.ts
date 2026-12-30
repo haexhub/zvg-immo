@@ -270,13 +270,17 @@ export async function prepareEnrichWork({
     }
     return (pipelineDue || galleryMissing) && hasPlausiblePhotoSource && belowFailureCap
   }
+  const doneBeforeRestart = (a: Auction): boolean => {
+    const fetchedAt = opts.doneSince ? fetchStates.get(cacheKey(a.platform, a.externalId))?.detailFetchedAt : null
+    return fetchedAt != null && Date.parse(fetchedAt) >= Date.parse(opts.doneSince!)
+  }
   const eligible = auctions.filter(
-    (a) =>
+    (a) => !doneBeforeRestart(a) && (
       scopedForce ||
       !stored.get(cacheKey(a.platform, a.externalId))?.hasExtraction ||
       needsEnrich(a) ||
       needsDocumentSetCheck(a) ||
-      needsPhotoBackfill(a, 'eligibility'),
+      needsPhotoBackfill(a, 'eligibility')),
   )
   const todo = interleaveByPlatform(eligible)
   // A run can take hours: hold embedded photos only for auctions it works on.
