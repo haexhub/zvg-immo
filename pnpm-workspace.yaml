@@ -11,3 +11,6 @@ onlyBuiltDependencies:
   - '@parcel/watcher'
   - esbuild
   - vue-demi
+
+patchedDependencies:
+  word-extractor@1.0.4: patches/word-extractor@1.0.4.patch

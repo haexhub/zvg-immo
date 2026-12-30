@@ -25,6 +25,25 @@ describe('docBufferToText', () => {
   it('returns null for anything else', async () => {
     await expect(docBufferToText(Buffer.from('<html></html>'))).resolves.toBeNull()
   })
+
+  it('returns null for a sector chain that loops instead of exhausting memory', async () => {
+    const buf = Buffer.from(await readFile(new URL('./fixtures/sample.doc', import.meta.url)))
+    const fatOffset = (buf.readInt32LE(0x4c) + 1) * 512
+    const dirSector = buf.readInt32LE(0x30)
+    const other = dirSector === 0 ? 1 : 0
+    buf.writeInt32LE(other, fatOffset + dirSector * 4)
+    buf.writeInt32LE(dirSector, fatOffset + other * 4)
+    await expect(docBufferToText(buf)).resolves.toBeNull()
+  })
+
+  it('returns null when the header claims more table sectors than the file holds', async () => {
+    const buf = Buffer.from(await readFile(new URL('./fixtures/sample.doc', import.meta.url)))
+    buf.writeInt32LE(0x00ffffff, 0x2c)
+    const alloc = vi.spyOn(Buffer, 'alloc')
+    await expect(docBufferToText(buf)).resolves.toBeNull()
+    expect(Math.max(0, ...alloc.mock.calls.map(([size]) => size))).toBeLessThan(1024 * 1024)
+    alloc.mockRestore()
+  })
 })
 
 function writeUInt16(n: number): Buffer {

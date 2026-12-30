@@ -10,6 +10,11 @@ overrides:
   shell-quote: ^1.8.4
   ws: ^8.21.0
 
+patchedDependencies:
+  word-extractor@1.0.4:
+    hash: 21a4d94661dc73acf5dccaa35319e6e0f8a4d7a2dd2de0864179d44bc70f8627
+    path: patches/word-extractor@1.0.4.patch
+
 importers:
 
   .:
@@ -121,7 +126,7 @@ importers:
         version: 12.2.2(ol-contextmenu@5.5.0(ol@10.10.0))(ol-ext@4.0.38(ol@10.10.0))(ol@10.10.0)(vue@3.5.48(typescript@5.9.3))
       word-extractor:
         specifier: ^1.0.4
-        version: 1.0.4
+        version: 1.0.4(patch_hash=21a4d94661dc73acf5dccaa35319e6e0f8a4d7a2dd2de0864179d44bc70f8627)
       yauzl:
         specifier: ^3.4.0
         version: 3.4.0
@@ -11827,7 +11832,7 @@ snapshots:
 
   wkt-parser@1.5.6: {}
 
-  word-extractor@1.0.4:
+  word-extractor@1.0.4(patch_hash=21a4d94661dc73acf5dccaa35319e6e0f8a4d7a2dd2de0864179d44bc70f8627):
     dependencies:
       saxes: 5.0.1
       yauzl: 2.10.0

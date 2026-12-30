@@ -102,9 +102,20 @@ export function docxBufferToText(buf: Buffer): string | null {
 
 const OLE_SIGNATURE = 0xe011cfd0
 
+/** word-extractor sizes its buffers from these header counts without checking them. */
+function hasPlausibleOleHeader(buf: Buffer): boolean {
+  if (buf.length < 512 || buf.readUInt32LE(0) !== OLE_SIGNATURE) return false
+  const sectorShift = buf.readUInt16LE(0x1e)
+  if (sectorShift !== 9 && sectorShift !== 12) return false
+  const sectors = buf.length >> sectorShift
+  const fatSectors = buf.readUInt32LE(0x2c)
+  const difatSectors = buf.readUInt32LE(0x48)
+  return fatSectors <= sectors && difatSectors <= sectors
+}
+
 /** Extract plain text from already-fetched binary Word (.doc) bytes. */
 export async function docBufferToText(buf: Buffer): Promise<string | null> {
-  if (buf.length > MAX_DOCX_BYTES || buf.length < 8 || buf.readUInt32LE(0) !== OLE_SIGNATURE) return null
+  if (buf.length > MAX_DOCX_BYTES || !hasPlausibleOleHeader(buf)) return null
   try {
     const document = await new WordExtractor().extract(buf)
     return document.getBody().replace(/\n{3,}/g, '\n\n').trim() || null
