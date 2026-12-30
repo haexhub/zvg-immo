@@ -876,7 +876,7 @@
       "inactiveHint": "This country is inactive. Actions become available once you switch it on in the country list."
     },
     "problems": {
-      "hostPaused": "{host} is refusing requests, paused until {until}",
+      "hostPaused": "No requests to {host} until {until}",
       "hostPausesLoadError": "Portal pauses could not be loaded",
       "title": "Needs attention",
       "checking": "Checking …",
