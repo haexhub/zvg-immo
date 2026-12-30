@@ -64,14 +64,14 @@ const RULES: PropertyTypeRule[] = [
   {
     id: 'mehrfamilienhaus',
     label: 'Mehrfamilienhaus',
-    test: /mehrfamilienhaus|dreifamilienhaus|edificio (?:plurifamiliar|de viviendas)|vivienda plurifamiliar|edificio plurifamiliare|immeuble (?:collectif|de rapport|d'habitation)|meergezinswoning|appartementsgebouw|bytový dům|budynek wielorodzinny|kamienica|daugiabutis|daudzdzīvokļu māja|korterelamu|flerbostadshus|kerrostalo|etageejendom|flerfamiliehus|fjölbýlishús|πολυκατοικια/i,
+    test: /mehrfamilienhaus|dreifamilienhaus|edificio (?:plurifamiliar|de viviendas)|vivienda plurifamiliar|edificio plurifamiliare|immeuble (?:collectif|de rapport|d'habitation)|meergezinswoning|appartementsgebouw|bytový dům|budynek wielorodzinny|kamienica|daugiabutis|daudzdzīvokļu māja|korterelamu|flerbostadshus|kerrostalo|etageejendom|flerfamiliehus|fjölbýlishús|πολυκατοικια|^stambena zgrada$/i,
   },
   { id: 'zweifamilienhaus', label: 'Zweifamilienhaus', test: /zweifamilienhaus|casa bifamiliare|maison bifamiliale/i },
   // Matches "Wohn- und Geschäftshaus", "Wohn-/Geschäftshaus", "Wohn/Geschäftshaus".
   {
     id: 'wohn-geschaefts',
     label: 'Wohn-/Geschäftshaus',
-    test: /wohn-?\s*(?:und\s+|\/\s*)?geschäftshaus|stambeno-poslovni objekat|κτιριο μικτης χρησης/i,
+    test: /wohn-?\s*(?:und\s+|\/\s*)?geschäftshaus|stambeno-poslovni objekat|κτιριο μικτης χρησης|^zgrada mješovite uporabe$/i,
   },
   {
     id: 'doppelhaushaelfte',
@@ -96,7 +96,7 @@ const RULES: PropertyTypeRule[] = [
     // title falls through to the combined title+description text, where a
     // "Mehrfamilienhaus" mention describing the surrounding building (not the
     // auctioned unit) outranks it — the mehrfamilienhaus rule runs first.
-    test: /eigentumswohnung|\d[\d,.]*\s*-?\s*zimmer\s*-?\s*wohnung|sonstiges teileigentum|wohnung und anteil|\bpiso\b|apartamento|appartamento|appartement|mieszkanie|lokal(?:u|em)? mieszkaln|\blakás\b|\bbutas\b|dzīvoklis|\bkorter\b|lägenhet|bostadsrätt|asunto-osake|huoneisto|ejerlejlighed|lejlighed|\bíbúð\b|\bstan\b|stanovanje|διαμερισμα/i,
+    test: /eigentumswohnung|\d[\d,.]*\s*-?\s*zimmer\s*-?\s*wohnung|sonstiges teileigentum|wohnung und anteil|\bpiso\b|apartamento|appartamento|appartement|mieszkanie|lokal(?:u|em)? mieszkaln|\blakás\b|\bbutas\b|dzīvoklis|\bkorter\b|lägenhet|bostadsrätt|asunto-osake|huoneisto|ejerlejlighed|lejlighed|\bíbúð\b|\bstan\b|stanovanje|διαμερισμα|^(?:apartman|stambeni prostor)$/i,
   },
   {
     id: 'gewerbe',
@@ -106,19 +106,19 @@ const RULES: PropertyTypeRule[] = [
   {
     id: 'land-forst',
     label: 'Land-/Forstwirtschaft',
-    test: /forstwirtschaft|landwirt|ackerland|terreno rústico|finca rústica|terreno agricolo|fondo rustico|terrain agricole|terres agricoles|landbouwgrond|zemědělská půda|grunt rolny|ziemia rolna|mezőgazdasági terület|žemės ūkio paskirties|lauksaimniecības zeme|põllumajandusmaa|jordbruksmark|skogsmark|maatalousmaa|metsämaa|landbrugsjord|poljoprivredno zemljište|αγροτεμαχιο|δασικη εκταση/i,
+    test: /forstwirtschaft|landwirt|ackerland|terreno rústico|finca rústica|terreno agricolo|fondo rustico|terrain agricole|terres agricoles|landbouwgrond|zemědělská půda|grunt rolny|ziemia rolna|mezőgazdasági terület|žemės ūkio paskirties|lauksaimniecības zeme|põllumajandusmaa|jordbruksmark|skogsmark|maatalousmaa|metsämaa|landbrugsjord|poljoprivredno zemljište|αγροτεμαχιο|δασικη εκταση|^(?:oranica|vrt|voćnjak|maslinik|vinograd|livada|pašnjak|šuma)(?:-[a-z]+)?$/i,
   },
   {
     id: 'unbebaut',
     label: 'Unbebautes Grundstück',
-    test: /unbebautes grundstück|baugrundstück|\bsolar\b|terreno edificable|terreno edificabile|area edificabile|terrain à bâtir|terrain constructible|bouwgrond|stavební pozemek|działka budowlana|építési telek|byggklar tomt|obebyggd tomt|byggegrund|nezazidano stavbno zemljišče|^žemės sklypas|^zemes gabals$|^zemljište$|οικοπεδο/i,
+    test: /unbebautes grundstück|baugrundstück|\bsolar\b|terreno edificable|terreno edificabile|area edificabile|terrain à bâtir|terrain constructible|bouwgrond|stavební pozemek|działka budowlana|építési telek|byggklar tomt|obebyggd tomt|byggegrund|nezazidano stavbno zemljišče|^žemės sklypas|^zemes gabals$|^zemljište$|οικοπεδο|građevinsko zemljište|^(?:gradilište|dvorište|dvor)$/i,
   },
   {
     id: 'garage-stellplatz',
     label: 'Garage / Stellplatz',
     // Substring match on purpose: compounds and plurals ("Tiefgaragenstellplatz",
     // "Doppelgarage", "Garagen", "Stellplätze") must classify as garage too.
-    test: /garage|stellpl(?:atz|ätze)|garaje|plaza de aparcamiento|posto auto|place de parking|parkeerplaats|garáž|parkovací stání|garaż|miejsce postojowe|garázs|garažas|garāža|garaaž|parkeringsplats|autotalli|autopaikka|parkeringsplads|bílskúr|θεση σταθμευσης|γκαραζ/i,
+    test: /garage|stellpl(?:atz|ätze)|garaje|plaza de aparcamiento|posto auto|place de parking|parkeerplaats|garáž|parkovací stání|garaż|miejsce postojowe|garázs|garažas|garāža|garaaž|parkeringsplats|autotalli|autopaikka|parkeringsplads|bílskúr|θεση σταθμευσης|γκαραζ|^(?:garaža|garažno mjesto|parkirališno mjesto)$/i,
   },
 ]
 

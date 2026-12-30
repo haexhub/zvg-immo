@@ -53,6 +53,9 @@ ist vor dem Ausrollen zu bestätigen.
 6. **Given** CSV oder eine der JSON-Listen ist nicht lesbar, **Then** gilt der Crawl als
    unvollständig und blendet keine Auktion aus.
 
+7. **Given** die Detailseite zeigt inzwischen eine spätere Runde desselben Objekts, **Then**
+   wird deren Ergebnis nie der früheren Auktion zugeschrieben.
+
 ### Slowakei
 
 1. **Given** eine Ankündigung mit Gegenstandsart „Nehnuteľná vec“ und künftigem Termin,

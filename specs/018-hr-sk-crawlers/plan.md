@@ -85,6 +85,8 @@ Flurstücke, Wohnfläche die der Wohnungen; bei Miteigentum (`Suvlasništvo`) bl
 
 **Ergebnis**, in dieser Reihenfolge:
 
+0. Die Seite gehört zum Objekt, nicht zur Runde: Nennt sie eine andere `ID nadmetanja`,
+   → `pending` (nach den Wiederholungen `unknown`).
 1. Ende noch nicht erreicht → `pending`.
 2. „Napomena“ nennt Unterbrechung, Verschiebung oder Einstellung → `cancelled`.
 3. Höchstes Gebot > 0 → `awarded` mit Betrag.
