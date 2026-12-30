@@ -8,6 +8,8 @@ export function parseLtResult(html: string): FetchedResult {
   const value = (label: string) => $('li > span.left')
     .filter((_, el) => clean($(el).text()).startsWith(label)).first().siblings('.right')
   const status = clean(value('Būsena').children().first().text())
+  // Thrown, so an error or list page never counts as a try that found nothing.
+  if (!status) throw new Error('eaukcionai.lt result: not a lot page')
   // Rent contests ("Nuomos konkursai") share the statuses of sales.
   const rental = /nuomos/i.test(value('Būsena').text())
   // The value cell also holds the bidding form and its scripts, so read the

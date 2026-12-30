@@ -4,8 +4,10 @@ import { fetchResult, parseLvResult } from './result'
 
 const page = (name: string) => readFileSync(new URL(`./fixtures/result-${name}.html`, import.meta.url), 'utf8')
 
-const ended = (label: string, value: string) => `<div class="auction-finished-information">Izsole noslēgusies 01.01.2026 13:00!</div>
-<div class="info-row"><div class="info-parameter">${label} :</div><div class="info-value">${value}</div></div>`
+const ended = (rows = '') => `<section class="auction-information">
+<div class="auction-finished-information">Izsole noslēgusies 01.01.2026 13:00!</div>${rows}</section>`
+const row = (label: string, value: string) =>
+  `<div class="info-row"><div class="info-parameter">${label} :</div><div class="info-value">${value}</div></div>`
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -16,7 +18,7 @@ describe('parseLvResult', () => {
   })
 
   it.each(['Nosolītā cena (ar PVN)', 'Nosolītā cena (ar papildu maksājumiem)'])('reads the price labelled "%s"', (label) => {
-    expect(parseLvResult(ended(label, '€ 133.10'))).toMatchObject({ outcome: 'awarded', price: 133.1 })
+    expect(parseLvResult(ended(row(label, '€ 133.10')))).toMatchObject({ outcome: 'awarded', price: 133.1 })
   })
 
   it('marks the winning bid of a rent auction', () => {
@@ -49,8 +51,13 @@ describe('parseLvResult', () => {
   })
 
   it('stays open without a price row', () => {
-    expect(parseLvResult('<div class="auction-finished-information">Izsole noslēgusies 01.01.2026 13:00!</div>'))
-      .toEqual({ state: 'pending' })
+    expect(parseLvResult(ended())).toEqual({ state: 'pending' })
+  })
+
+  // The portal answers 200 with such a page for a lot that no longer exists.
+  it('throws on a page that is not a lot page', () => {
+    expect(() => parseLvResult('<div class="search-no-results">Nekas netika atrasts</div>'))
+      .toThrow('not a lot page')
   })
 })
 

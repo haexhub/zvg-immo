@@ -76,6 +76,15 @@ describe('parseLtResult', () => {
   })
 })
 
+describe('parseLtResult on a page that is not a lot', () => {
+  it.each([
+    ['an error page', '<h1>Klaida</h1>'],
+    ['a list page', '<ul class="bid_list"><li><span class="left">Pabaiga:</span></li></ul>'],
+  ])('throws on %s instead of reporting an open result', (_name, html) => {
+    expect(() => parseLtResult(html)).toThrow('not a lot page')
+  })
+})
+
 describe('fetchResult', () => {
   const ref = { detailUrl: 'https://www.eaukcionai.lt/evs/pages/auction.do?id=1&number=2' }
 

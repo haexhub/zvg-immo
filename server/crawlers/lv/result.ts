@@ -10,6 +10,9 @@ function amount(raw: string): number | null {
 
 export function parseLvResult(html: string): FetchedResult {
   const $ = load(html)
+  // A lot that no longer exists is answered with 200. Thrown, so such a page
+  // never counts as a try that found nothing.
+  if ($('.auction-information').length === 0) throw new Error('izsoles.ta.gov.lv result: not a lot page')
   const value = (label: string) => $('.info-row')
     .filter((_, el) => $(el).find('.info-parameter').text().includes(label)).first().find('.info-value').text()
   // "Nomas tiesību izsole": a lease is auctioned, the price is rent.
