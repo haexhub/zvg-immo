@@ -23,7 +23,7 @@ const MAX_LIMIT = 200
 // `location_enrichment` is left-joined; coalesce keeps auctions without any
 // enrichment row in the open bucket instead of letting SQL's NULL
 // three-valued logic filter them out.
-const OSM_CONTEXT_SQL = "coalesce(le.enrichment #>> '{locationContext,source,id}', '') = 'openstreetmap-overpass'"
+const OSM_CONTEXT_SQL = "coalesce(le.context_source_id, '') = 'openstreetmap-overpass'"
 
 export default defineEventHandler(async (event): Promise<OsmStatusList> => {
   const country = (getRouterParam(event, 'country') ?? '').trim().toLowerCase()

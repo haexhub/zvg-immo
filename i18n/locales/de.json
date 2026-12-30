@@ -439,7 +439,7 @@
       "saveError": "Änderung konnte nicht gespeichert werden."
     },
     "osmImport": {
-      "rawRowCount": "{count} OSM-Rohobjekte verfügbar",
+      "imported": "OSM-Rohdaten sind importiert",
       "noData": "Für dieses Land sind noch keine OSM-Daten geladen.",
       "pending": "Angefordert am {at} — wird beim nächsten täglichen Lauf verarbeitet."
     },

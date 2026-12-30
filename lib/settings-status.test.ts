@@ -17,7 +17,7 @@ describe('status counts', () => {
   })
 
   it('maps the OSM status to the shared shape', () => {
-    expect(osmCounts({ code: 'de', rowCount: 9, requestedAt: null, auctionTotal: 6, attachedAuctions: 3, openAuctions: 3 }))
+    expect(osmCounts({ code: 'de', hasData: true, requestedAt: null, auctionTotal: 6, attachedAuctions: 3, openAuctions: 3 }))
       .toEqual(counts(3, 3, 0))
     expect(osmCounts(undefined)).toEqual(EMPTY_COUNTS)
   })

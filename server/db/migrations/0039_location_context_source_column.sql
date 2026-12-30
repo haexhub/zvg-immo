@@ -1,0 +1,1 @@
+ALTER TABLE "location_enrichment" ADD COLUMN "context_source_id" text GENERATED ALWAYS AS (enrichment #>> '{locationContext,source,id}') STORED;

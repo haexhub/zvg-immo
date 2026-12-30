@@ -439,7 +439,7 @@
       "saveError": "Could not save the change."
     },
     "osmImport": {
-      "rawRowCount": "{count} raw OSM features available",
+      "imported": "Raw OSM data is imported",
       "noData": "No OSM data has been loaded for this country yet.",
       "pending": "Requested at {at} — will be processed on the next daily run."
     },
