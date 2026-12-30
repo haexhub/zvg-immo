@@ -1,0 +1,57 @@
+# Auktionsergebnisse: Quellenlage der übrigen 31 Plattformen
+
+Stand 31.12.2026, nur öffentliche Seiten, keine Konten angelegt. Stichproben: „keine“ heißt
+nicht gefunden. Vor jedem Parser an echten Seiten nachprüfen.
+
+**Für das Lesen von Ergebnissen ist nirgends ein Konto nötig.** Bezahlkonten, die mehr
+freischalten würden: Ontario (Beträge) und, als Zweitquelle für Frankreich, vench.fr.
+
+## Ergebnisse lesbar
+
+| Plattform | Befund | Abrufbar | Bedingungen |
+|---|---|---|---|
+| `fi-huutokaupat` | Detail-API mit Geboten; nach Ablauf geleert | unter 11 Tagen, Dauer offen | Nutzungsbedingungen beschränken das Kopieren |
+| `cz-portaldrazeb` | Liste und Detailseite mit Gebotsverlauf | rund 2 Wochen | JSON enthält Bankkonten der Bieter: nie roh speichern |
+| `hu-mnv` | abgelaufene Auktionen mit Höchstgebot | 30 Tage | |
+| `se-kronofogden` | „Slutpris“, „Osåld“, „Utgår“ | rund 4–5 Wochen | |
+| `at-edikte` | Zuschlag mit Betrag, „kein Bietanbot“, Überbot | rund 1–2 Monate (geschlossen) | |
+| `pt-eleiloes` | Höchstgebot je Auktion; unter Mindestwert nur bedingt | rund 3 Monate | robots.txt sperrt `/api/` |
+| `gb-auctionhouse` | „Sold for“, „Last Bid“, „No Bids“ | mind. 12 Monate | |
+| `us-bid4assets` | Zuschlag und Gebotszahl | seit 2020 | AGB nicht lesbar (403) |
+| `fr-avoventes` | „Adjugé“ bei rund 2/3 | seit 2020 | |
+| `fr-licitor` | Preis nur an einigen Gerichten | Jahre | Weitergabe je Verkauf nur bis Ende der 10-Tage-Frist |
+| `dga-ag` | nur verkaufte Lose; Online-Lose (diia.de) auch „Ohne Gebot“ | seit 2020 / letzte Termine | |
+| `agi` | Ausgang und Zuschlagspreis in der genutzten API | Jahre | AGB verbieten automatisierten Massenabruf |
+| `boe` | Höchstgebot oder „Sin puja“ | seit 2015/16 | robots.txt `Disallow: /` |
+
+## Teilweise
+
+- `ca-ontariotaxsales`: Ausgang öffentlich, Beträge meist Bezahlfunktion (59,95 CAD/Monat).
+- `bg-zapori`: nur Zahl der Anmeldungen (0 = vermutlich kein Bieter); Endpreis hinter Login.
+
+## Offen
+
+- `biddit`: Gebote während der Auktion sichtbar, Endpreis danach ungeklärt.
+- `pl-komornik`: Status vorhanden, öffentliche Sichtbarkeit ungeprüft (Firewall blockte die API).
+
+## Kein Ergebnis (`resultsUnavailable`)
+
+`zvg-portal`, `zvbawu`, `mv-zvgcom`, `dk-tvangsauktioner`, `is-syslumenn` (nur „verkauft“),
+`si-sodnedrazbe` (nur für Bieter), `ba-pravosudje`, `bg-bcpea`, `gr-eauction24`,
+`ee-oksjonikeskus` (nur für Teilnehmer), `kip`, `bima`, `bg-alo`, `bg-bulgarianhouse`
+(die letzten vier sind überwiegend keine Auktionen).
+
+## Nebenbefunde
+
+- `ee-oksjonikeskus`: AGB 2.6 verbieten Skriptzugriffe ohne schriftliche Erlaubnis; der
+  bestehende Crawler greift per Skript zu.
+- `agi`: `server/crawlers/agi/list.ts` markiert jedes `esito` ungleich 0, auch verkauft, als
+  abgesagt.
+
+## Reihenfolge (Vorschlag)
+
+1. Kurze Fristen: `cz-portaldrazeb`, `hu-mnv`, `se-kronofogden`, `at-edikte`.
+2. `gb-auctionhouse`, `us-bid4assets`, `fr-avoventes`, `dga-ag`.
+3. Trotz entgegenstehender Bedingungen freigegeben (31.12.2026), ohne technische Sperren zu umgehen:
+   `fi-huutokaupat`, `pt-eleiloes`, `fr-licitor`, `agi`, `boe`.
+4. `resultsUnavailable` für die Quellen ohne Ergebnis; offene und teilweise einzeln klären.
