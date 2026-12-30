@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Loader2, RefreshCw } from '@lucide/vue'
 import { useCountrySources } from '~/composables/settings/useCountrySources'
+import { useCrawlActivity } from '~/composables/settings/useCrawlActivity'
 import { useCountryStatus } from '~/composables/settings/useCountryStatus'
 import { useCountryStatusActions } from '~/composables/settings/useCountryStatusActions'
 import { countrySelectionQuery, countryStages, mostUrgentBucket, STATUS_BUCKETS, STATUS_STAGES, type StatusStage } from '~/lib/settings-status'
@@ -11,6 +12,8 @@ const { t, locale } = useI18n()
 const countryLabel = useCountryLabel()
 const { status, pending, error, load, stageCounts } = useCountryStatus()
 const { sources, sortedSources, enabledCodes, pending: sourcesPending, error: sourcesError, load: loadSources, setEnabled } = useCountrySources()
+
+const { activity, load: loadActivity } = useCrawlActivity(() => { void load() })
 
 const onlyErrors = ref(false)
 
@@ -24,6 +27,7 @@ async function toggle(country: string, enabled: boolean): Promise<void> {
   if (!await setEnabled(country, enabled) || !enabled) return
   activated.value = country
   await forceStage('crawl')
+  await loadActivity()
 }
 
 const rows = computed(() => sortedSources.value
@@ -107,7 +111,7 @@ onMounted(loadSources)
                     :aria-label="t('settings.countries.openStage', { country: row.label, stage: t(`settings.stages.${stage}`), open: counts.open, error: counts.error })"
                     class="block rounded-md p-1.5 outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    <SettingsStatusSummary :counts="counts" />
+                    <SettingsStatusSummary :counts="counts" :activity="stage === 'crawl' ? activity[row.code] : undefined" />
                   </NuxtLink>
                   <span v-else class="block h-2 rounded-full bg-muted" :class="{ 'animate-pulse': pending }" />
                 </ShadcnTableCell>

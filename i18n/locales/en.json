@@ -756,6 +756,8 @@
       "error": "Failed"
     },
     "statusSummary": {
+      "running": "Running",
+      "queued": "Queued",
       "error": "{count} failed",
       "open": "{count} open",
       "pending": "{count} in progress",

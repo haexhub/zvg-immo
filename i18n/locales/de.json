@@ -756,6 +756,8 @@
       "error": "Fehler"
     },
     "statusSummary": {
+      "running": "Läuft",
+      "queued": "Eingereiht",
       "error": "{count} Fehler",
       "open": "{count} offen",
       "pending": "{count} in Arbeit",

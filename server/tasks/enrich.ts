@@ -3,8 +3,17 @@ import { isTaskActive, runExclusiveTask } from '~/server/utils/exclusive-task'
 import { isAutomaticCrawlingEnabled } from '~/server/utils/automatic-task-gate'
 import { markEnrichRunEnded, markEnrichRunStarted, nextEnrichResume } from '~/server/utils/enrich-resume'
 import { runEnrich, type EnrichOptions } from '../utils/tasks/enrich-worker'
+import { ensureEnabledCountriesLoaded, listRegions, platforms } from '../crawlers/registry'
+import { trackCrawl } from '../utils/crawl-activity'
 
 export { runEnrich, type EnrichOptions } from '../utils/tasks/enrich-worker'
+
+function crawlScope({ country, identities }: EnrichOptions): string[] {
+  if (identities?.length) {
+    return identities.flatMap(({ platform }) => platforms.find((p) => p.id === platform)?.country ?? [])
+  }
+  return country ? [country.toLowerCase()] : [...new Set(listRegions().map((region) => region.country))]
+}
 
 /**
  * Manual triggers call this directly instead of Nitro's `runTask`, which
@@ -29,6 +38,8 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     console.log('[enrich] a run is already active — skipping scheduled/boot run')
     return {}
   }
+  // No await up to runExclusiveTask (see isTaskActive): registered right away.
+  const activity = trackCrawl(crawlScope(options))
   return await runExclusiveTask('enrich', async (signal) => {
     // The switch may have been turned off while the resume was queued.
     if (options.resumeInterrupted && !await isAutomaticCrawlingEnabled()) {
@@ -42,6 +53,9 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     // automatic run alone.
     const resumable = options.trigger !== 'manual'
     if (resumable) await markEnrichRunStarted(resume)
+    // The enabled countries may not have been loaded when the run was queued.
+    await ensureEnabledCountriesLoaded()
+    activity.start(crawlScope(options))
     await recordTaskRunStart('enrich')
     try {
       const outcome = await runEnrich(options, signal)
@@ -53,7 +67,7 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     } finally {
       if (resumable) await markEnrichRunEnded()
     }
-  }, { queue: true })
+  }, { queue: true }).finally(() => activity.end())
 }
 
 export default defineTask({

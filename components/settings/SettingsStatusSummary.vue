@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { Loader2 } from '@lucide/vue'
 import type { StatusCounts } from '~/composables/settings/useSettingsStatusOverview'
+import type { CrawlActivity } from '~/server/utils/crawl-activity'
 
 /** Status bar with the one number that matters most: failures, else open work. */
-const props = defineProps<{ counts: StatusCounts }>()
+const props = defineProps<{ counts: StatusCounts, activity?: CrawlActivity }>()
 
 const { t, locale } = useI18n()
 
@@ -20,6 +22,10 @@ const summary = computed(() => {
 <template>
   <span class="block space-y-1.5">
     <SettingsStatusBar :counts="counts" />
-    <span class="block text-xs" :class="counts.error > 0 ? 'font-medium text-destructive' : 'text-muted-foreground'">{{ summary }}</span>
+    <span v-if="activity" class="flex items-center gap-1 text-xs" :class="activity === 'running' ? 'text-info' : 'text-muted-foreground'">
+      <Loader2 v-if="activity === 'running'" class="h-3 w-3 animate-spin" />
+      {{ $t(`settings.statusSummary.${activity}`) }}
+    </span>
+    <span v-else class="block text-xs" :class="counts.error > 0 ? 'font-medium text-destructive' : 'text-muted-foreground'">{{ summary }}</span>
   </span>
 </template>
