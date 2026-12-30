@@ -64,6 +64,7 @@ How this project uses the layer's primitives:
 | AuctionCard | an auction in a rail or result list | `active` (ring), cancelled (dimmed); text rows of fixed height in a fixed order (street, place, price, type and date, areas), so they line up across cards; what only some auctions have comes last; slider arrows show on hover and keyboard focus, touch screens swipe | `components/Auction/Card.vue` |
 | LandingCategoryRail | a titled row of cards on the start page, two to seven side by side | title links to the search when `to` is set; round buttons page from `sm` on | `components/landing/CategoryRail.vue` |
 | SearchBar | location, properties and environment of a search in one pill | large, compact (see `useHeaderCompact`); slot `action` for the search button | `components/search/SearchBar.vue` |
+| AuctionResultCard | what an ended auction went for, or that nobody bid | above the summary card; only once an outcome is stored | `components/Auction/ResultCard.vue` |
 | AuctionDetailSummaryCard | price, date, court, calendar and files of an auction | stays in view beside the content from `xl` on, first card below that | `components/Auction/DetailSummaryCard.vue` |
 | AuctionDetailMapLayerPanel | switches and legend of the detail map in one list, grouped by topic | beside the map from `md` on, in a bottom Sheet below that; a topic can be collapsed; uses tokens, it does not sit on the map | `components/Auction/DetailMapLayerPanel.vue` |
 | TranslationPendingBadge | text whose translation is still running | none | `components/TranslationPendingBadge.vue` |

@@ -12,10 +12,10 @@ export function useAuctionDetailFormatters() {
     return converted.toLocaleString(intlLocale.value, { style: 'currency', currency: currency.value, maximumFractionDigits: 0 })
   }
 
-  function formatNative(amount: number | null | undefined, sourceCurrency: string | null | undefined): string | null {
+  function formatNative(amount: number | null | undefined, sourceCurrency: string | null | undefined, maximumFractionDigits = 0): string | null {
     const converted = nativeToDisplay(amount ?? null, sourceCurrency)
     if (converted == null) return null
-    return converted.toLocaleString(intlLocale.value, { style: 'currency', currency: currency.value, maximumFractionDigits: 0 })
+    return converted.toLocaleString(intlLocale.value, { style: 'currency', currency: currency.value, maximumFractionDigits })
   }
 
   function formatDate(iso: string | null, fallback: string | null): string {

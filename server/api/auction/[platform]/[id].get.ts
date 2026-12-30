@@ -3,6 +3,7 @@
 // everywhere else it is a 404 until the next list refresh stores the auction.
 
 import type { Auction, LocationEnrichment } from '~/types/auction'
+import type { AuctionResult } from '~/types/auction-result'
 import { geocodeAddress } from '../../../utils/geocode'
 import { isSafePathSegment } from '../../../utils/path-segment'
 import { publicError } from '../../../utils/public-error'
@@ -13,6 +14,7 @@ import { ensureEnabledCountriesLoaded, isCountryEnabled, platforms } from '../..
 import { readLatestObservedAuction } from '../../../utils/history'
 import { readLocationEnrichment } from '../../../utils/external-data/location-enrichment'
 import { readAuctionRecord } from '../../../utils/auction-record'
+import { readAuctionResult } from '../../../utils/auction-result-read'
 import { readAuctionRelationships, type RelatedAuction } from '../../../utils/auction-relationships'
 import { readAuctionGeoMetrics } from '../../../utils/auction-geo-metrics-read'
 import { buildLeisureTourismProfiles, type LeisureTourismProfiles } from '../../../utils/leisure-tourism-profile'
@@ -42,6 +44,8 @@ export interface AuctionDetail extends Auction {
   relatedAuctions: RelatedAuction[]
   leisureTourism: LeisureTourismProfiles
   sourcePlatform: { name: string; url: string } | null
+  /** Set once the auction has ended and its outcome was read from the source. */
+  result: AuctionResult | null
 }
 
 function cloneAuction(a: Auction): Auction {
@@ -137,7 +141,7 @@ export default defineEventHandler(async (event): Promise<AuctionDetail> => {
   const lat = sourcePoint?.lat ?? point?.lat ?? null
   const lng = sourcePoint?.lng ?? point?.lng ?? null
   applyDescriptionMarketValue(auction)
-  const [locationEnrichment, relatedAuctions, geoMetrics] = await Promise.all([
+  const [locationEnrichment, relatedAuctions, geoMetrics, result] = await Promise.all([
     readLocationEnrichment(platform, id).catch((err) => {
       console.warn(`[api/auction] location enrichment read ${platform}/${id}: ${(err as Error).message}`)
       return null
@@ -147,8 +151,12 @@ export default defineEventHandler(async (event): Promise<AuctionDetail> => {
       console.warn(`[api/auction] geo metrics read ${platform}/${id}: ${(err as Error).message}`)
       return null
     }),
+    readAuctionResult(platform, id).catch((err) => {
+      console.warn(`[api/auction] result read ${platform}/${id}: ${(err as Error).message}`)
+      return null
+    }),
   ])
   const leisureTourism = buildLeisureTourismProfiles(geoMetrics)
   const publication = redactAuctionForPublication(auction)
-  return { ...publication.auction, lat, lng, locationEnrichment, relatedAuctions, leisureTourism, sourcePlatform }
+  return { ...publication.auction, lat, lng, locationEnrichment, relatedAuctions, leisureTourism, sourcePlatform, result }
 })

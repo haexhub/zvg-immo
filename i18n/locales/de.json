@@ -1162,6 +1162,20 @@
     }
   },
   "objektDetail": {
+    "result": {
+      "title": "Ergebnis",
+      "sold": "Verkauft",
+      "awarded": "Zuschlag",
+      "bid_not_sold": "Höchstgebot, nicht verkauft",
+      "no_bid": "Niemand hat geboten",
+      "cancelled": "Auktion abgebrochen",
+      "unknown": "Ergebnis nicht veröffentlicht",
+      "awardedRental": "Zuschlag (Miete)",
+      "bid_not_soldRental": "Höchstes Mietgebot, nicht vergeben",
+      "surcharge": "{percent} zum Startgebot",
+      "checkedAt": "Stand: {date}",
+      "source": "Bei der Quelle ansehen"
+    },
     "officialValuePerSqm": "Amtlicher Wert pro m²",
     "officialValue": "Amtlicher Wert",
     "back": "Zurück zur Übersicht",

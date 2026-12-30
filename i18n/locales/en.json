@@ -1162,6 +1162,20 @@
     }
   },
   "objektDetail": {
+    "result": {
+      "title": "Result",
+      "sold": "Sold",
+      "awarded": "Winning bid",
+      "bid_not_sold": "Highest bid, not sold",
+      "no_bid": "No bids",
+      "cancelled": "Auction cancelled",
+      "unknown": "Result not published",
+      "awardedRental": "Winning bid (rent)",
+      "bid_not_soldRental": "Highest rent bid, not awarded",
+      "surcharge": "{percent} vs. starting bid",
+      "checkedAt": "As of {date}",
+      "source": "View at the source"
+    },
     "officialValuePerSqm": "Official valuation per m²",
     "officialValue": "Official valuation",
     "back": "Back to overview",

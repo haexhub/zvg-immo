@@ -10,6 +10,7 @@ const registryMock = vi.hoisted(() => ({
 
 vi.mock('../../../utils/geocode', () => ({ geocodeAddress: vi.fn() }))
 vi.mock('../../../utils/auction-record', () => ({ readAuctionRecord: vi.fn() }))
+vi.mock('../../../utils/auction-result-read', () => ({ readAuctionResult: vi.fn() }))
 vi.mock('../../../utils/auction-relationships', () => ({ readAuctionRelationships: vi.fn() }))
 vi.mock('../../../utils/external-data/location-enrichment', () => ({ readLocationEnrichment: vi.fn() }))
 vi.mock('../../../utils/auction-geo-metrics-read', () => ({ readAuctionGeoMetrics: vi.fn() }))
@@ -82,9 +83,11 @@ async function loadHandler() {
   const { readLocationEnrichment } = await import('../../../utils/external-data/location-enrichment')
   const { readAuctionGeoMetrics } = await import('../../../utils/auction-geo-metrics-read')
   const { readLatestObservedAuction } = await import('../../../utils/history')
+  const { readAuctionResult } = await import('../../../utils/auction-result-read')
   const { getRates } = await import('../../../utils/exchange-rate')
 
   vi.mocked(readAuctionRecord).mockResolvedValue(null)
+  vi.mocked(readAuctionResult).mockResolvedValue(null)
   vi.mocked(readAuctionRelationships).mockResolvedValue([])
   vi.mocked(geocodeAddress).mockResolvedValue(null)
   vi.mocked(readLocationEnrichment).mockResolvedValue(null)
@@ -196,6 +199,31 @@ describe('/api/auction/:platform/:id location enrichment overlay', () => {
         wirtschaftlich: { label: 'keine_angaben', criteria: null },
       },
     })
+  })
+
+  it('returns the stored outcome of an ended auction', async () => {
+    const { readAuctionRecord } = await import('../../../utils/auction-record')
+    const { readAuctionResult } = await import('../../../utils/auction-result-read')
+    const handler = await loadHandler()
+    const result = { outcome: 'no_bid' as const, price: null, currency: 'EUR', rental: false, checkedAt: '2026-12-30T12:00:00.000Z' }
+
+    vi.mocked(readAuctionRecord).mockResolvedValue({ auction: auction(), detailsId: 1, detailsVersion: 1, artifactVersionId: null })
+    vi.mocked(readAuctionResult).mockResolvedValue(result)
+
+    await expect(handler({ context: { params: { platform: 'zvg-portal', id: '7265' } } })).resolves.toMatchObject({ result })
+    expect(readAuctionResult).toHaveBeenCalledWith('zvg-portal', '7265')
+  })
+
+  it('still returns the auction when the result read fails', async () => {
+    const { readAuctionRecord } = await import('../../../utils/auction-record')
+    const { readAuctionResult } = await import('../../../utils/auction-result-read')
+    const handler = await loadHandler()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    vi.mocked(readAuctionRecord).mockResolvedValue({ auction: auction(), detailsId: 1, detailsVersion: 1, artifactVersionId: null })
+    vi.mocked(readAuctionResult).mockRejectedValueOnce(new Error('database unavailable'))
+
+    await expect(handler({ context: { params: { platform: 'zvg-portal', id: '7265' } } })).resolves.toMatchObject({ result: null })
   })
 
   it('treats a findOne miss as definitive and skips the region crawl', async () => {
