@@ -13,10 +13,12 @@ const { llmBatchJobs, loadLlmBatchJobs } = useSettingsTaskOverview()
 const { activity } = useCrawlActivity(() => {})
 const state = computed(() => activity.value[props.country])
 
+// On every activity tick, not once: the first answer can still be the cached
+// idle one, and then nothing else would ask again.
+watch(activity, () => { if (state.value === 'running') void loadLlmBatchJobs() })
 watch(state, (next, before) => {
-  // Loading starts the progress polling for as long as a run is active.
-  if (next === 'running') void loadLlmBatchJobs()
-  if (before && !next) emit('finished')
+  // Also running -> queued: a second run for this country is already waiting.
+  if (before === 'running' ? next !== 'running' : before && !next) emit('finished')
 })
 
 const progress = computed(() => {
@@ -25,8 +27,10 @@ const progress = computed(() => {
   const entry = enrich.progressByCountry?.[props.country]
   const done = Number(entry?.archivedDone ?? 0)
   const total = Number(entry?.archivedTotal ?? 0)
-  // A complete entry is the previous run's: this one has not reported yet.
-  return done < total ? { done, total, percent: Math.round((done / total) * 100) } : null
+  // Entries outlive their run (restart, abort): only one reported since this
+  // status started counts.
+  const current = Number(entry?.reportedAt ?? 0) >= Date.parse(enrich.startedAt ?? '')
+  return current && done < total ? { done, total, percent: Math.round((done / total) * 100) } : null
 })
 </script>
 
