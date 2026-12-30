@@ -1,3 +1,4 @@
+import { logTaskMemory } from '~/server/utils/memory-diagnostics'
 import { startEnrichRunStatus } from '~/server/utils/enrich-run-status'
 import { createScopedQueue } from '~/server/utils/scoped-queue'
 import { resolveEnrichLanes } from '~/server/utils/tasks/enrich-lanes'
@@ -21,7 +22,10 @@ function crawlScope({ country, identities }: EnrichOptions): string[] {
 /** The countries a run must have to itself; null for a run over all of them
  *  (its list is only known once the enabled countries are loaded). */
 function lockScope(options: EnrichOptions): string[] | null {
-  return options.country || options.identities?.length ? crawlScope(options) : null
+  if (!options.country && !options.identities?.length) return null
+  // Platforms no longer registered name no country: better alone than unguarded.
+  const countries = crawlScope(options)
+  return countries.length > 0 ? countries : null
 }
 
 /**
@@ -47,7 +51,10 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     console.log('[enrich] a run is already active — skipping scheduled/boot run')
     return {}
   }
-  // No await up to queue.run: registered right away, so isActive() sees it.
+  // A resume with nothing to resume must not wait in the queue as a run over
+  // every country: later runs would not overtake it.
+  if (options.resumeInterrupted && await nextEnrichResume() === null) return {}
+  // Else no await up to queue.run: registered right away, so isActive() sees it.
   // A resume lists nothing until it knows that there is something to resume.
   const activity = trackCrawl(options.resumeInterrupted ? [] : crawlScope(options))
   return await queue.run(lockScope(options), async () => {
@@ -67,6 +74,9 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     await ensureEnabledCountriesLoaded()
     activity.start(crawlScope(options))
     const status = await startEnrichRunStatus()
+    // One line per run: the status only logs the first start and the last end.
+    const label = `enrich[${lockScope(options)?.join('+') ?? 'all'}]`
+    logTaskMemory(label, 'start')
     try {
       const outcome = await runEnrich(options, undefined, status.progress)
       await status.end({ result: outcome.result, warning: outcome.warning })
@@ -75,6 +85,7 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
       await status.end({ error: (err as Error).message })
       throw err
     } finally {
+      logTaskMemory(label, 'end')
       if (resumable) await markEnrichRunEnded()
     }
   }).finally(() => activity.end())

@@ -36,10 +36,8 @@ const ENRICH_CONCURRENCY = 8
 // (/settings). Every error is recorded in full in task_run_errors regardless
 // of this limit — this only bounds the inline summary's length.
 const WARNING_PREVIEW_LIMIT = 50
-// Guards against overlapping runs: a cold-start bootstrap run (many detail
-// fetches + document downloads) can still be active when the cron tick
-// fires. Two concurrent runs would double-fetch details and race on the
-// snapshot write.
+// Runs for different countries may overlap; one country never runs twice at
+// once (scoped-queue.ts), so a run owns its countries' details and snapshot.
 export interface EnrichOptions {
   /** Distinguishes explicit admin requests from scheduled/boot work. */
   trigger?: 'cron' | 'manual'

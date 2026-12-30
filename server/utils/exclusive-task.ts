@@ -38,9 +38,9 @@ export class TaskSupersededError extends Error {
  * burst of clicks runs only the latest.
  *
  * With `queue`, a newer invocation instead waits for the runs ahead of it
- * without aborting them: for invocations that each carry their own scope
- * (enrich, whose aborted run would also lose hours of crawl work, and the
+ * without aborting them: for invocations that each carry their own scope (the
  * follow-up runs of a country's enrich). A later non-queued one aborts it.
+ * Enrich itself has its own queue (scoped-queue.ts).
  */
 export async function runExclusiveTask<T>(
   task: string,

@@ -3,8 +3,9 @@
 // pipeline, then fire reprocess (rules + LLM) against the raw archive.
 //
 // Every long-running phase goes through its task wrapper so /settings can poll
-// status (enrich queues behind an active run, and so do the follow-ups here:
-// one country's chain must not abort another's). The whole chain is
+// status (enrich waits for its country and a free lane, see scoped-queue.ts;
+// the follow-ups here queue: one country's chain must not abort another's).
+// The whole chain is
 // detached: a country-wide crawl alone can take far longer than the reverse
 // proxy keeps a request open, so the request only validates and answers
 // {started:true}. Reprocess and external enrichment are chained via .then so
