@@ -135,14 +135,20 @@ Die App loggt `[memory] … rss= heapUsed= heapTotal= external= arrayBuffers= ru
 
 ## Auktionsergebnisse
 
-Jede versteigerte Auktion zeigt am Ende den erzielten Preis oder „kein Bieter“. Jeder Crawler
-hat `fetchResult` oder begründet mit `resultsUnavailable`, warum die Quelle nichts hergibt
-(Test `server/crawlers/result-coverage.test.ts`; seine Liste ungeprüfter Plattformen wird nur
-kürzer). `no_bid` nur mit Beleg der Quelle, nie aus einem leeren Feld.
+Jede versteigerte Auktion zeigt am Ende den erzielten Preis, „Niemand hat geboten“ oder, wenn die
+Quelle nichts nennt, „Ergebnis nicht veröffentlicht“ (`unknown`, nur nach gelesenen Seiten).
+`awarded` ist ein Zuschlag, noch kein bestätigter Verkauf; `sold` nur, wenn die Quelle den Verkauf
+bestätigt; eine Miete ist nie `sold`. `no_bid` nur mit Beleg der Quelle, nie aus einem leeren Feld.
+Jeder Crawler hat `fetchResult` oder begründet mit `resultsUnavailable`, warum die Quelle nichts
+hergibt (Test `server/crawlers/result-coverage.test.ts`; seine Liste ungeprüfter Plattformen wird
+nur kürzer).
 Der Task `results` (alle 3 h, `server/utils/tasks/results-run.ts`, unterliegt dem
 Automatik-Schalter für Crawls und pausierten Ländern) speichert in `auction_results`.
 `fetchResult` wirft, wenn die Seite keine Losseite ist: ein Fehler zählt nicht als Versuch,
-die Auktion rückt 24 h nach hinten, nach 14 Fehlern in Folge endet sie als `unknown`. Zeilen ohne `outcome` werden nie angezeigt.
+die Auktion rückt 24 h nach hinten, nach 14 Fehlern in Folge wird sie ohne `outcome` nicht mehr
+abgerufen. Bei 429 (oder 503 mit `Retry-After`) wirft es `SourceRateLimitedError`
+(`throwIfRateLimited`): nichts wird geschrieben, die Plattform ruht bis zum nächsten Lauf.
+Zeilen ohne `outcome` werden nie angezeigt.
 
 ## Abfragen an Portale und Datendienste
 

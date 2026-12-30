@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
 import { fetchResult, parseLtResult } from './result'
 
 const page = (name: string) => readFileSync(new URL(`./fixtures/result-${name}.html`, import.meta.url), 'utf8')
@@ -100,5 +101,13 @@ describe('fetchResult', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })))
 
     await expect(fetchResult(ref)).rejects.toThrow('HTTP 503')
+  })
+  it.each([
+    ['429', new Response('', { status: 429 })],
+    ['503 with Retry-After', new Response('', { status: 503, headers: { 'Retry-After': '120' } })],
+  ])('reports %s as rate limiting, not as a failure of this lot', async (_, response) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
+
+    await expect(fetchResult(ref)).rejects.toBeInstanceOf(SourceRateLimitedError)
   })
 })

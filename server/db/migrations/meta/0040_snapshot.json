@@ -1,5 +1,5 @@
 {
-  "id": "c86ce13a-44cd-42b3-8c15-91280a500937",
+  "id": "2037cbd2-2e2e-44c6-9db6-0facbe29b552",
   "prevId": "5c231023-c70d-402c-aed5-9bf0f868fa5b",
   "version": "7",
   "dialect": "postgresql",
@@ -2579,6 +2579,13 @@
         },
         "rental": {
           "name": "rental",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "incl_extras": {
+          "name": "incl_extras",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

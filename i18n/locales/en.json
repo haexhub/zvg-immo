@@ -1172,6 +1172,7 @@
       "unknown": "Result not published",
       "awardedRental": "Winning bid (rent)",
       "bid_not_soldRental": "Highest rent bid, not awarded",
+      "inclExtras": "incl. VAT/extra charges",
       "surcharge": "{percent} vs. starting bid",
       "checkedAt": "As of {date}",
       "source": "View at the source"

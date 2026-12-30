@@ -42,6 +42,11 @@ describe('auction result coverage', () => {
     expect(covered).toBe(!UNCHECKED.has(id))
   })
 
+  // Lower the number with every platform taken off the list.
+  it('does not let the unchecked list grow', () => {
+    expect(UNCHECKED.size).toBeLessThanOrEqual(31)
+  })
+
   it('lists only registered platforms as unchecked', () => {
     const ids = new Set(platforms.map((p) => p.id))
     expect([...UNCHECKED].filter((id) => !ids.has(id))).toEqual([])

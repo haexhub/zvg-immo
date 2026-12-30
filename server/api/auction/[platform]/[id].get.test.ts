@@ -205,7 +205,7 @@ describe('/api/auction/:platform/:id location enrichment overlay', () => {
     const { readAuctionRecord } = await import('../../../utils/auction-record')
     const { readAuctionResult } = await import('../../../utils/auction-result-read')
     const handler = await loadHandler()
-    const result = { outcome: 'no_bid' as const, price: null, currency: 'EUR', rental: false, checkedAt: '2026-12-30T12:00:00.000Z' }
+    const result = { outcome: 'no_bid' as const, price: null, currency: 'EUR', rental: false, inclExtras: false, checkedAt: '2026-12-30T12:00:00.000Z' }
 
     vi.mocked(readAuctionRecord).mockResolvedValue({ auction: auction(), detailsId: 1, detailsVersion: 1, artifactVersionId: null })
     vi.mocked(readAuctionResult).mockResolvedValue(result)

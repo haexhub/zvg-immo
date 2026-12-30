@@ -20,11 +20,11 @@ const hoursAfter = (now: Date, hours: number) => new Date(now.getTime() + hours 
 /** What to store after the `attempts`th successful look at an ended auction. */
 export function nextStep(result: FetchedResult, attempts: number, now: Date) {
   if (result.state === 'final') {
-    const { outcome, price, currency, rental } = result
-    return { outcome, price, currency, rental, nextCheckAt: null }
+    const { outcome, price, currency, rental, inclExtras = false } = result
+    return { outcome, price, currency, rental, inclExtras, nextCheckAt: null }
   }
   const hours = RETRY_HOURS[attempts - 1]
-  const open = { price: null, currency: null, rental: false }
+  const open = { price: null, currency: null, rental: false, inclExtras: false }
   return hours === undefined
     ? { ...open, outcome: 'unknown' as const, nextCheckAt: null }
     : { ...open, outcome: null, nextCheckAt: hoursAfter(now, hours) }
@@ -62,26 +62,28 @@ async function storeResult(db: Pool, platform: string, externalId: string, resul
   const now = new Date()
   const step = nextStep(result, attempts, now)
   await db.query(
-    `INSERT INTO auction_results (platform, external_id, outcome, price, currency, rental, attempts, checked_at, next_check_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `INSERT INTO auction_results (platform, external_id, outcome, price, currency, rental, incl_extras, attempts, checked_at, next_check_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      ON CONFLICT (platform, external_id) DO UPDATE SET
        outcome = EXCLUDED.outcome, price = EXCLUDED.price, currency = EXCLUDED.currency, rental = EXCLUDED.rental,
+       incl_extras = EXCLUDED.incl_extras,
        attempts = EXCLUDED.attempts, failures = 0, checked_at = EXCLUDED.checked_at, next_check_at = EXCLUDED.next_check_at`,
-    [platform, externalId, step.outcome, step.price, step.currency, step.rental, attempts, now, step.nextCheckAt],
+    [platform, externalId, step.outcome, step.price, step.currency, step.rental, step.inclExtras, attempts, now, step.nextCheckAt],
   )
 }
 
-/** Records the `failures`th failed fetch in a row. A row without an outcome is
- *  never shown; after MAX_FAILURES it ends as 'unknown'. */
+/** Records the `failures`th failed fetch in a row. After MAX_FAILURES no next
+ *  check is scheduled. The outcome stays empty, so nothing is shown: 'unknown'
+ *  is only for pages that were read and state nothing. */
 async function postpone(db: Pool, platform: string, externalId: string, failures: number): Promise<void> {
   const now = new Date()
-  const giveUp = failures >= MAX_FAILURES
+  const nextCheckAt = failures >= MAX_FAILURES ? null : hoursAfter(now, ERROR_RETRY_HOURS)
   await db.query(
-    `INSERT INTO auction_results (platform, external_id, outcome, attempts, failures, checked_at, next_check_at)
-     VALUES ($1, $2, $3, 0, $4, $5, $6)
+    `INSERT INTO auction_results (platform, external_id, attempts, failures, checked_at, next_check_at)
+     VALUES ($1, $2, 0, $3, $4, $5)
      ON CONFLICT (platform, external_id) DO UPDATE SET
-       outcome = EXCLUDED.outcome, failures = EXCLUDED.failures, checked_at = EXCLUDED.checked_at, next_check_at = EXCLUDED.next_check_at`,
-    [platform, externalId, giveUp ? 'unknown' : null, failures, now, giveUp ? null : hoursAfter(now, ERROR_RETRY_HOURS)],
+       failures = EXCLUDED.failures, checked_at = EXCLUDED.checked_at, next_check_at = EXCLUDED.next_check_at`,
+    [platform, externalId, failures, now, nextCheckAt],
   )
 }
 

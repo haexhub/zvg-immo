@@ -52,18 +52,18 @@ afterEach(() => {
 describe('nextStep', () => {
   it.each([[1, 6], [2, 24], [3, 72], [4, 168], [5, 336]])('rechecks pending try %i after %i h', (attempts, hours) => {
     expect(nextStep(pending, attempts, NOW)).toEqual({
-      outcome: null, price: null, currency: null, rental: false,
+      outcome: null, price: null, currency: null, rental: false, inclExtras: false,
       nextCheckAt: new Date(NOW.getTime() + hours * 3_600_000),
     })
   })
 
   it('gives up as unknown on the sixth pending try', () => {
-    expect(nextStep(pending, 6, NOW)).toEqual({ outcome: 'unknown', price: null, currency: null, rental: false, nextCheckAt: null })
+    expect(nextStep(pending, 6, NOW)).toEqual({ outcome: 'unknown', price: null, currency: null, rental: false, inclExtras: false, nextCheckAt: null })
   })
 
   it('keeps a final result and schedules nothing', () => {
     expect(nextStep({ ...sold, rental: true }, 1, NOW))
-      .toEqual({ outcome: 'sold', price: 2340.5, currency: 'EUR', rental: true, nextCheckAt: null })
+      .toEqual({ outcome: 'sold', price: 2340.5, currency: 'EUR', rental: true, inclExtras: false, nextCheckAt: null })
   })
 })
 
@@ -79,7 +79,7 @@ describe('runResults', () => {
     expect(writes).toHaveLength(1)
     // The trailing literal resets the consecutive failures.
     expect(writes[0]!.sql).toContain('failures = 0')
-    expect(writes[0]!.params).toEqual(['lt-x', '1', 'sold', 2340.5, 'EUR', false, 3, NOW, null])
+    expect(writes[0]!.params).toEqual(['lt-x', '1', 'sold', 2340.5, 'EUR', false, false, 3, NOW, null])
   })
 
   it('counts a pending try and schedules the next one', async () => {
@@ -88,7 +88,7 @@ describe('runResults', () => {
 
     await run()
 
-    expect(writes[0]!.params).toEqual(['lt-x', '1', null, null, null, false, 1, NOW, new Date('2026-12-30T18:00:00.000Z')])
+    expect(writes[0]!.params).toEqual(['lt-x', '1', null, null, null, false, false, 1, NOW, new Date('2026-12-30T18:00:00.000Z')])
   })
 
   it('pushes a failed fetch back a day without a try or an outcome, and goes on', async () => {
@@ -103,23 +103,34 @@ describe('runResults', () => {
 
     const [failed, ok] = writes
     // A new row starts with 0 tries; an existing one keeps its count.
-    expect(failed!.sql).toContain('VALUES ($1, $2, $3, 0, $4, $5, $6)')
+    expect(failed!.sql).toContain('VALUES ($1, $2, 0, $3, $4, $5)')
     expect(failed!.sql).not.toMatch(/attempts\s*=/)
-    expect(failed!.params).toEqual(['lt-x', 'gone', null, 1, NOW, new Date('2026-12-31T12:00:00.000Z')])
+    expect(failed!.params).toEqual(['lt-x', 'gone', 1, NOW, new Date('2026-12-31T12:00:00.000Z')])
     expect(ok!.params[1]).toBe('2')
     expect(result).toEqual({ checked: 1, failed: 1 })
   })
 
   it.each([
-    [12, null, new Date('2026-12-31T12:00:00.000Z')],
-    [13, 'unknown', null],
-  ])('after %i earlier failures stores outcome %s', async (failures, outcome, nextCheckAt) => {
+    [12, new Date('2026-12-31T12:00:00.000Z')],
+    // Given up: never fetched again, and no outcome, since no page was read.
+    [13, null],
+  ])('after %i earlier failures schedules %s', async (failures, nextCheckAt) => {
     registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => { throw new Error('HTTP 404') } })
     rows['lt-x'] = [candidate('gone', 0, failures)]
 
     await run()
 
-    expect(writes[0]!.params).toEqual(['lt-x', 'gone', outcome, failures + 1, NOW, nextCheckAt])
+    expect(writes[0]!.sql).not.toContain('outcome')
+    expect(writes[0]!.params).toEqual(['lt-x', 'gone', failures + 1, NOW, nextCheckAt])
+  })
+
+  it('keeps the flag of a price that includes VAT or extra charges', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => ({ ...sold, inclExtras: true }) })
+    rows['lt-x'] = [candidate('1')]
+
+    await run()
+
+    expect(writes[0]!.params.slice(5, 7)).toEqual([false, true])
   })
 
   it('leaves the rest of a rate-limiting platform alone, without writing', async () => {

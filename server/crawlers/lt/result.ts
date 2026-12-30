@@ -1,5 +1,6 @@
 import { load } from 'cheerio'
 import type { FetchedResult } from '~/types/auction-result'
+import { throwIfRateLimited } from '~/server/utils/source-rate-limit'
 import { UA } from './constants'
 import { clean } from './text'
 
@@ -41,6 +42,7 @@ export async function fetchResult({ detailUrl }: { detailUrl: string }): Promise
     headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'lt,en;q=0.9' },
     signal: AbortSignal.timeout(20_000),
   })
+  throwIfRateLimited(res)
   if (!res.ok) throw new Error(`eaukcionai.lt result: HTTP ${res.status}`)
   return parseLtResult(await res.text())
 }

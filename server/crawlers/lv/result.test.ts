@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
 import { fetchResult, parseLvResult } from './result'
 
 const page = (name: string) => readFileSync(new URL(`./fixtures/result-${name}.html`, import.meta.url), 'utf8')
@@ -17,13 +18,17 @@ describe('parseLvResult', () => {
       .toEqual({ state: 'final', outcome: 'awarded', price: 10800, currency: 'EUR', rental: false })
   })
 
-  it.each(['Nosolītā cena (ar PVN)', 'Nosolītā cena (ar papildu maksājumiem)'])('reads the price labelled "%s"', (label) => {
-    expect(parseLvResult(ended(row(label, '€ 133.10')))).toMatchObject({ outcome: 'awarded', price: 133.1 })
+  it.each(['Nosolītā cena (ar PVN)', 'Nosolītā cena (ar papildu maksājumiem)'])('marks the price labelled "%s" as including extras', (label) => {
+    expect(parseLvResult(ended(row(label, '€ 133.10')))).toMatchObject({ outcome: 'awarded', price: 133.1, inclExtras: true })
+  })
+
+  it('does not mark a plain winning bid', () => {
+    expect(parseLvResult(page('awarded'))).not.toHaveProperty('inclExtras')
   })
 
   it('marks the winning bid of a rent auction', () => {
     expect(parseLvResult(page('rental')))
-      .toEqual({ state: 'final', outcome: 'awarded', price: 255.08, currency: 'EUR', rental: true })
+      .toEqual({ state: 'final', outcome: 'awarded', price: 255.08, currency: 'EUR', rental: true, inclExtras: true })
   })
 
   it('marks an interrupted rent auction', () => {
@@ -76,5 +81,13 @@ describe('fetchResult', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })))
 
     await expect(fetchResult(ref)).rejects.toThrow('HTTP 503')
+  })
+  it.each([
+    ['429', new Response('', { status: 429 })],
+    ['503 with Retry-After', new Response('', { status: 503, headers: { 'Retry-After': '120' } })],
+  ])('reports %s as rate limiting, not as a failure of this lot', async (_, response) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
+
+    await expect(fetchResult(ref)).rejects.toBeInstanceOf(SourceRateLimitedError)
   })
 })

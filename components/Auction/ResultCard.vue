@@ -19,13 +19,19 @@ const amount = computed(() => formatNative(
   props.result.currency,
   Number.isInteger(props.result.price) ? 0 : 2,
 ))
-const surcharge = computed(() => surchargePercent(props.result.price, props.startingBid, props.result.rental))
+const surcharge = computed(() => surchargePercent(
+  props.result.price,
+  props.startingBid,
+  props.result.rental,
+  props.result.inclExtras,
+))
 </script>
 
 <template>
   <DetailSectionCard :title="$t('objektDetail.result.title')">
     <p class="font-medium">{{ $t(resultLabelKey(result.outcome, result.rental)) }}</p>
     <p v-if="amount" class="text-3xl font-bold tabular-nums">{{ amount }}</p>
+    <p v-if="amount && result.inclExtras" class="text-sm">{{ $t('objektDetail.result.inclExtras') }}</p>
     <p v-if="surcharge != null" class="text-sm tabular-nums">{{ $t('objektDetail.result.surcharge', { percent: formatPercent(surcharge) }) }}</p>
     <p class="mt-3 text-xs text-muted-foreground">{{ $t('objektDetail.result.checkedAt', { date: formatShortDate(result.checkedAt) }) }}</p>
     <a v-if="safeHref(detailUrl)" :href="safeHref(detailUrl)" target="_blank" rel="noopener" class="text-sm underline underline-offset-2">

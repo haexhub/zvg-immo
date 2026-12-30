@@ -2,7 +2,7 @@ export type AuctionOutcome = 'sold' | 'awarded' | 'bid_not_sold' | 'no_bid' | 'c
 
 export type FetchedResult =
   | { state: 'pending' }
-  | { state: 'final'; outcome: Exclude<AuctionOutcome, 'unknown'>; price: number | null; currency: string; rental: boolean }
+  | { state: 'final'; outcome: Exclude<AuctionOutcome, 'unknown'>; price: number | null; currency: string; rental: boolean; inclExtras?: boolean }
 
 export interface AuctionResult {
   outcome: AuctionOutcome
@@ -10,5 +10,7 @@ export interface AuctionResult {
   currency: string | null
   /** A lease was auctioned: price is rent, not a purchase price. */
   rental: boolean
+  /** The price includes VAT or extra charges, the starting price does not. */
+  inclExtras: boolean
   checkedAt: string
 }

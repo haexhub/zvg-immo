@@ -5,6 +5,7 @@ CREATE TABLE "auction_results" (
 	"price" numeric,
 	"currency" text,
 	"rental" boolean DEFAULT false NOT NULL,
+	"incl_extras" boolean DEFAULT false NOT NULL,
 	"attempts" integer DEFAULT 0 NOT NULL,
 	"failures" integer DEFAULT 0 NOT NULL,
 	"checked_at" timestamp with time zone NOT NULL,

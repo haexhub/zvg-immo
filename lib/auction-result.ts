@@ -6,9 +6,15 @@ export function resultLabelKey(outcome: AuctionOutcome, rental: boolean): string
   return `objektDetail.result.${outcome}${suffix}`
 }
 
-/** How far the price went beyond the starting bid, in percent. Null for a lease:
- *  a rent price can include taxes its starting price does not. */
-export function surchargePercent(price: number | null, startingBid: number | null | undefined, rental: boolean): number | null {
-  if (rental || !price || !startingBid) return null
-  return (price / startingBid - 1) * 100
+// Crawlers drop the cents of starting prices: below this, one euro is more
+// than a percent.
+const MIN_COMPARABLE_START = 100
+
+/** How far the price went beyond the starting bid, in percent. Null where the
+ *  two do not compare (rent, or a price including VAT or extra charges) and
+ *  where the figure would be no more than rounding. */
+export function surchargePercent(price: number | null, startingBid: number | null | undefined, rental: boolean, inclExtras = false): number | null {
+  if (rental || inclExtras || !price || !startingBid || startingBid < MIN_COMPARABLE_START) return null
+  const percent = (price / startingBid - 1) * 100
+  return Math.round(percent) === 0 ? null : percent
 }

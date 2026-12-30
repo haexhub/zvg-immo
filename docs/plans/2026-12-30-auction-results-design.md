@@ -33,7 +33,10 @@ behält den Betrag und trägt `rental = true`. Ein Gewinner ist `awarded`, nie `
 ## Speicherung
 
 Eigene Tabelle `auction_results`, getrennt von den versionierten `auction_details`, damit
-Crawl und KI-Lauf das Ergebnis nicht überschreiben. `outcome = NULL` heißt „noch offen“.
+Crawl und KI-Lauf das Ergebnis nicht überschreiben. `outcome = NULL` heißt „noch offen“, ohne `next_check_at`
+„aufgegeben“. `incl_extras` markiert lettische Preise „(ar PVN)“ oder „(ar papildu maksājumiem)“:
+sie werden als „inkl. MwSt./Nebenkosten“ angezeigt, ohne Aufschlag zum Startpreis. Ein Aufschlag
+entfällt auch, wenn er nur vom gerundeten Startpreis käme (Startpreis unter 100 oder 0 %).
 
 ## Ablauf
 
@@ -41,7 +44,10 @@ Crawler bieten optional `fetchResult`. Der geplante Task `results` wählt beende
 ohne Ergebnis, ruft die gespeicherte Detailseite ab und speichert das Ergebnis. Offene
 Ergebnisse werden nach 6 h, 1 d, 3 d, 7 d und 14 d erneut geprüft; der sechste erfolglose
 Versuch setzt `unknown`. Abruffehler zählen nicht als Versuch: die Auktion rückt 24 h nach
-hinten, und nach 14 Fehlern in Folge (etwa zwei Wochen) wird `unknown` gespeichert. Ein
+hinten, und nach 14 Fehlern in Folge (etwa zwei Wochen) wird sie nicht mehr abgerufen.
+`outcome` bleibt dann leer und es erscheint keine Karte: `unknown` heißt, die Seite wurde gelesen
+und nennt nichts. 429 (oder 503 mit `Retry-After`) schreibt nichts und beendet den Lauf der
+Plattform. Ein
 gelungener Abruf setzt die Fehlerzahl zurück; eine Ratenbegrenzung schreibt nichts. Bereits gespeicherte
 abgelaufene Auktionen werden so mit nachgeholt. Die Drosselung je Portal gilt weiter.
 

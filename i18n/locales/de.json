@@ -1172,6 +1172,7 @@
       "unknown": "Ergebnis nicht veröffentlicht",
       "awardedRental": "Zuschlag (Miete)",
       "bid_not_soldRental": "Höchstes Mietgebot, nicht vergeben",
+      "inclExtras": "inkl. MwSt./Nebenkosten",
       "surcharge": "{percent} zum Startgebot",
       "checkedAt": "Stand: {date}",
       "source": "Bei der Quelle ansehen"

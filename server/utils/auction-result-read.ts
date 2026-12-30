@@ -11,9 +11,10 @@ export async function readAuctionResult(platform: string, externalId: string): P
     price: string | null
     currency: string | null
     rental: boolean
+    incl_extras: boolean
     checked_at: Date
   }>(
-    `SELECT outcome, price, currency, rental, checked_at FROM auction_results
+    `SELECT outcome, price, currency, rental, incl_extras, checked_at FROM auction_results
       WHERE platform = $1 AND external_id = $2 AND outcome IS NOT NULL`,
     [platform, externalId],
   )
@@ -24,6 +25,7 @@ export async function readAuctionResult(platform: string, externalId: string): P
     price: row.price == null ? null : Number(row.price),
     currency: row.currency,
     rental: row.rental,
+    inclExtras: row.incl_extras,
     checkedAt: row.checked_at.toISOString(),
   }
 }

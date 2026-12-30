@@ -2,7 +2,8 @@ import { boolean, foreignKey, index, integer, numeric, pgTable, primaryKey, text
 import { auctions } from './core'
 
 // Outcome of an ended auction. Kept apart from the versioned auction_details so
-// no later crawl or extraction overwrites it. outcome NULL = still open.
+// no later crawl or extraction overwrites it. outcome NULL = still open, or,
+// without a next_check_at, given up after failed fetches.
 export const auctionResults = pgTable('auction_results', {
   platform: text('platform').notNull(),
   externalId: text('external_id').notNull(),
@@ -10,6 +11,7 @@ export const auctionResults = pgTable('auction_results', {
   price: numeric('price'),
   currency: text('currency'),
   rental: boolean('rental').notNull().default(false),
+  inclExtras: boolean('incl_extras').notNull().default(false),
   attempts: integer('attempts').notNull().default(0),
   // Failed fetches in a row; they cost no attempt.
   failures: integer('failures').notNull().default(0),

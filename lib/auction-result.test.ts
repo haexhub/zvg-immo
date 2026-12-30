@@ -29,4 +29,15 @@ describe('surchargePercent', () => {
   it('does not compare a rent with its starting price', () => {
     expect(surchargePercent(150, 100, true)).toBeNull()
   })
+
+  it('does not compare a price that includes VAT or extra charges', () => {
+    expect(surchargePercent(121, 100, false, true)).toBeNull()
+  })
+
+  // Crawlers drop the cents of starting prices, so these would show the rounding.
+  it('shows nothing where the rounded starting price decides the figure', () => {
+    expect(surchargePercent(100.4, 100, false)).toBeNull()
+    expect(surchargePercent(99.6, 100, false)).toBeNull()
+    expect(surchargePercent(99.9, 99, false)).toBeNull()
+  })
 })
