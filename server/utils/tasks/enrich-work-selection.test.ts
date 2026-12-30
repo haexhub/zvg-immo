@@ -347,7 +347,7 @@ describe('stored auction summaries', () => {
   it('reads a scoped retry by key, not as a whole-table map', async () => {
     const { readAuctionRecordsByKeys } = await import('../auction-record')
     const a = auction({ externalId: '7' })
-    vi.mocked(readAuctionRecordsByKeys).mockResolvedValue(new Map([['dga-ag:7', recordWithPhotos(a, ['0.jpg'])]]))
+    vi.mocked(readAuctionRecordsByKeys).mockResolvedValue(new Map([['dga-ag:7', { ...recordWithPhotos(a, ['0.jpg']), detailsId: 1 }]]))
 
     const { result, summaries } = await loadScopedRetryResult([{ platform: 'dga-ag', externalId: '7' }], '2026-10-17T00:00:00.000Z')
 
@@ -373,6 +373,30 @@ describe('loadScopedRetryResult without stored details', () => {
     const { result } = await loadScopedRetryResult([{ platform: 'dga-ag', externalId: '8' }], '2026-10-17T00:00:00.000Z')
 
     expect(result.auctions[0]).toMatchObject({ address: 'Hauptstr. 1', startingBid: 1000, lat: 51, lng: 13 })
+  })
+})
+
+describe('loadScopedRetryResult without an archived snapshot', () => {
+  it('leaves the auction out instead of writing a blank first version', async () => {
+    vi.mocked(readAuctionRecordsByKeys).mockResolvedValue(
+      new Map([['dga-ag:9', { ...recordWithPhotos(auction({ externalId: '9' }), []), detailsId: null }]]),
+    )
+
+    const { result, skipped } = await loadScopedRetryResult([{ platform: 'dga-ag', externalId: '9' }], '2026-10-17T00:00:00.000Z')
+
+    expect(result.auctions).toEqual([])
+    expect(skipped).toEqual([{ platform: 'dga-ag', externalId: '9' }])
+  })
+
+  it('stops reading snapshots once the run is aborted', async () => {
+    vi.mocked(readAuctionRecordsByKeys).mockResolvedValue(
+      new Map([['dga-ag:9', { ...recordWithPhotos(auction({ externalId: '9' }), []), detailsId: null }]]),
+    )
+    const controller = new AbortController()
+    controller.abort(new Error('abgebrochen'))
+
+    await expect(loadScopedRetryResult([{ platform: 'dga-ag', externalId: '9' }], '2026-10-17T00:00:00.000Z', controller.signal))
+      .rejects.toThrow('abgebrochen')
   })
 })
 
