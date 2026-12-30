@@ -17,6 +17,7 @@ import type { Auction, CrawlResult } from '~/types/auction'
 import { filterAuctions, type AuctionFilters } from '~/lib/auction-filters'
 import { parseAuctionSearchFilters, unsupportedAlertFilterKeys } from '~/lib/auction-search-filter-contract'
 import { listCountries } from '../crawlers/registry'
+import { loadRatesOrPegged } from './exchange-rate'
 import { isNationwideOnlyCountry } from './region-picker'
 import { getServiceClient } from './supabase'
 import { canonicalAppOrigin, enqueueAlertDelivery } from './outbound-delivery'
@@ -129,7 +130,11 @@ async function processSubscription(
     return
   }
   const radiusSearch = filters.nearLat != null && filters.nearLng != null
-  const matched = filterAuctions(radiusSearch ? await locatedAuctions() : auctions, filters)
+  const matched = filterAuctions(
+    radiusSearch ? await locatedAuctions() : auctions,
+    filters,
+    filters.priceMin != null || filters.priceMax != null ? await loadRatesOrPegged() : {},
+  )
   if (matched.length === 0) return
 
   const { data: existing, error: existingError } = await supabase
@@ -180,6 +185,7 @@ async function processSubscription(
 function buildMailBody(a: Auction, origin: string): string {
   const lines = [`Amtsgericht: ${a.authority}`, `Aktenzeichen: ${a.caseNumber}`]
   if (a.marketValueEur != null) lines.push(`${statesOfficialValue(a.platform) ? 'Amtlicher Wert' : 'Verkehrswert'}: ${a.marketValueEur.toLocaleString('de-DE')} €`)
+  else if (a.startingBid) lines.push(`Startgebot: ${a.startingBid.toLocaleString('de-DE')} ${a.currency ?? 'EUR'}`)
   if (a.auctionDateText) lines.push(`Termin: ${a.auctionDateText}`)
   lines.push(`Details: ${origin}/objekt/${encodeURIComponent(a.platform)}/${encodeURIComponent(a.externalId)}`)
   if (a.detailUrl) lines.push(`Quelle: ${a.detailUrl}`)

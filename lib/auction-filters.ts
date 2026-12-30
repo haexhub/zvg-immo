@@ -4,6 +4,7 @@
 // (pages/index.vue) and — starting Phase 3 — a server-side alert matcher can
 // share without duplicating the rules.
 
+import { currencyToEur } from '~/lib/currency-convert'
 import type { Auction, AuctionExtraction } from '~/types/auction'
 import { ALL_PROPERTY_TYPE_CATEGORIES, classifyPropertyType, type PropertyTypeCategory } from '~/lib/property-type'
 import type { AuctionSearchFilters } from '~/lib/auction-search-filter-contract'
@@ -67,7 +68,15 @@ export function hasCompletedLlmAnalysis(e: AuctionExtraction | null | undefined)
     e.marketValueEur !== undefined
 }
 
-export function filterAuctions<T extends Auction>(items: T[], filters: AuctionFilters): T[] {
+/** The amount the price filter compares, mirrored in SQL by
+ *  auction-search-filters.ts: the market value, or the starting bid in EUR for
+ *  sources that publish nothing else. */
+function filterPriceEur(a: Auction, rates: Record<string, number>): number | null {
+  if (a.marketValueEur != null) return a.marketValueEur
+  return a.startingBid ? currencyToEur(a.startingBid, a.currency ?? 'EUR', rates) : null
+}
+
+export function filterAuctions<T extends Auction>(items: T[], filters: AuctionFilters, rates: Record<string, number> = {}): T[] {
   const q = filters.search.trim().toLowerCase()
   return scopeByCountryRegion(items, filters.countries, filters.regionNameKeys).filter((a) => {
     if (!filters.includeCancelled && a.cancelled) return false
@@ -84,8 +93,12 @@ export function filterAuctions<T extends Auction>(items: T[], filters: AuctionFi
     }
     if (filters.onlyWithPhotos && a.photoCount === 0) return false
     if (filters.hideRulesOnly && !hasCompletedLlmAnalysis(a.extraction)) return false
-    if (filters.priceMin != null && (a.marketValueEur == null || a.marketValueEur < filters.priceMin)) return false
-    if (filters.priceMax != null && (a.marketValueEur == null || a.marketValueEur > filters.priceMax)) return false
+    if (filters.priceMin != null || filters.priceMax != null) {
+      const price = filterPriceEur(a, rates)
+      if (price == null) return false
+      if (filters.priceMin != null && price < filters.priceMin) return false
+      if (filters.priceMax != null && price > filters.priceMax) return false
+    }
     if (filters.landMin != null || filters.landMax != null) {
       const v = a.extraction?.landAreaSqm ?? null
       if (v == null) return false

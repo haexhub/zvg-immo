@@ -1005,7 +1005,7 @@
     "regionHint": "Pick a country first to filter by region.",
     "search": "Search",
     "searchPlaceholder": "Location, case number, property, description …",
-    "marketValue": "Market value",
+    "marketValue": "Market value, else starting bid",
     "landArea": "Land area (m²)",
     "livingArea": "Living area (m²)",
     "yearBuilt": "Year built",
