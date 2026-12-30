@@ -325,10 +325,11 @@ export async function enrichInBatches(
   auctions: Auction[],
   apply: (auction: Auction, info: DetailInfo) => void,
   concurrency = 8,
-): Promise<{ enriched: number; errors: number }> {
+): Promise<{ enriched: number; errors: number; firstError?: unknown }> {
   let cursor = 0
   let enriched = 0
   let errors = 0
+  let firstError: unknown
   async function worker(): Promise<void> {
     while (cursor < auctions.length) {
       const idx = cursor++
@@ -346,9 +347,10 @@ export async function enrichInBatches(
       } catch (err) {
         console.debug(`[biddit] detail enrich failed for ${item.externalId}: ${(err as Error).message}`)
         errors++
+        firstError ??= err
       }
     }
   }
   await Promise.all(Array.from({ length: concurrency }, worker))
-  return { enriched, errors }
+  return { enriched, errors, firstError }
 }

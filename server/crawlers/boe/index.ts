@@ -86,7 +86,7 @@ async function enrichOne(auction: Auction): Promise<void> {
   const r = await enrichInBatches([auction], applyDetail)
   // Throw on failure (captcha cooldown, 5xx) so the enrich task leaves the
   // listing unstamped and retries it on a later run instead of dropping it.
-  if (r.errors > 0) throw new Error('boe detail fetch failed')
+  if (r.errors > 0) throw new Error('boe detail fetch failed', { cause: r.firstError })
 }
 
 async function crawl(opts: CrawlOptions): Promise<CrawlResult> {

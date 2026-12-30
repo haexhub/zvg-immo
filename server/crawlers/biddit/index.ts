@@ -59,7 +59,7 @@ async function enrichOne(auction: Auction): Promise<void> {
   const r = await enrichInBatches([auction], applyDetail)
   // A vanished lot (detail API 404) yields no error — permanent, stamp it.
   // Real fetch failures must throw so the enrich task retries later.
-  if (r.errors > 0) throw new Error('biddit detail fetch failed')
+  if (r.errors > 0) throw new Error('biddit detail fetch failed', { cause: r.firstError })
 }
 
 async function crawl(opts: CrawlOptions): Promise<CrawlResult> {

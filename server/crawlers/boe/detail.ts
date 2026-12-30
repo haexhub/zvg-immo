@@ -179,9 +179,10 @@ export async function fetchDetail(auction: Auction): Promise<DetailInfo> {
 export async function enrichInBatches(
   auctions: Auction[],
   apply: (auction: Auction, info: DetailInfo) => void,
-): Promise<{ enriched: number; errors: number }> {
+): Promise<{ enriched: number; errors: number; firstError?: unknown }> {
   let enriched = 0
   let errors = 0
+  let firstError: unknown
   for (const auction of auctions) {
     try {
       const info = await fetchDetail(auction)
@@ -193,7 +194,8 @@ export async function enrichInBatches(
       // / 5xx is visible when investigating.
       console.debug(`[boe] detail enrichment failed for ${auction.externalId}: ${(err as Error).message}`)
       errors++
+      firstError ??= err
     }
   }
-  return { enriched, errors }
+  return { enriched, errors, firstError }
 }

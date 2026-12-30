@@ -27,6 +27,7 @@ import { fillAuctionGeocodes } from '~/server/utils/auction-geocoding'
 import { loadScopedRetryResult, prepareEnrichWork, readStoredAuctionSummaries, type StoredAuctionSummary } from './enrich-work-selection'
 import { finalizeEnrichPersistence } from './enrich-persistence'
 import { processEnrichPhotos } from './enrich-photos'
+import { downloadsPaused, hasDetailFields } from './enrich-item'
 
 const ENRICH_CONCURRENCY = 8
 // How many of this run's errors go into the single-line lastWarning preview
@@ -230,8 +231,8 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
         // do while its source rate-limits us: skip it before the claim and
         // every per-item read/write below (alo.bg alone leaves ~34k such
         // listings per run). Items whose detail data already exists still run
-        // their document/photo steps from the stored payload — those go
-        // through the generic downloaders, not the throttled detail-page host.
+        // their document/photo steps from the stored payload, unless the host
+        // those would download from is paused (downloadsPaused below).
         if (rateLimitedPlatforms.has(a.platform) && needsEnrich(a)) {
           deferred++
           reportItemDone(a)
@@ -258,16 +259,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
             try {
               await crawler.enrichOne(a)
               fetchDone = true
-              // Any enrichOne-populated field counts — some platforms yield only
-              // structured values or a photo gallery, no description/attachments.
-              enriched =
-                a.description != null ||
-                a.attachments.length > 0 ||
-                a.sourceLivingAreaSqm != null ||
-                a.sourceLandAreaSqm != null ||
-                a.sourceRooms != null ||
-                (a.photoUrls?.length ?? 0) > 0 ||
-                a.lat != null
+              enriched = hasDetailFields(a)
             } catch (err) {
               if (isSourceRateLimited(err)) {
                 if (!rateLimitedPlatforms.has(a.platform)) {
@@ -323,6 +315,12 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal) 
           if (!fetchDone && prevState?.detailFetchedAt != null) {
             if (a.attachments.length === 0) a.attachments = prevState.attachments
             if (!a.photoUrls?.length && prevState.photoUrls?.length) a.photoUrls = prevState.photoUrls
+          }
+
+          if (downloadsPaused(a)) {
+            deferred++
+            reportItemDone(a)
+            continue
           }
 
           const documentIdentity = {
