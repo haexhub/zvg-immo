@@ -5,7 +5,8 @@ const PARSER_OVERHAUL = '2026-12-25T18:45:00Z'
  *  time of the change when a detail parser starts returning more. */
 export const DETAIL_PARSER_EPOCHS: Readonly<Record<string, string>> = {
   agi: PARSER_OVERHAUL,
-  'at-edikte': PARSER_OVERHAUL,
+  // Asking price of voluntary auctions.
+  'at-edikte': '2026-12-30T12:00:00Z',
   'ba-pravosudje': PARSER_OVERHAUL,
   'bg-bcpea': PARSER_OVERHAUL,
   'bg-zapori': PARSER_OVERHAUL,
