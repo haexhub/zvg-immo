@@ -37,18 +37,21 @@ describe('host limiter', () => {
     expect(starts.slice(1).every((t, i) => t - starts[i]! >= 100)).toBe(true)
   })
 
-  it('waits out a first 429, then stops asking when the host keeps refusing', async () => {
+  it('waits out the first 429s, then stops asking when the host keeps refusing', async () => {
     const impl = vi.fn(async () => reply(429))
-    const limited = createHostLimiter(LIMITS).wrap(impl)
+    const limiter = createHostLimiter(LIMITS)
+    const limited = limiter.wrap(impl)
     await limited(URL_A)
-    const second = limited(URL_A)
-    await vi.advanceTimersByTimeAsync(9_000)
-    expect(impl).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(2_000)
-    await second
-    expect(impl).toHaveBeenCalledTimes(2)
+    for (let n = 2; n <= 4; n++) {
+      const next = limited(URL_A)
+      await vi.advanceTimersByTimeAsync(9_000)
+      expect(impl).toHaveBeenCalledTimes(n - 1)
+      await vi.advanceTimersByTimeAsync(1_000)
+      await next
+    }
+    expect(limiter.isPaused(URL_A)).toBe(true)
     await expect(limited(URL_A)).rejects.toSatisfy(isSourceRateLimited)
-    expect(impl).toHaveBeenCalledTimes(2)
+    expect(impl).toHaveBeenCalledTimes(4)
   })
 
   it('honours Retry-After', async () => {
@@ -60,18 +63,31 @@ describe('host limiter', () => {
     expect(impl).toHaveBeenCalledTimes(1)
   })
 
-  it('pauses after repeated 403s but not after a single one', async () => {
+  it('pauses only after ten different URLs answer 403 in a row', async () => {
     let status = 403
     const impl = vi.fn(async () => reply(status))
     const limited = createHostLimiter(LIMITS).wrap(impl)
-    const call = async () => { const p = limited(URL_A); p.catch(() => {}); await vi.advanceTimersByTimeAsync(200); return p }
-    await call()
-    status = 200
-    await call()
+    const call = async (path: string) => {
+      const p = limited(`https://example.org/${path}`)
+      p.catch(() => {})
+      await vi.advanceTimersByTimeAsync(200)
+      return p
+    }
+    for (let i = 0; i < 12; i++) await call('same')
+    status = 404
+    await call('gone')
     status = 403
-    for (let i = 0; i < 5; i++) await call()
-    await expect(call()).rejects.toSatisfy(isSourceRateLimited)
-    expect(impl).toHaveBeenCalledTimes(7)
+    for (let i = 0; i < 10; i++) await call(`doc${i}`)
+    await expect(call('next')).rejects.toSatisfy(isSourceRateLimited)
+    expect(impl).toHaveBeenCalledTimes(23)
+  })
+
+  it('does not queue a request that is already aborted', async () => {
+    const impl = vi.fn(() => new Promise<Response>(() => {}))
+    const limited = createHostLimiter(LIMITS).wrap(impl)
+    void limited(URL_A)
+    void limited(URL_A)
+    await expect(limited(URL_A, { signal: AbortSignal.abort(new Error('gone')) })).rejects.toThrow('gone')
   })
 
   it('gives up waiting when the caller aborts', async () => {

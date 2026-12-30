@@ -37,12 +37,18 @@ export const HOST_LIMITS: Record<string, HostLimit> = {
   'astegiudiziarie.it': { concurrency: 2, gapMs: 1_000 },
 }
 
-const FIRST_PAUSE_MS = 10_000
+// The first few refusals without Retry-After are short enough to wait out, so a
+// crawl is not dropped over a passing limit. After that the pause doubles.
+const SHORT_PAUSE_MS = 10_000
+const SHORT_PAUSES = 3
+const LONG_PAUSE_MS = 60_000
 const MAX_PAUSE_MS = 6 * 60 * 60_000
 /** Longer pauses fail the request at once. Short, because the wait counts
  *  against the caller's own request timeout. */
 const MAX_INLINE_WAIT_MS = 10_000
-const FORBIDDEN_STREAK = 5
+/** Distinct URLs answering 403 with nothing else in between. A few dead or
+ *  private documents must not block a whole portal. */
+const FORBIDDEN_STREAK = 10
 const FORBIDDEN_PAUSE_MS = 30 * 60_000
 
 interface HostState {
@@ -51,16 +57,18 @@ interface HostState {
   nextStart: number
   blockedUntil: number
   strikes: number
-  forbidden: number
+  forbidden: Set<string>
 }
 
 export function createHostLimiter(limits: Record<string, HostLimit>) {
   const states = new Map<string, HostState>()
 
+  const urlOf = (input: FetchInput) => String(typeof input === 'string' || input instanceof URL ? input : input.url)
+
   function find(input: FetchInput): { host: string; limit: HostLimit } | null {
     let hostname: string
     try {
-      hostname = new URL(typeof input === 'string' || input instanceof URL ? input : input.url).hostname
+      hostname = new URL(urlOf(input)).hostname
     } catch {
       return null
     }
@@ -75,7 +83,7 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
 
   function stateFor(host: string): HostState {
     let state = states.get(host)
-    if (!state) states.set(host, state = { active: 0, queue: [], nextStart: 0, blockedUntil: 0, strikes: 0, forbidden: 0 })
+    if (!state) states.set(host, state = { active: 0, queue: [], nextStart: 0, blockedUntil: 0, strikes: 0, forbidden: new Set() })
     return state
   }
 
@@ -86,6 +94,7 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
   }
 
   async function acquire(host: string, state: HostState, limit: HostLimit, signal?: AbortSignal | null) {
+    signal?.throwIfAborted()
     throwIfBlockedLong(host, state)
     if (state.active < limit.concurrency) state.active++
     else {
@@ -118,21 +127,31 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
     }
   }
 
-  function record(host: string, state: HostState, res: FetchResult) {
+  function record(host: string, state: HostState, res: FetchResult, url: string) {
     const now = Date.now()
     const retryAfter = parseRetryAfter(res.headers.get('retry-after'))
-    if (res.status === 429 || (res.status === 503 && retryAfter != null)) {
-      // Requests already in flight when the pause began must not lengthen it.
-      if (now >= state.blockedUntil) state.strikes++
-      pause(host, state, retryAfter ?? FIRST_PAUSE_MS * 2 ** (state.strikes - 1), res.status)
-    } else if (res.status === 403) {
-      if (++state.forbidden >= FORBIDDEN_STREAK) {
-        state.forbidden = 0
+    if (res.status === 403) {
+      if (state.forbidden.add(url).size >= FORBIDDEN_STREAK) {
+        state.forbidden.clear()
         pause(host, state, FORBIDDEN_PAUSE_MS, res.status)
       }
+      return
+    }
+    state.forbidden.clear()
+    if (res.status === 429 || (res.status === 503 && retryAfter != null)) {
+      // Requests already in flight when the pause began must not lengthen it,
+      // unless the host now names a time of its own.
+      if (now < state.blockedUntil) {
+        if (retryAfter != null) pause(host, state, retryAfter, res.status)
+        return
+      }
+      state.strikes++
+      const backoff = state.strikes <= SHORT_PAUSES
+        ? SHORT_PAUSE_MS
+        : LONG_PAUSE_MS * 2 ** (state.strikes - SHORT_PAUSES - 1)
+      pause(host, state, retryAfter ?? backoff, res.status)
     } else if (res.status < 400) {
       state.strikes = 0
-      state.forbidden = 0
     }
   }
 
@@ -153,7 +172,7 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
       await acquire(match.host, state, match.limit, init?.signal ?? (input instanceof Request ? input.signal : undefined))
       try {
         const res = await fetchImpl(input, init)
-        record(match.host, state, res)
+        record(match.host, state, res, urlOf(input))
         return res
       } finally {
         release(state)
@@ -161,7 +180,13 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
     }
   }
 
-  return { wrap }
+  /** True while requests to this URL's host would be refused without being sent. */
+  function isPaused(url: string): boolean {
+    const match = find(url)
+    return !!match && stateFor(match.host).blockedUntil - Date.now() > MAX_INLINE_WAIT_MS
+  }
+
+  return { wrap, isPaused }
 }
 
 function throwIfBlockedLong(host: string, state: HostState) {

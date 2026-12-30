@@ -131,7 +131,7 @@ Die App loggt `[memory] … rss= heapUsed= heapTotal= external= arrayBuffers= ru
 
 ## Abfragen an Portale und Datendienste
 
-`server/utils/host-limiter.ts` legt sich (Nitro-Plugin `host-limiter.ts`) um das globale `fetch` und begrenzt je Domain aus `HOST_LIMITS` die Parallelität (4) und den Abstand zwischen Anfragen (200 ms; `agi` 2 / 1 s). Nach 429 oder fünf 403 in Folge pausiert die Domain (`Retry-After` zählt); längere Pausen werfen `SourceRateLimitedError`, Enrich überspringt die Plattform dann. **Neue Portale in `HOST_LIMITS` eintragen**, sonst sind sie ungedrosselt. `fetch` aus `undici` muss selbst `hostLimiter.wrap` nutzen. `alo` und `pl` drosseln selbst und fehlen dort absichtlich. Der Zustand ist pro Prozess.
+`server/utils/host-limiter.ts` legt sich (Nitro-Plugin `host-limiter.ts`) um das globale `fetch` und begrenzt je Domain aus `HOST_LIMITS` die parallel auf Antwort wartenden Anfragen (4; Body-Downloads zählen nicht) und den Abstand zwischen Anfragen (200 ms; `agi` 2 / 1 s). Nach 429 (dreimal 10 s, dann verdoppelnd; `Retry-After` zählt) oder 403 auf zehn verschiedenen URLs in Folge pausiert die Domain; längere Pausen werfen `SourceRateLimitedError`, Enrich überspringt die Plattform dann. **Neue Portale in `HOST_LIMITS` eintragen**, sonst sind sie ungedrosselt. `fetch` aus `undici` muss selbst `hostLimiter.wrap` nutzen. `alo` und `pl` drosseln selbst und fehlen dort absichtlich. Der Zustand ist pro Prozess.
 
 ## Modulgrößen
 

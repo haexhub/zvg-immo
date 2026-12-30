@@ -1,3 +1,4 @@
+import { runPool } from '~/server/utils/run-pool'
 import type { Auction, CrawlResult } from '~/types/auction'
 import type { CrawlOptions, PlatformCrawler } from '../types'
 import { usableCoordinates } from '~/server/utils/coordinates'
@@ -50,10 +51,12 @@ async function crawl(opts: CrawlOptions): Promise<CrawlResult> {
   }
   const enrichDetails = opts.enrichDetails ?? true
 
-  // Crawl all courts in parallel (35 small fetches → fine for one-shot).
-  const courtResults = await Promise.allSettled(
-    BW_COURTS_FALLBACK.map((c) => crawlCourt(c, PLATFORM_ID)),
-  )
+  // Four courts at a time, the host limiter's cap: a request queued there would
+  // spend its own timeout waiting.
+  const courtResults: PromiseSettledResult<Awaited<ReturnType<typeof crawlCourt>>>[] = []
+  await runPool(BW_COURTS_FALLBACK.map((court, i) => ({ court, i })), 4, async ({ court, i }) => {
+    ;[courtResults[i]] = await Promise.allSettled([crawlCourt(court, PLATFORM_ID)])
+  })
 
   let totalReported = 0
   const auctions = []

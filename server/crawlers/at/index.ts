@@ -49,7 +49,7 @@ async function enrichOne(auction: Auction): Promise<void> {
   const r = await enrichInBatches([auction], applyDetail)
   // Throw on failure so the enrich task leaves the listing unstamped and
   // retries it on a later run instead of dropping it from the queue.
-  if (r.errors > 0) throw new Error('at-edikte detail fetch failed')
+  if (r.errors > 0) throw new Error('at-edikte detail fetch failed', { cause: r.firstError })
 }
 
 async function crawl(opts: CrawlOptions): Promise<CrawlResult> {
