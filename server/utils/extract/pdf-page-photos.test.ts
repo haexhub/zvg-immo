@@ -6,6 +6,13 @@ import { imageSize } from './image-bytes'
 
 vi.mock('./pdf-text', () => ({ fetchPdfBuffer: vi.fn() }))
 
+// tesseract is only in the app image.
+vi.mock('./pdf-photo-text', async (original) => ({
+  ...(await original<typeof import('./pdf-photo-text')>()),
+  countImageWords: vi.fn(async () => null),
+}))
+
+const { countImageWords } = await import('./pdf-photo-text')
 const { fetchPdfBuffer } = await import('./pdf-text')
 const { extractPdfPagePhotos } = await import('./pdf-page-photos')
 
@@ -45,6 +52,13 @@ describe('extractPdfPagePhotos', () => {
 
   afterEach(async () => {
     await rm(destDir, { recursive: true, force: true })
+  })
+
+  it('drops a crop that is full of words', async () => {
+    vi.mocked(fetchPdfBuffer).mockResolvedValue(scannedPdf([withPhoto]))
+    vi.mocked(countImageWords).mockResolvedValueOnce(80)
+
+    expect(await extractPdfPagePhotos('https://example.test/scan.pdf', { destDir })).toEqual([])
   })
 
   it('crops the photo out of a scanned page', async () => {
