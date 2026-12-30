@@ -52,5 +52,6 @@ freischalten würden: Ontario (Beträge) und, als Zweitquelle für Frankreich, v
 
 1. Kurze Fristen: `cz-portaldrazeb`, `hu-mnv`, `se-kronofogden`, `at-edikte`.
 2. `gb-auctionhouse`, `us-bid4assets`, `fr-avoventes`, `dga-ag`.
-3. Nach Entscheidung zu den Bedingungen: `fi-huutokaupat`, `pt-eleiloes`, `fr-licitor`, `agi`, `boe`.
+3. Trotz entgegenstehender Bedingungen freigegeben (31.12.2026), ohne technische Sperren zu umgehen:
+   `fi-huutokaupat`, `pt-eleiloes`, `fr-licitor`, `agi`, `boe`.
 4. `resultsUnavailable` für die Quellen ohne Ergebnis; offene und teilweise einzeln klären.
