@@ -65,8 +65,7 @@ export async function buildAuctionSearchFilter(
   }
   const authority = filters.authority
   if (authority && authority !== 'all') where.push(`a.authority = ${add(authority)}`)
-  const category = filters.category
-  if (category && category !== 'all') where.push(`d.property_type = ${add(category)}`)
+  if (filters.category.length) where.push(`d.property_type = ANY(${add(filters.category)}::text[])`)
   if (filters.platform.length) where.push(`a.platform = ANY(${add(filters.platform)}::text[])`)
   // Comma-list (not a single exact match) so the landing page's "best
   // maintained" rail can ask for multiple condition tiers at once

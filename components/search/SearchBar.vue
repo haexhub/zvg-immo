@@ -39,7 +39,7 @@ const yearBuiltMax = defineModel<number | null>('yearBuiltMax', { required: true
 const renovationYearMin = defineModel<number | null>('renovationYearMin', { required: true })
 const renovationYearMax = defineModel<number | null>('renovationYearMax', { required: true })
 const authorityFilter = defineModel<string>('authorityFilter', { required: true })
-const categoryFilter = defineModel<string>('categoryFilter', { required: true })
+const categoryFilter = defineModel<string[]>('categoryFilter', { required: true })
 const platformFilter = defineModel<string[]>('platformFilter', { required: true })
 const conditionFilter = defineModel<string[]>('conditionFilter', { required: true })
 const featuresFilter = defineModel<string[]>('featuresFilter', { required: true })
@@ -109,7 +109,7 @@ const propertiesSummary = computed(() => {
   if (yearBuiltMax.value != null) n++
   if (renovationYearMin.value != null) n++
   if (renovationYearMax.value != null) n++
-  if (categoryFilter.value !== ALL_SCOPE) n++
+  if (categoryFilter.value.length) n++
   if (conditionFilter.value.length) n++
   if (featuresFilter.value.length) n++
   if (onlyWithPhotos.value) n++

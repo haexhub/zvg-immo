@@ -1017,7 +1017,6 @@
     "from": "von",
     "to": "bis",
     "propertyType": "Objektart",
-    "propertyTypePlaceholder": "Objektart wählen",
     "allPropertyTypes": "Alle Objektarten",
     "platform": "Herkunft",
     "allPlatforms": "Alle Plattformen",

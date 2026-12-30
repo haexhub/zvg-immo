@@ -5,7 +5,6 @@
 // refs — select/checkbox/slider changes take effect immediately, and number
 // inputs use `.lazy` so a re-search fires on blur rather than per keystroke
 // (see composables/useAuctionSearchState.ts's query-sync watcher).
-import { ALL_SCOPE } from '~/lib/auction-constants'
 import { CONDITIONS } from '~/lib/condition'
 import { FEATURES } from '~/lib/features'
 
@@ -25,7 +24,7 @@ const yearBuiltMin = defineModel<number | null>('yearBuiltMin', { required: true
 const yearBuiltMax = defineModel<number | null>('yearBuiltMax', { required: true })
 const renovationYearMin = defineModel<number | null>('renovationYearMin', { required: true })
 const renovationYearMax = defineModel<number | null>('renovationYearMax', { required: true })
-const categoryFilter = defineModel<string>('categoryFilter', { required: true })
+const categoryFilter = defineModel<string[]>('categoryFilter', { required: true })
 const platformFilter = defineModel<string[]>('platformFilter', { required: true })
 const conditionFilter = defineModel<string[]>('conditionFilter', { required: true })
 const featuresFilter = defineModel<string[]>('featuresFilter', { required: true })
@@ -60,6 +59,7 @@ function setPriceBucket(min: number | null, max: number | null): void {
 
 const conditionOptions = computed(() => CONDITIONS.map((c) => ({ value: c, label: conditionLabel(c) })))
 const featureOptions = computed(() => FEATURES.map((f) => ({ value: f, label: featureLabel(f) })))
+const categoryOptions = computed(() => props.categories.map((k) => ({ value: k.id, label: `${k.label} (${k.count})` })))
 const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id, label: p.name })))
 </script>
 
@@ -124,17 +124,7 @@ const platformOptions = computed(() => props.platforms.map((p) => ({ value: p.id
 
       <div v-if="categories.length" class="space-y-2">
         <ShadcnLabel>{{ $t('filters.propertyType') }}</ShadcnLabel>
-        <ShadcnSelect v-model="categoryFilter">
-          <ShadcnSelectTrigger class="w-full">
-            <ShadcnSelectValue :placeholder="$t('filters.propertyTypePlaceholder')" />
-          </ShadcnSelectTrigger>
-          <ShadcnSelectContent>
-            <ShadcnSelectItem :value="ALL_SCOPE">{{ $t('filters.allPropertyTypes') }}</ShadcnSelectItem>
-            <ShadcnSelectItem v-for="k in categories" :key="k.id" :value="k.id">
-              {{ k.label }} ({{ k.count }})
-            </ShadcnSelectItem>
-          </ShadcnSelectContent>
-        </ShadcnSelect>
+        <SearchFilterMultiSelect v-model="categoryFilter" :options="categoryOptions" :placeholder="$t('filters.allPropertyTypes')" />
       </div>
 
       <div v-if="platforms.length" class="space-y-2">

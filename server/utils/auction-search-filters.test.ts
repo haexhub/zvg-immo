@@ -55,6 +55,14 @@ describe('buildAuctionSearchFilter', () => {
     expect(values).toContain(50_000)
   })
 
+  it('matches any of the selected property types', async () => {
+    const { buildAuctionSearchFilter } = await import('./auction-search-filters')
+    const { predicate, values } = await buildAuctionSearchFilter(db, { category: 'wohnung,einfamilienhaus', llmOnly: '0' })
+
+    expect(predicate).toContain('d.property_type = ANY(')
+    expect(values).toContainEqual(['wohnung', 'einfamilienhaus'])
+  })
+
   it('drops a requested country that the admin paused', async () => {
     const { buildAuctionSearchFilter } = await import('./auction-search-filters')
     const { values } = await buildAuctionSearchFilter(db, { country: 'de,se', llmOnly: '0' })

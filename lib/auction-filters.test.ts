@@ -121,8 +121,9 @@ describe('filterAuctions', () => {
       makeAuction({ externalId: '1', title: 'Einfamilienhaus' }),
       makeAuction({ externalId: '2', title: 'Garage' }),
     ]
-    const result = filterAuctions(items, { ...BASE_FILTERS, category: 'garage-stellplatz' })
+    const result = filterAuctions(items, { ...BASE_FILTERS, category: ['garage-stellplatz'] })
     expect(result.map((a) => a.externalId)).toEqual(['2'])
+    expect(filterAuctions(items, { ...BASE_FILTERS, category: ['garage-stellplatz', 'einfamilienhaus'] })).toHaveLength(2)
   })
 
   it('filters by the selected set of source platforms', () => {

@@ -402,9 +402,8 @@ watch(data, () => {
   if (!isAllScope(authorityFilter.value) && !courts.value.includes(authorityFilter.value)) {
     authorityFilter.value = ALL_SCOPE
   }
-  if (!isAllScope(categoryFilter.value) && !kategorienMitCount.value.some((k) => k.id === categoryFilter.value)) {
-    categoryFilter.value = ALL_SCOPE
-  }
+  const knownCategories = categoryFilter.value.filter((id) => kategorienMitCount.value.some((k) => k.id === id))
+  if (knownCategories.length !== categoryFilter.value.length) categoryFilter.value = knownCategories
 })
 
 const { watchlistIds, toggleWatchlist } = useAuctionWatchlist({
