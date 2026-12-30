@@ -34,6 +34,18 @@ const ctx = {
 }
 
 describe('processEnrichPhotos', () => {
+  it('mirrors the whole gallery of a source, not only the first dozen', async () => {
+    vi.mocked(downloadNativeImages).mockResolvedValue([])
+
+    await processEnrichPhotos(listing, undefined, undefined, {
+      platform: 'test-platform', country: 'de', region: 'Berlin', externalId: '42', caseNumber: null, authority: null,
+    }, ctx)
+
+    expect(downloadNativeImages).toHaveBeenCalledWith(
+      ['https://example.test/front.gif'], expect.objectContaining({ maxImages: 60 }),
+    )
+  })
+
   it('reports a downloaded file of unknown image type instead of archiving it as an image', async () => {
     vi.mocked(downloadNativeImages).mockResolvedValue(['front.gif'])
 

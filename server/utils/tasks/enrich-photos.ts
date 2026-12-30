@@ -15,6 +15,7 @@ import { isSafePathSegment } from '~/server/utils/path-segment'
 import { archivePhotoBlob, type DocumentIdentity } from '~/server/utils/raw-archive'
 
 const IMAGES_DIR = join(process.cwd(), '.cache_zvg', 'images')
+const MAX_GALLERY_IMAGES = 60
 
 const CONTENT_HASH_IMAGE_FILE_RE = /^([0-9a-f]{8,32})\.(?:jpe?g|png|webp)$/i
 function imageContentHashFromFilename(name: string): string | null {
@@ -91,7 +92,9 @@ export async function processEnrichPhotos(
   const sourceErrors: string[] = []
   if (nativeFotoUrls.length > 0) {
     try {
-      const nativePhotos = await downloadNativeImages([...new Set(nativeFotoUrls)], { destDir })
+      const nativePhotos = await downloadNativeImages([...new Set(nativeFotoUrls)], {
+        destDir, maxImages: MAX_GALLERY_IMAGES,
+      })
       addNewlyDownloadedPhotos(nativePhotos)
       addDisplayedPhotos(nativePhotos)
       for (const name of nativePhotos) {
