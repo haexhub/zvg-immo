@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { statesOfficialValue } from '~/lib/official-value'
 import type { Component } from 'vue'
 import type { Feature } from '~/lib/features'
 import type { AuctionDetail } from '~/server/api/auction/[platform]/[id].get'
@@ -195,7 +196,7 @@ function marketVerdictLabel(verdict: string): string {
         <dd class="text-sm font-medium">{{ displayExtraction.units }}</dd>
       </div>
       <div v-if="pricePerSqm != null">
-        <dt class="text-xs uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.pricePerSqm') }}</dt>
+        <dt class="text-xs uppercase tracking-wide text-muted-foreground">{{ $t(statesOfficialValue(auction.platform) ? 'objektDetail.officialValuePerSqm' : 'objektDetail.pricePerSqm') }}</dt>
         <dd class="text-sm font-medium tabular-nums">{{ formatPricePerSqm(pricePerSqm) }}</dd>
         <dd v-if="pricePerSqmBasis" class="text-xs text-muted-foreground">{{ pricePerSqmBasis }}</dd>
       </div>

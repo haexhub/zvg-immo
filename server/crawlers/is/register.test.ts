@@ -92,7 +92,7 @@ describe('sýslumenn register facts', () => {
     expect(a!.sourceLivingAreaSqm).toBeUndefined()
     expect(a!.sourceLandAreaSqm).toBeUndefined()
     expect(a!.description).toContain('gesamte Objekt')
-    expect(a!.marketValue).toBeUndefined()
+    expect(a!.marketValue).toBeNull()
     expect(rules(a!)).toMatchObject({ livingAreaSqm: null, landAreaSqm: null })
   })
 
@@ -103,7 +103,7 @@ describe('sýslumenn register facts', () => {
 
     expect(a!.sourceLivingAreaSqm).toBeUndefined()
     expect(a!.description).toContain('12.900.000 ISK')
-    expect(a!.marketValue).toBeUndefined()
+    expect(a!.marketValue).toBeNull()
     expect(a!.description).not.toContain('Baujahr')
   })
 

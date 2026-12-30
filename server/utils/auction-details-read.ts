@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import type { Auction, AuctionExtraction, CuratedPhoto, PhotoCategory } from '~/types/auction'
+import { statesOfficialValue } from '~/lib/official-value'
 import { extractTranslatableExtractionTexts } from '~/lib/extraction-translation'
 import { normalizePhoto } from '~/lib/photo'
 import { getDb } from './db'
@@ -52,7 +53,7 @@ export function auctionDetailsValues(auction: Auction, extraction: AuctionExtrac
     security_deposit: e?.securityDeposit ?? null, bidding_notes: e?.biddingNotes ?? null, photo_count: auction.photoCount, thumbnail_url: auction.thumbnailUrl,
     extraction_source: e?.source ?? null, extraction_confidence: e?.confidence ?? null, document_summary: e?.documentSummary ?? null, extraction_texts: json(texts),
     source_living_area_sqm: auction.sourceLivingAreaSqm ?? null, source_land_area_sqm: auction.sourceLandAreaSqm ?? null,
-    source_rooms: auction.sourceRooms ?? null, market_value_text: e?.marketValueText ?? auction.marketValueText,
+    source_rooms: auction.sourceRooms ?? null, market_value_text: (statesOfficialValue(auction.platform) ? null : e?.marketValueText) ?? auction.marketValueText,
   }
 }
 export const normalizedPhotos = (extraction: AuctionExtraction | null): CuratedPhoto[] => (extraction?.photos ?? []).map(normalizePhoto)

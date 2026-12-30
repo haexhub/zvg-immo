@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Auction } from '~/types/auction'
 import { mergeStoredAuction } from './auction-merge'
+import { auctionDetailsValues } from './auction-details-read'
 
 function auction(overrides: Partial<Auction> = {}): Auction {
   return {
@@ -196,5 +197,30 @@ describe('mergeStoredAuction: facts the detail page states better than the list'
       auction({ platform: 'si-sodnedrazbe', description: 'kurz' }),
       auction({ platform: 'si-sodnedrazbe', description: 'Lang und anders', detailFetchedAt: at }),
     ).description).toBe('Lang und anders')
+  })
+})
+
+describe('official valuation', () => {
+  const stored = () => auction({
+    platform: 'is-syslumenn', country: 'is', marketValue: 63_450_000, currency: 'ISK',
+    marketValueEur: 467_920, marketValueText: '63.450.000 ISK',
+  })
+
+  it('drops the stored price once the source rejects it', () => {
+    const next = mergeStoredAuction(auction({ platform: 'is-syslumenn', country: 'is', marketValue: null }), stored())
+
+    expect(next).toMatchObject({ marketValue: null, marketValueEur: null, marketValueText: null })
+  })
+
+  it('keeps the stored price while the source says nothing', () => {
+    const next = mergeStoredAuction(auction({ platform: 'is-syslumenn', country: 'is' }), stored())
+
+    expect(next).toMatchObject({ marketValue: 63_450_000, currency: 'ISK', marketValueEur: 467_920 })
+  })
+
+  it('takes no price text from the extraction', () => {
+    const extraction = { marketValueText: '12.900.000 ISK' } as never
+
+    expect(auctionDetailsValues(auction({ platform: 'is-syslumenn' }), extraction).market_value_text).toBeNull()
   })
 })
