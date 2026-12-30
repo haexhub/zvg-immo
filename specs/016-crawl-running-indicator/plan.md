@@ -8,7 +8,7 @@ Die App merkt sich im Speicher, welche Länder ein Crawl-Lauf noch bearbeitet. D
 - `server/tasks/enrich.ts`: `runEnrichTask` meldet den Lauf an, bevor er sich einreiht, und in `finally` ab. Umfang: das Land des Aufrufs, bei Einzelauktionen deren Länder, sonst alle aktiven.
 - `server/tasks/refresh.ts`: bestimmt zuerst die fälligen Regionen, meldet deren Länder an und hakt je Region ab.
 - `server/api/settings/crawl-activity.get.ts` (neu): liefert den Stand; Anmeldung wie bei allen `/api/settings/*`.
-- `composables/settings/useCrawlActivity.ts` (neu): Abfrage beim Öffnen und danach alle 5 Sekunden; verschwindet ein Land, werden die Zahlen neu geladen.
+- `composables/settings/useCrawlActivity.ts` (neu): Abfrage beim Öffnen und danach alle 5 Sekunden; läuft kein Crawl mehr, werden die Zahlen neu geladen (nicht je Land: die Abfragen sind teuer).
 - `components/settings/SettingsStatusSummary.vue`: optionale Angabe `activity` ersetzt den Text durch „Läuft“ (mit `Loader2`, Farbe `info`) oder „Eingereiht“.
 - `pages/settings/countries/index.vue`: gibt `activity` in die Spalte „Crawling“ und fragt nach dem Einschalten sofort neu ab.
 - `i18n/locales/{de,en}.json`: zwei Texte.

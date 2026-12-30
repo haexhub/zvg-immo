@@ -47,6 +47,13 @@ function stageLink(country: string, stage: StatusStage) {
   return { path: `/settings/countries/${country}`, query: countrySelectionQuery({ ...target, bucket: mostUrgentBucket(stageCounts(country, target)) }) }
 }
 
+/** The label replaces the cell's content, so it has to name a running crawl too. */
+function cellLabel(country: string, label: string, stage: StatusStage, counts: { open: number, error: number }): string {
+  const text = t('settings.countries.openStage', { country: label, stage: t(`settings.stages.${stage}`), open: counts.open, error: counts.error })
+  const state = stage === 'crawl' ? activity.value[country] : undefined
+  return state ? `${text}, ${t(`settings.statusSummary.${state}`)}` : text
+}
+
 onMounted(loadSources)
 </script>
 
@@ -108,7 +115,7 @@ onMounted(loadSources)
                   <NuxtLink
                     v-if="status"
                     :to="stageLink(row.code, stage)"
-                    :aria-label="t('settings.countries.openStage', { country: row.label, stage: t(`settings.stages.${stage}`), open: counts.open, error: counts.error })"
+                    :aria-label="cellLabel(row.code, row.label, stage, counts)"
                     class="block rounded-md p-1.5 outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <SettingsStatusSummary :counts="counts" :activity="stage === 'crawl' ? activity[row.code] : undefined" />

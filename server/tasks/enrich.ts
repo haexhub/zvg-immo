@@ -39,7 +39,8 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     return {}
   }
   // No await up to runExclusiveTask (see isTaskActive): registered right away.
-  const activity = trackCrawl(crawlScope(options))
+  // A resume lists nothing until it knows that there is something to resume.
+  const activity = trackCrawl(options.resumeInterrupted ? [] : crawlScope(options))
   return await runExclusiveTask('enrich', async (signal) => {
     // The switch may have been turned off while the resume was queued.
     if (options.resumeInterrupted && !await isAutomaticCrawlingEnabled()) {
