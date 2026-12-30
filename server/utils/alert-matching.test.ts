@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { filterAuctions } from '~/lib/auction-filters'
 import type { Auction } from '~/types/auction'
 
-const { getServiceClient, enqueueAlertDelivery, fillAuctionGeocodes } = vi.hoisted(() => ({
+const { getServiceClient, enqueueAlertDelivery, fillAuctionGeocodes, readAuctionRecordsByKeys } = vi.hoisted(() => ({
+  readAuctionRecordsByKeys: vi.fn(async () => new Map()),
   getServiceClient: vi.fn(),
   enqueueAlertDelivery: vi.fn(),
   fillAuctionGeocodes: vi.fn(),
@@ -10,6 +11,7 @@ const { getServiceClient, enqueueAlertDelivery, fillAuctionGeocodes } = vi.hoist
 
 vi.mock('./supabase', () => ({ getServiceClient }))
 vi.mock('./outbound-delivery', () => ({ enqueueAlertDelivery, canonicalAppOrigin: () => 'https://app.example.test' }))
+vi.mock('./auction-record', () => ({ readAuctionRecordsByKeys }))
 vi.mock('./auction-geocoding', () => ({ fillAuctionGeocodes }))
 vi.mock('./exchange-rate', () => ({ loadRatesOrPegged: vi.fn(async () => ({})) }))
 
@@ -220,6 +222,17 @@ describe('alert delivery state', () => {
     enqueueAlertDelivery.mockResolvedValue(true)
     await matchAlerts('de', 'sn', { auctions: [{ ...(auction as object), startingBid: 1900 }] } as never)
     expect(enqueueAlertDelivery).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('Startgebot: 1.900 EUR') }))
+  })
+
+  it('judges a batch row without a market value by the stored appraisal', async () => {
+    getServiceClient.mockReturnValue(alertSupabase({ email: 'a@example.test', filters: { priceMax: '50000' } }).client)
+    readAuctionRecordsByKeys.mockResolvedValueOnce(new Map([['portal:42', {
+      auction: { platform: 'portal', externalId: '42', marketValueEur: 200_000 },
+    }]]))
+    const batch = [{ ...(auction as object), startingBid: 1900 }]
+    await matchAlerts('de', 'sn', { auctions: batch } as never)
+    expect(enqueueAlertDelivery).not.toHaveBeenCalled()
+    expect(batch[0]).not.toHaveProperty('marketValueEur')
   })
 
   it('links the app detail page from NUXT_APP_ORIGIN even when the source has no detail URL', async () => {
