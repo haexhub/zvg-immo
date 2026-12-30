@@ -1,0 +1,119 @@
+import type { Pool } from 'pg'
+import type { FetchedResult } from '~/types/auction-result'
+import type { PlatformCrawler } from '~/server/crawlers/types'
+import { ensureEnabledCountriesLoaded, platforms } from '~/server/crawlers/registry'
+import { getPool } from '~/server/utils/db'
+import { throwIfTaskAborted } from '~/server/utils/exclusive-task'
+import { isSourceRateLimited } from '~/server/utils/source-rate-limit'
+
+// Waits after the first five fetches that found no result yet; the sixth gives up.
+const RETRY_HOURS = [6, 24, 72, 168, 336]
+// A failed fetch says nothing about the outcome, so it costs no try. It only
+// steps out of the queue, or lots the portal removed would block the rest.
+const ERROR_RETRY_HOURS = 24
+export const RESULTS_PER_RUN = 200
+
+const hoursAfter = (now: Date, hours: number) => new Date(now.getTime() + hours * 3_600_000)
+
+/** What to store after the `attempts`th successful look at an ended auction. */
+export function nextStep(result: FetchedResult, attempts: number, now: Date) {
+  if (result.state === 'final') {
+    const { outcome, price, currency, rental } = result
+    return { outcome, price, currency, rental, nextCheckAt: null }
+  }
+  const hours = RETRY_HOURS[attempts - 1]
+  const open = { price: null, currency: null, rental: false }
+  return hours === undefined
+    ? { ...open, outcome: 'unknown' as const, nextCheckAt: null }
+    : { ...open, outcome: null, nextCheckAt: hoursAfter(now, hours) }
+}
+
+interface Candidate {
+  external_id: string
+  detail_url_upstream: string
+  attempts: number
+}
+
+/** Ended auctions of one platform that are due for a look. Cancelled ones stay
+ *  in: their page is the evidence for the outcome 'cancelled'. The day of
+ *  margin covers time zones and extended bidding. */
+async function findCandidates(db: Pool, platform: string): Promise<Candidate[]> {
+  const { rows } = await db.query<Candidate>(
+    `SELECT a.external_id, fs.detail_url_upstream, COALESCE(r.attempts, 0) AS attempts
+       FROM auctions a
+       JOIN auction_fetch_state fs ON fs.platform = a.platform AND fs.external_id = a.external_id
+       LEFT JOIN auction_results r ON r.platform = a.platform AND r.external_id = a.external_id
+      WHERE a.platform = $1
+        AND fs.detail_url_upstream IS NOT NULL
+        AND a.auction_date_iso < now() - interval '1 day'
+        AND (r.platform IS NULL OR r.next_check_at <= now())
+      ORDER BY r.next_check_at ASC NULLS FIRST, a.auction_date_iso DESC
+      LIMIT $2`,
+    [platform, RESULTS_PER_RUN],
+  )
+  return rows
+}
+
+async function storeResult(db: Pool, platform: string, externalId: string, result: FetchedResult, attempts: number): Promise<void> {
+  const now = new Date()
+  const step = nextStep(result, attempts, now)
+  await db.query(
+    `INSERT INTO auction_results (platform, external_id, outcome, price, currency, rental, attempts, checked_at, next_check_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     ON CONFLICT (platform, external_id) DO UPDATE SET
+       outcome = EXCLUDED.outcome, price = EXCLUDED.price, currency = EXCLUDED.currency, rental = EXCLUDED.rental,
+       attempts = EXCLUDED.attempts, checked_at = EXCLUDED.checked_at, next_check_at = EXCLUDED.next_check_at`,
+    [platform, externalId, step.outcome, step.price, step.currency, step.rental, attempts, now, step.nextCheckAt],
+  )
+}
+
+/** A row without an outcome is never shown, so its checked_at is only filled
+ *  because the column requires it. */
+async function postpone(db: Pool, platform: string, externalId: string): Promise<void> {
+  const now = new Date()
+  await db.query(
+    `INSERT INTO auction_results (platform, external_id, attempts, checked_at, next_check_at)
+     VALUES ($1, $2, 0, $3, $4)
+     ON CONFLICT (platform, external_id) DO UPDATE SET next_check_at = EXCLUDED.next_check_at`,
+    [platform, externalId, now, hoursAfter(now, ERROR_RETRY_HOURS)],
+  )
+}
+
+async function runPlatform(db: Pool, crawler: PlatformCrawler, signal: AbortSignal) {
+  let checked = 0
+  let failed = 0
+  for (const candidate of await findCandidates(db, crawler.id)) {
+    throwIfTaskAborted(signal)
+    const externalId = candidate.external_id
+    let result: FetchedResult
+    try {
+      result = await crawler.fetchResult!({ externalId, detailUrl: candidate.detail_url_upstream })
+    } catch (err) {
+      console.warn(`[results] ${crawler.id}/${externalId}: ${(err as Error).message}`)
+      // The portal wants no more requests: that is not about this auction.
+      if (isSourceRateLimited(err)) break
+      await postpone(db, crawler.id, externalId)
+      failed++
+      continue
+    }
+    await storeResult(db, crawler.id, externalId, result, candidate.attempts + 1)
+    checked++
+  }
+  return { checked, failed }
+}
+
+export async function runResults(signal: AbortSignal) {
+  const total = { checked: 0, failed: 0 }
+  const db = getPool()
+  if (!db) return { result: total }
+  const countries = await ensureEnabledCountriesLoaded()
+  for (const crawler of platforms) {
+    if (!crawler.fetchResult || !countries.includes(crawler.country)) continue
+    throwIfTaskAborted(signal)
+    const { checked, failed } = await runPlatform(db, crawler, signal)
+    total.checked += checked
+    total.failed += failed
+    console.log(`[results] ${crawler.id}: ${checked} checked, ${failed} failed`)
+  }
+  return { result: total }
+}

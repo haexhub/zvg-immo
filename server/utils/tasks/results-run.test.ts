@@ -1,0 +1,169 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FetchedResult } from '~/types/auction-result'
+import { getPool } from '~/server/utils/db'
+import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
+
+const registry = vi.hoisted(() => ({
+  platforms: [] as Array<{ id: string; country: string; fetchResult?: (ref: unknown) => Promise<unknown> }>,
+  countries: ['lt', 'lv'],
+}))
+
+vi.mock('~/server/utils/db', () => ({ getPool: vi.fn() }))
+vi.mock('~/server/crawlers/registry', () => ({
+  platforms: registry.platforms,
+  ensureEnabledCountriesLoaded: vi.fn(async () => registry.countries),
+}))
+
+const { RESULTS_PER_RUN, nextStep, runResults } = await import('./results-run')
+
+const NOW = new Date('2026-12-30T12:00:00.000Z')
+const pending: FetchedResult = { state: 'pending' }
+const sold: FetchedResult = { state: 'final', outcome: 'sold', price: 2340.5, currency: 'EUR', rental: false }
+
+let rows: Record<string, Array<{ external_id: string; detail_url_upstream: string; attempts: number }>>
+let writes: Array<{ sql: string; params: unknown[] }>
+const query = vi.fn(async (sql: string, params: unknown[]) => {
+  if (sql.trimStart().startsWith('SELECT')) return { rows: rows[params[0] as string] ?? [] }
+  writes.push({ sql, params })
+  return { rows: [] }
+})
+
+const candidate = (id: string, attempts = 0) => ({ external_id: id, detail_url_upstream: `https://x.test/${id}`, attempts })
+const run = (signal = new AbortController().signal) => runResults(signal)
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(NOW)
+  vi.mocked(getPool).mockReturnValue({ query } as never)
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  registry.platforms.length = 0
+  registry.countries = ['lt', 'lv']
+  rows = {}
+  writes = []
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  query.mockClear()
+})
+
+describe('nextStep', () => {
+  it.each([[1, 6], [2, 24], [3, 72], [4, 168], [5, 336]])('rechecks pending try %i after %i h', (attempts, hours) => {
+    expect(nextStep(pending, attempts, NOW)).toEqual({
+      outcome: null, price: null, currency: null, rental: false,
+      nextCheckAt: new Date(NOW.getTime() + hours * 3_600_000),
+    })
+  })
+
+  it('gives up as unknown on the sixth pending try', () => {
+    expect(nextStep(pending, 6, NOW)).toEqual({ outcome: 'unknown', price: null, currency: null, rental: false, nextCheckAt: null })
+  })
+
+  it('keeps a final result and schedules nothing', () => {
+    expect(nextStep({ ...sold, rental: true }, 1, NOW))
+      .toEqual({ outcome: 'sold', price: 2340.5, currency: 'EUR', rental: true, nextCheckAt: null })
+  })
+})
+
+describe('runResults', () => {
+  it('stores a final result with its price, currency and rental flag', async () => {
+    const fetchResult = vi.fn(async () => sold)
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult })
+    rows['lt-x'] = [candidate('1', 2)]
+
+    await run()
+
+    expect(fetchResult).toHaveBeenCalledWith({ externalId: '1', detailUrl: 'https://x.test/1' })
+    expect(writes).toHaveLength(1)
+    expect(writes[0]!.params).toEqual(['lt-x', '1', 'sold', 2340.5, 'EUR', false, 3, NOW, null])
+  })
+
+  it('counts a pending try and schedules the next one', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => pending })
+    rows['lt-x'] = [candidate('1')]
+
+    await run()
+
+    expect(writes[0]!.params).toEqual(['lt-x', '1', null, null, null, false, 1, NOW, new Date('2026-12-30T18:00:00.000Z')])
+  })
+
+  it('pushes a failed fetch back a day without a try or an outcome, and goes on', async () => {
+    const fetchResult = vi.fn(async ({ externalId }: { externalId: string }) => {
+      if (externalId === 'gone') throw new Error('not a lot page')
+      return sold
+    })
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: fetchResult as never })
+    rows['lt-x'] = [candidate('gone', 2), candidate('2')]
+
+    const { result } = await run()
+
+    const [failed, ok] = writes
+    expect(failed!.sql).toContain('VALUES ($1, $2, 0, $3, $4)')
+    // Only the next check moves on an existing row: no try, outcome or check date.
+    expect(failed!.sql).toMatch(/DO UPDATE SET next_check_at = EXCLUDED\.next_check_at$/)
+    expect(failed!.params).toEqual(['lt-x', 'gone', NOW, new Date('2026-12-31T12:00:00.000Z')])
+    expect(ok!.params[1]).toBe('2')
+    expect(result).toEqual({ checked: 1, failed: 1 })
+  })
+
+  it('leaves the rest of a rate-limiting platform alone, without writing', async () => {
+    const limited = vi.fn(async () => { throw new SourceRateLimitedError('stop') })
+    registry.platforms.push(
+      { id: 'lt-x', country: 'lt', fetchResult: limited },
+      { id: 'lv-x', country: 'lv', fetchResult: async () => sold },
+    )
+    rows = { 'lt-x': [candidate('1'), candidate('2')], 'lv-x': [candidate('3')] }
+
+    await run()
+
+    expect(limited).toHaveBeenCalledOnce()
+    expect(writes.map((w) => w.params[1])).toEqual(['3'])
+  })
+
+  it('asks only platforms that read results and whose country is enabled', async () => {
+    const paused = vi.fn(async () => sold)
+    registry.countries = ['lt']
+    registry.platforms.push(
+      { id: 'lt-x', country: 'lt', fetchResult: async () => sold },
+      { id: 'lv-x', country: 'lv', fetchResult: paused },
+      { id: 'lt-none', country: 'lt' },
+    )
+
+    await run()
+
+    expect(query.mock.calls.map(([, params]) => params)).toEqual([['lt-x', RESULTS_PER_RUN]])
+    expect(paused).not.toHaveBeenCalled()
+  })
+
+  it('selects ended auctions that are due, cancelled ones included', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => sold })
+
+    await run()
+
+    const [sql] = query.mock.calls[0]!
+    expect(sql).toContain("a.auction_date_iso < now() - interval '1 day'")
+    expect(sql).toContain('r.platform IS NULL OR r.next_check_at <= now()')
+    // A withdrawn auction has a result too: 'cancelled'.
+    expect(sql).not.toContain('a.cancelled')
+  })
+
+  it('stops when the run is aborted', async () => {
+    const controller = new AbortController()
+    const fetchResult = vi.fn(async () => {
+      controller.abort()
+      return sold
+    })
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult })
+    rows['lt-x'] = [candidate('1'), candidate('2')]
+
+    await expect(run(controller.signal)).rejects.toThrow()
+    expect(fetchResult).toHaveBeenCalledOnce()
+  })
+
+  it('does nothing without a database', async () => {
+    vi.mocked(getPool).mockReturnValue(null)
+    await expect(run()).resolves.toEqual({ result: { checked: 0, failed: 0 } })
+  })
+})
