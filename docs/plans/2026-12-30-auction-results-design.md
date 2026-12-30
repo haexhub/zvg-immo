@@ -1,0 +1,58 @@
+# Auktionsergebnisse: Design
+
+## Regel
+
+Jede versteigerte Auktion, in jedem Land, online oder im Gerichtssaal, zeigt am Ende
+den Preis, zu dem sie zugeschlagen oder verkauft wurde, oder dass niemand geboten hat.
+Gibt die Quelle das nicht her, steht „Ergebnis nicht veröffentlicht“.
+
+## Ausgänge
+
+| `outcome` | Bedeutung | Anzeige |
+|---|---|---|
+| `sold` | Portal bestätigt den Verkauf | „Verkauft für …“ |
+| `awarded` | Zuschlag, Verkauf noch nicht bestätigt | „Zuschlag: …“ |
+| `bid_not_sold` | geboten, nicht verkauft | „Höchstgebot …, nicht verkauft“ |
+| `no_bid` | belegt ohne Gebot | „Niemand hat geboten“ |
+| `cancelled` | abgebrochen oder abgesagt | „Auktion abgebrochen“ |
+| `unknown` | Quelle nennt nach allen Versuchen nichts | „Ergebnis nicht veröffentlicht“ |
+
+Ein leeres Feld ist nie `no_bid`. Ein Zuschlag kann nachträglich entfallen (Käufer zahlt
+nicht; in Frankreich Nachgebot binnen 10 Tagen), deshalb die Trennung `awarded`/`sold`.
+
+## Speicherung
+
+Eigene Tabelle `auction_results`, getrennt von den versionierten `auction_details`, damit
+Crawl und KI-Lauf das Ergebnis nicht überschreiben. `outcome = NULL` heißt „noch offen“.
+
+## Ablauf
+
+Crawler bieten optional `fetchResult`. Der geplante Task `results` wählt beendete Auktionen
+ohne Ergebnis, ruft die gespeicherte Detailseite ab und speichert das Ergebnis. Offene
+Ergebnisse werden nach 6 h, 1 d, 3 d, 7 d und 14 d erneut geprüft; der sechste erfolglose
+Versuch setzt `unknown`. Abruffehler zählen nicht als Versuch. Bereits gespeicherte
+abgelaufene Auktionen werden so mit nachgeholt. Die Drosselung je Portal gilt weiter.
+
+Verworfen: Einbau in Enrich. Enrich ist auf laufende Angebote ausgelegt.
+
+## Quellen (Stichproben vom 30.12.2026, ohne Login)
+
+| Plattform | Befund |
+|---|---|
+| `lt-eaukcionai` | Status „Įvyk…“ mit Verkaufspreis; „Neįvyk…“ mit höchstem Gebot, `0` = kein Gebot. Zurück bis 2013. |
+| `lv-eizsoles` | „Nosolītā cena“ mit Betrag oder `-`. Bedeutung von `-` offen. Zurück bis mindestens 2020. |
+| `ee-oksjonikeskus` | Kein öffentliches Ergebnis gefunden. Lose in Neubewertung zeigen keinen Preis. |
+| `fr-licitor` | Ergebnisseiten je Gerichtstermin; in der Stichprobe „Adjudication inconnue“ oder ohne Angabe. |
+| `fr-avoventes` und alle übrigen | noch nicht geprüft |
+
+## Reihenfolge
+
+1. Grundgerüst, Litauen, Lettland.
+2. Prüfung aller übrigen Crawler: Gibt es Ergebnisse, ab wann, mit oder ohne Login?
+3. Nachrüsten Land für Land, ergiebigste Quellen zuerst.
+
+## Absicherung der Regel
+
+CLAUDE.md erhält die Regel. Ein Registry-Test verlangt für jeden Crawler `fetchResult`
+oder `resultsUnavailable` (Begründung). Die noch ungeprüften Plattformen stehen in einer
+Liste im Test, die nur kürzer werden darf.
