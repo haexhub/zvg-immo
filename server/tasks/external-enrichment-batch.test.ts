@@ -301,6 +301,27 @@ describe('runExternalEnrichment batch selection', () => {
     expect(marketAdapter.compare).toHaveBeenCalledWith(expect.objectContaining({ externalId: 'coded' }))
   })
 
+  it('reports a total the run can reach when unlocatable auctions shrink the batch', async () => {
+    vi.stubGlobal('defineTask', (def: unknown) => def)
+    const { readAuctionRecords } = await import('~/server/utils/auction-record')
+    const { geocodeAddress } = await import('~/server/utils/geocode')
+    const { readLocationEnrichmentCache, writeLocationEnrichmentCache } = await import('~/server/utils/external-data/location-enrichment')
+    const taskRuns = await import('~/server/utils/task-runs')
+    const progress = vi.spyOn(taskRuns, 'recordTaskRunProgress')
+    vi.mocked(readAuctionRecords).mockResolvedValue(records(
+      auction({ externalId: 'uncoded', lat: undefined, lng: undefined }),
+      auction({ externalId: 'coded' }),
+    ))
+    vi.mocked(geocodeAddress).mockResolvedValue(null)
+    vi.mocked(readLocationEnrichmentCache).mockResolvedValue({})
+    vi.mocked(writeLocationEnrichmentCache).mockResolvedValue(true)
+
+    const { runExternalEnrichment } = await import('./external-enrichment')
+    await runExternalEnrichment({ limit: 40, marketAdapters: [] })
+
+    expect(progress).toHaveBeenLastCalledWith('external-enrichment', expect.objectContaining({ total: 1, processed: 1 }), { flush: true })
+  })
+
   it('bounds the scan past unlocatable auctions, then tops the batch up with located ones', async () => {
     vi.stubGlobal('defineTask', (def: unknown) => def)
     const { readAuctionRecords } = await import('~/server/utils/auction-record')

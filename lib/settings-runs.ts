@@ -36,7 +36,7 @@ export const SETTINGS_RUNS = [
     key: 'externalEnrichment',
     status: 'externalEnrichmentStatus',
     start: '/api/settings/external-data/enrichment',
-    progress: (p) => ({ done: count(p.processed) + count(p.skippedMissingCoordinates), total: count(p.total) }),
+    progress: (p) => ({ done: count(p.processed), total: count(p.total) }),
   },
   { key: 'euFloodRisk', status: 'euFloodRiskImportStatus', start: '/api/settings/external-data/eu-flood-risk-cache' },
   { key: 'copernicusEffis', status: 'copernicusEffisImportStatus', start: '/api/settings/external-data/copernicus-effis-cache' },
