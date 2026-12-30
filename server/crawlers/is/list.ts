@@ -7,6 +7,7 @@ import {
   REAL_ESTATE_LOT_TYPE,
   COMPLETED_STAGE_MARKER,
 } from './constants'
+import { applyRegisterEntry, fetchRegisterEntries } from './register'
 
 interface SyslumennAuction {
   office: string | null
@@ -133,6 +134,19 @@ function mapItem(item: SyslumennAuction, platformId: string): Auction {
   }
 }
 
+/** The register is an extra: without it the listings are still crawled. */
+async function addRegisterFacts(auctions: Auction[]): Promise<void> {
+  try {
+    const entries = await fetchRegisterEntries(new Set(auctions.map((a) => a.externalId)))
+    for (const auction of auctions) {
+      const entry = entries.get(auction.externalId)
+      if (entry) applyRegisterEntry(auction, entry)
+    }
+  } catch (err) {
+    console.warn('[is-syslumenn] register facts unavailable:', err instanceof Error ? err.message : err)
+  }
+}
+
 export async function fetchAllListings(
   platformId: string,
 ): Promise<{ auctions: Auction[]; total: number | null }> {
@@ -143,5 +157,6 @@ export async function fetchAllListings(
       !(a.auctionType ?? '').toLowerCase().includes(COMPLETED_STAGE_MARKER),
   )
   const auctions = relevant.map((item) => mapItem(item, platformId))
+  await addRegisterFacts(auctions)
   return { auctions, total: auctions.length }
 }
