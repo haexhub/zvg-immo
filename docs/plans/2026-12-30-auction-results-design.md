@@ -40,10 +40,20 @@ Verworfen: Einbau in Enrich. Enrich ist auf laufende Angebote ausgelegt.
 | Plattform | Befund |
 |---|---|
 | `lt-eaukcionai` | Status „Įvyk…“ mit Verkaufspreis; „Neįvyk…“ mit höchstem Gebot, `0` = kein Gebot. Zurück bis 2013. |
-| `lv-eizsoles` | „Nosolītā cena“ mit Betrag oder `-`. Bedeutung von `-` offen. Zurück bis mindestens 2020. |
+| `lv-eizsoles` | „Nosolītā cena“ mit Betrag oder `-`, `-` bleibt offen (siehe unten). Zurück bis mindestens 2020. |
 | `ee-oksjonikeskus` | Kein öffentliches Ergebnis gefunden. Lose in Neubewertung zeigen keinen Preis. |
 | `fr-licitor` | Ergebnisseiten je Gerichtstermin; in der Stichprobe „Adjudication inconnue“ oder ohne Angabe. |
 | `fr-avoventes` und alle übrigen | noch nicht geprüft |
+
+### Lettland: was die Detailseite belegt
+
+- Banner „Izsole noslēgusies …!“: Gebotsabgabe beendet. Mit Betrag ist es ein Zuschlag, auch
+  als „Nosolītā cena (ar PVN)“ oder „(ar papildu maksājumiem)“.
+- Banner „Izsole ir pārtraukta …!“: abgebrochen, auch wenn noch ein Betrag dasteht.
+- Kein Banner: läuft noch („Aktuālais solījums“).
+- `-` unter „Izsole noslēgusies“: Seiten mit und ohne Betrag unterscheiden sich sonst nicht.
+  Die Liste „Izsole nav notikusi“ war in der Stichprobe leer, `-` kommt in „Izsole notikusi“
+  vor. Ohne Beleg für „kein Gebot“ bleibt das Ergebnis offen und endet als `unknown`.
 
 ## Reihenfolge
 
