@@ -224,7 +224,6 @@ export async function runExternalEnrichment(
     const record = batchRecords.get(cacheKey(candidate.platform, candidate.externalId))
     return record ? [record.auction] : []
   })
-  const total = Math.min(batch.length, effectiveLimit)
 
   for (const rawAuction of batch) {
     throwIfTaskAborted(signal)
@@ -305,18 +304,19 @@ export async function runExternalEnrichment(
         summary.errors.push(`Anreicherungsdaten für ${auction.platform}/${auction.externalId} konnten nicht gespeichert werden.`)
       }
     } finally {
-      void recordTaskRunProgress('external-enrichment', progressSnapshot(summary, total))
+      void recordTaskRunProgress('external-enrichment', progressSnapshot(summary, batch.length, effectiveLimit))
     }
   }
 
-  await recordTaskRunProgress('external-enrichment', progressSnapshot(summary, total), { flush: true })
+  await recordTaskRunProgress('external-enrichment', progressSnapshot(summary, batch.length, effectiveLimit), { flush: true })
   summary.durationMs = Date.now() - startedAt
   return summary
 }
 
-function progressSnapshot(summary: ExternalEnrichmentSummary, total: number): TaskRunSummary {
+function progressSnapshot(summary: ExternalEnrichmentSummary, batchLength: number, limit: number): TaskRunSummary {
   return {
-    total,
+    // Skipped auctions take no batch slot, so they must not count towards the total.
+    total: Math.min(limit, batchLength - summary.skippedMissingCoordinates),
     processed: summary.processed,
     skippedMissingCoordinates: summary.skippedMissingCoordinates,
     providerFailures: summary.providerFailures,

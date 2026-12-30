@@ -13,6 +13,10 @@ describe('runProgress', () => {
     expect(runProgress(run('reprocess'), { candidatesTotal: 10, processed: 2, skipped: 3 })?.percent).toBe(50)
   })
 
+  it('leaves auctions without coordinates out of the location assessment count', () => {
+    expect(runProgress(run('externalEnrichment'), { total: 40, processed: 10, skippedMissingCoordinates: 123 })).toEqual({ done: 10, total: 40, percent: 25 })
+  })
+
   it('shows no bar without a total or without progress', () => {
     expect(runProgress(run('reprocess'), { candidatesTotal: 0 })).toBeNull()
     expect(runProgress(run('reprocess'), null)).toBeNull()
