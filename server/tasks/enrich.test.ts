@@ -673,17 +673,20 @@ describe('runEnrichTask', () => {
     expect(recordTaskRunStart).toHaveBeenCalledTimes(2)
   })
 
-  it('skips a scheduled run while a manual run is active', async () => {
+  it('queues a scheduled run behind a manual run instead of dropping it', async () => {
     const releaseCrawl = blockCrawl(auction())
 
     const manual = runEnrichTask({ country: 'de', trigger: 'manual' })
     await vi.waitFor(() => expect(crawlAll).toHaveBeenCalledTimes(1))
     // The cron payload carries no trigger.
     const scheduled = runEnrichTask({})
+    // A second tick while the first one waits adds nothing.
+    await expect(runEnrichTask({})).resolves.toStrictEqual({})
+    expect(crawlAll).toHaveBeenCalledTimes(1)
 
     releaseCrawl()
-    await expect(scheduled).resolves.toStrictEqual({})
     await expect(manual).resolves.toMatchObject({ result: expect.objectContaining({ crawled: 1 }) })
-    expect(crawlAll).toHaveBeenCalledTimes(1)
+    await expect(scheduled).resolves.toMatchObject({ result: expect.anything() })
+    expect(crawlAll).toHaveBeenCalledTimes(2)
   })
 })

@@ -13,6 +13,8 @@ export { runEnrich, type EnrichOptions } from '../utils/tasks/enrich-worker'
 
 const queue = createScopedQueue('enrich', resolveEnrichLanes)
 const startRunStatus = createSharedRunStatus('enrich')
+// Scheduled and boot runs that are active or queued.
+let automaticRuns = 0
 
 function crawlScope({ country, identities }: EnrichOptions): string[] {
   if (identities?.length) {
@@ -29,9 +31,10 @@ function crawlScope({ country, identities }: EnrichOptions): string[] {
  * (list-data persistence, current-auction mirror, observations, relationships)
  * until the next cron run. Runs for different countries share the time, up to
  * the lane limit (/settings); the others wait (scoped-queue.ts).
- * A scheduled/boot run skips while one is active or queued. A resume of an
- * interrupted run queues like a manual one and only then checks whether there
- * is still something to resume: a cron run ahead of it may have done the work.
+ * A scheduled/boot run queues behind manual runs, so that a stream of single
+ * retries cannot keep it from ever starting, and skips only while another
+ * scheduled/boot run is active or queued. A resume of an interrupted run only
+ * checks once it is its turn whether there is still something to resume.
  * ponytail: queued payloads are not coalesced — repeated identical clicks run
  * back to back; dedupe would need a payload-keyed queue.
  */
@@ -40,16 +43,18 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     console.log('[enrich] automatic crawling disabled — skipping scheduled/boot run')
     return {}
   }
-  if (options.trigger !== 'manual' && !options.resumeInterrupted && queue.isActive()) {
-    console.log('[enrich] a run is already active — skipping scheduled/boot run')
+  if (options.trigger !== 'manual' && !options.resumeInterrupted && automaticRuns > 0) {
+    console.log('[enrich] a scheduled/boot run is already active — skipping this one')
     return {}
   }
   // A resume with nothing to resume must not wait in the queue as a run over
   // every country: later runs would not overtake it.
   if (options.resumeInterrupted && await nextEnrichResume() === null) return {}
-  // Else no await up to queue.run: registered right away, so isActive() sees it.
+  // Else no await up to the count below, so that the next tick sees this run.
   // A resume lists nothing until it knows that there is something to resume.
   const activity = trackCrawl(options.resumeInterrupted ? [] : crawlScope(options))
+  const automatic = options.trigger !== 'manual'
+  if (automatic) automaticRuns++
   return await queue.run(lockScope(options), async () => {
     // The switch may have been turned off while the resume was queued.
     if (options.resumeInterrupted && !await isAutomaticCrawlingEnabled()) {
@@ -61,8 +66,7 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
     if (resume > 0) console.log(`[enrich] resuming the run a restart interrupted (attempt ${resume})`)
     // Manual runs carry their own scope and leave the marker of an interrupted
     // automatic run alone.
-    const resumable = options.trigger !== 'manual'
-    if (resumable) await markEnrichRunStarted(resume)
+    if (automatic) await markEnrichRunStarted(resume)
     // The enabled countries may not have been loaded when the run was queued.
     await ensureEnabledCountriesLoaded()
     activity.start(crawlScope(options))
@@ -79,9 +83,12 @@ export async function runEnrichTask(options: EnrichOptions = {}): Promise<Awaite
       throw err
     } finally {
       logTaskMemory(label, 'end')
-      if (resumable) await markEnrichRunEnded()
+      if (automatic) await markEnrichRunEnded()
     }
-  }).finally(() => activity.end())
+  }).finally(() => {
+    if (automatic) automaticRuns--
+    activity.end()
+  })
 }
 
 export default defineTask({

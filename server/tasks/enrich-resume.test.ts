@@ -45,6 +45,28 @@ describe('resuming an enrich run that a restart interrupted', () => {
     expect(settings.get(MARKER)).toEqual({})
   })
 
+  it('starts counting again once a resumed run has survived for a while', async () => {
+    vi.useFakeTimers()
+    try {
+      settings.set(MARKER, { resumes: 1 })
+      let release!: () => void
+      vi.mocked(runEnrich).mockImplementation(() => new Promise((resolve) => { release = () => resolve(OUTCOME) }))
+
+      const run = runEnrichTask({ resumeInterrupted: true })
+      await vi.advanceTimersByTimeAsync(29 * 60_000)
+      expect(settings.get(MARKER)).toEqual({ resumes: 2 })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(settings.get(MARKER)).toEqual({ resumes: 0 })
+
+      release()
+      await run
+      await vi.advanceTimersByTimeAsync(60 * 60_000)
+      expect(settings.get(MARKER)).toEqual({})
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('clears the marker when the run fails on its own', async () => {
     vi.mocked(runEnrich).mockRejectedValue(new Error('crawl failed'))
 
