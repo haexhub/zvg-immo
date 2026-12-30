@@ -41,7 +41,7 @@ describe('resuming an enrich run that a restart interrupted', () => {
 
     await runEnrichTask({})
 
-    expect(markerDuringRun()).toEqual({ resumes: 0 })
+    expect(markerDuringRun()).toEqual({ resumes: 0, total: 0 })
     expect(settings.get(MARKER)).toEqual({})
   })
 
@@ -54,9 +54,9 @@ describe('resuming an enrich run that a restart interrupted', () => {
 
       const run = runEnrichTask({ resumeInterrupted: true })
       await vi.advanceTimersByTimeAsync(29 * 60_000)
-      expect(settings.get(MARKER)).toEqual({ resumes: 2 })
+      expect(settings.get(MARKER)).toEqual({ resumes: 2, total: 2 })
       await vi.advanceTimersByTimeAsync(60_000)
-      expect(settings.get(MARKER)).toEqual({ resumes: 0 })
+      expect(settings.get(MARKER)).toEqual({ resumes: 0, total: 2 })
 
       release()
       await run
@@ -65,6 +65,35 @@ describe('resuming an enrich run that a restart interrupted', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('does not start a queued cron run once automatic crawling is off', async () => {
+    let release!: () => void
+    vi.mocked(runEnrich).mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(OUTCOME) }))
+    vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+    const manual = runEnrichTask({ country: 'de', trigger: 'manual' })
+    const scheduled = runEnrichTask({})
+    await vi.waitFor(() => expect(runEnrich).toHaveBeenCalledTimes(1))
+    release()
+
+    await expect(scheduled).resolves.toStrictEqual({})
+    await manual
+    expect(runEnrich).toHaveBeenCalledTimes(1)
+    expect(settings.get(MARKER)).toEqual({})
+  })
+
+  it('marks a cron run while it still waits, so that a restart does not lose it', async () => {
+    let release!: () => void
+    vi.mocked(runEnrich).mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(OUTCOME) }))
+
+    const manual = runEnrichTask({ country: 'de', trigger: 'manual' })
+    const scheduled = runEnrichTask({})
+    await vi.waitFor(() => expect(settings.get(MARKER)).toEqual({ resumes: 0, total: 0 }))
+
+    release()
+    await Promise.all([manual, scheduled])
+    expect(settings.get(MARKER)).toEqual({})
   })
 
   it('clears the marker when the run fails on its own', async () => {
@@ -82,13 +111,14 @@ describe('resuming an enrich run that a restart interrupted', () => {
     await runEnrichTask({ resumeInterrupted: true })
 
     expect(runEnrich).toHaveBeenCalledTimes(1)
-    expect(markerDuringRun()).toEqual({ resumes: 2 })
+    expect(markerDuringRun()).toEqual({ resumes: 2, total: 2 })
   })
 
   it.each([
     ['no run was interrupted', undefined],
     ['the last run ended', {}],
     ['the run was already resumed twice', { resumes: 2 }],
+    ['the run keeps dying late', { resumes: 0, total: 8 }],
   ])('does not run when %s', async (_case, marker) => {
     if (marker) settings.set(MARKER, marker)
 
