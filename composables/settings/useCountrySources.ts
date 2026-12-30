@@ -16,10 +16,11 @@ export function useCountrySources() {
     if (result) sources.value = result.countries
   }
 
-  async function setEnabled(code: string, enabled: boolean): Promise<void> {
+  /** Resolves to whether the change was saved. */
+  async function setEnabled(code: string, enabled: boolean): Promise<boolean> {
     // The endpoint replaces the whole list, so a second change must wait for
     // the first one; the switches are disabled while `pending` is set.
-    if (!sources.value || pending.value) return
+    if (!sources.value || pending.value) return false
     const previous = sources.value
     sources.value = previous.map((source) => (source.code === code ? { ...source, enabled } : source))
     const enabledCountries = enabledCodes.value
@@ -28,6 +29,7 @@ export function useCountrySources() {
       'settings.sources.saveError',
     )
     sources.value = result?.countries ?? previous
+    return result !== undefined
   }
 
   return { sources, sortedSources, enabledCodes, pending, error, load, setEnabled }

@@ -2,6 +2,7 @@
 import { Loader2, RefreshCw } from '@lucide/vue'
 import { useCountrySources } from '~/composables/settings/useCountrySources'
 import { useCountryStatus } from '~/composables/settings/useCountryStatus'
+import { useCountryStatusActions } from '~/composables/settings/useCountryStatusActions'
 import { countrySelectionQuery, countryStages, mostUrgentBucket, STATUS_BUCKETS, STATUS_STAGES, type StatusStage } from '~/lib/settings-status'
 
 definePageMeta({ layout: 'settings' })
@@ -12,6 +13,18 @@ const { status, pending, error, load, stageCounts } = useCountryStatus()
 const { sources, sortedSources, enabledCodes, pending: sourcesPending, error: sourcesError, load: loadSources, setEnabled } = useCountrySources()
 
 const onlyErrors = ref(false)
+
+const activated = ref('')
+const { actionPending, actionError, actionStarted, forceStage } = useCountryStatusActions(activated, load, () => false)
+
+/** A newly enabled country is crawled right away instead of at the next scheduled run. */
+async function toggle(country: string, enabled: boolean): Promise<void> {
+  actionError.value = null
+  actionStarted.value = null
+  if (!await setEnabled(country, enabled) || !enabled) return
+  activated.value = country
+  await forceStage('crawl')
+}
 
 const rows = computed(() => sortedSources.value
   .map((source) => ({
@@ -47,6 +60,8 @@ onMounted(loadSources)
 
     <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
     <p v-if="sourcesError" role="alert" class="text-sm text-destructive">{{ sourcesError }}</p>
+    <p v-if="actionError" role="alert" class="text-sm text-destructive">{{ countryLabel(activated) }}: {{ actionError }}</p>
+    <p v-else-if="actionStarted" role="status" class="text-sm text-success">{{ countryLabel(activated) }}: {{ actionStarted }}</p>
 
     <div v-if="!sources && !sourcesError" class="flex justify-center py-12">
       <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
@@ -101,9 +116,9 @@ onMounted(loadSources)
               <ShadcnTableCell>
                 <ShadcnSwitch
                   :model-value="row.enabled"
-                  :disabled="sourcesPending"
+                  :disabled="sourcesPending || actionPending !== null"
                   :aria-label="$t('settings.countries.toggle', { country: row.label })"
-                  @update:model-value="(value: boolean) => setEnabled(row.code, value)"
+                  @update:model-value="(value: boolean) => toggle(row.code, value)"
                 />
               </ShadcnTableCell>
             </ShadcnTableRow>

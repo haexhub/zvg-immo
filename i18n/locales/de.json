@@ -839,10 +839,12 @@
       "stages": "Verarbeitungsschritte",
       "states": "Zustand",
       "unknown": "Dieses Land gibt es nicht.",
+      "crawlNow": "Jetzt crawlen",
+      "crawlTitle": "Jetzt crawlen?",
       "force": "Alles neu verarbeiten",
       "forceTitle": "Neu verarbeiten?",
       "forceConfirm": {
-        "crawl": "{country}: Alle {count} Auktionen werden neu abgerufen, auch die fertigen.",
+        "crawl": "{country}: Die Quellen werden jetzt abgerufen, auch bereits fertige Auktionen erneut.",
         "llm": "{country}: Alle {count} Auktionen werden neu mit KI ausgewertet, auch die fertigen. Das verbraucht Kontingent oder kostet Geld.",
         "llmLimited": "{country}: Von {count} Auktionen werden höchstens {limit} neu mit KI ausgewertet, auch fertige. Mehr erlaubt die Grenze je Lauf nicht (KI-Modelle, Reiter Grenzen). Das verbraucht Kontingent oder kostet Geld."
       },
