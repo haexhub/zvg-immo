@@ -159,9 +159,7 @@ defineExpose({ reload: load })
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <!-- Missing OSM data needs an import for the whole country, not a retry. -->
             <ShadcnButton
-              v-if="problem.selection.stage !== 'osm'"
               type="button"
               variant="outline"
               size="sm"
