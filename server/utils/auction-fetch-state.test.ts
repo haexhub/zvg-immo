@@ -185,3 +185,14 @@ describe('auction fetch state writers', () => {
     expect(value.processing).not.toHaveProperty('llmArtifactVersionId')
   })
 })
+
+describe('readAuctionFetchStates', () => {
+  it('reads only the named auctions, so parallel runs do not each hold the whole table', async () => {
+    const query = vi.fn(async () => ({ rows: [] }))
+    vi.mocked(getPool).mockReturnValue({ query } as never)
+    const { readAuctionFetchStates } = await import('./auction-fetch-state')
+
+    await readAuctionFetchStates([{ platform: 'a', externalId: '1' }, { platform: 'b', externalId: '2' }])
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('unnest'), [['a', 'b'], ['1', '2']])
+  })
+})

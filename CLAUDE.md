@@ -17,7 +17,7 @@ Jeder Bereich hat eine eigene Seite unter `pages/settings/`; Navigation und Reih
 | `/settings` | SettingsProblemList (Problemliste, `lib/settings-problems.ts`; nicht ladbare Quellen werden genannt; häufigster Grund je Land aus GET `/api/settings/status-error-reasons`, `server/utils/status-error-reasons.ts`, fehlt ohne Hinweis), SettingsAutomationCard (Automatik-Schalter, KI-Not-Aus), Gesamtstand |
 | `/settings/countries` | Ländertabelle mit Aktiv-Schalter und Filter „Nur Länder mit Fehlern“ |
 | `/settings/countries/[country]` | Schritte, Zustände, Auktionen, Aktionen, Verlauf; Auswahl in `?stage=&lang=&status=` (`lib/settings-status.ts`) |
-| `/settings/runs` | SettingsRunsCard (alle verfolgten Läufe, Liste in `lib/settings-runs.ts`; neue Tasks dort eintragen), SettingsEnrichLanesCard (parallele Enrich-Läufe), SettingsReprocessCard, SettingsLlmBatchCard |
+| `/settings/runs` | SettingsRunsCard (alle verfolgten Läufe, Liste in `lib/settings-runs.ts`; neue Tasks dort eintragen), SettingsEnrichLanesCard (parallele Länderläufe für Enrich und Reprocess), SettingsReprocessCard, SettingsLlmBatchCard |
 | `/settings/ai` | `?view=usage` SettingsLlmAssignmentsCard, `access` SettingsLlmProfilesCard, `limits` SettingsLlmBudgetCard und SettingsLlmConfigCard |
 | `/settings/ai-costs`, `/location-data`, `/search`, `/lawyers`, `/messages`, `/archive`, `/system` | je die passenden Cards aus der Tabelle unten |
 

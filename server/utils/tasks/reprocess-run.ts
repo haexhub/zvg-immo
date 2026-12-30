@@ -45,7 +45,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   }
   // Per chunk of candidates, not the whole table (~350 MB held for the run's hour).
   const records = createCandidateRecordLoader(candidates)
-  const fetchStates = await readAuctionFetchStates()
+  const fetchStates = await readAuctionFetchStates(candidates)
   // Batch submission (below) is committed to one model per job, so only the
   // sync path (reprocessAuction, further down) gets the rest of the chain as
   // automatic fallback — llmConfig itself stays the primary everywhere else
