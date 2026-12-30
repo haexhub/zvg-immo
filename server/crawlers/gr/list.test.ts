@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('~/server/utils/fetch-archive', () => ({ archiveDetailCapture: vi.fn(async () => undefined) }))
+const { writes } = vi.hoisted(() => ({ writes: [] as string[] }))
+vi.mock('~/server/utils/fetch-archive', () => ({
+  archiveDetailCapture: vi.fn(async (_b: unknown, identity: { externalId: string }) => {
+    writes.push(`capture ${identity.externalId}`)
+  }),
+}))
+vi.mock('~/server/utils/auction-identity', () => ({
+  ensureAuctionIdentity: vi.fn(async (auctions: Array<{ externalId: string }>) => {
+    writes.push(...auctions.map((a) => `identity ${a.externalId}`))
+  }),
+}))
 
 const SITEMAP = `<urlset>
 <url><loc>https://eauction24.gr/auction/1</loc></url>
@@ -33,6 +43,7 @@ function stubEauction(
 }
 
 beforeEach(() => {
+  writes.length = 0
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 afterEach(() => {
@@ -41,6 +52,15 @@ afterEach(() => {
 })
 
 describe('eauction24 fetchAllListings', () => {
+  it('creates the auction identity before archiving its detail page (foreign key)', async () => {
+    stubEauction((id) => (id === '2' ? 404 : 200))
+    const { fetchAllListings } = await import('./list')
+
+    await fetchAllListings('gr-eauction24')
+
+    expect(writes).toEqual(['identity 1', 'capture 1'])
+  })
+
   it('reports the run as incomplete when a detail page fails', async () => {
     stubEauction((id) => (id === '2' ? 403 : 200))
     const { fetchAllListings } = await import('./list')

@@ -1,6 +1,7 @@
 import { toAuctionWallClock } from '~/lib/auction-time'
 import { load } from 'cheerio'
 import type { Attachment, Auction } from '~/types/auction'
+import { ensureAuctionIdentity } from '~/server/utils/auction-identity'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import { aggregateMarketValue } from '~/server/utils/market-value-aggregation'
 import { isDwellingTitle, parseFrLandArea, parseFrLivingArea, parseFrRooms } from './areas'
@@ -259,7 +260,9 @@ function parseDetailPage(html: string, href: string): DetailInfo {
   }
 }
 
-async function fetchDetail(href: string, platformId: string): Promise<DetailInfo | null> {
+async function fetchDetail(
+  href: string,
+): Promise<{ detail: DetailInfo; html: string; url: string } | null> {
   const url = new URL(absoluteUrl(href))
   if (url.origin !== new URL(FR_BASE).origin) {
     throw new Error(`Unexpected detail URL origin: ${url.origin}`)
@@ -272,17 +275,25 @@ async function fetchDetail(href: string, platformId: string): Promise<DetailInfo
   } catch {
     return null
   }
-  // Outside the try: archive persistence failures must fail the crawl (see
-  // fetch-archive.ts), not silently degrade the listing to list-page data.
-  // Licitor never publishes a real court case number (see mapItem below) —
-  // caseNumber stays '' here too, matching the auction this capture keys to.
+  return { detail, html, url: url.toString() }
+}
+
+/** Unguarded by design: archive persistence failures must fail the crawl (see
+ *  fetch-archive.ts). The identity row comes first, the capture references it. */
+async function archiveDetail(auction: Auction, html: string, url: string): Promise<void> {
+  await ensureAuctionIdentity([auction])
   await archiveDetailCapture(
     Buffer.from(html, 'utf8'),
-    { platform: platformId, country: COUNTRY, externalId: detail.externalId, caseNumber: '', authority: detail.authority },
-    url.toString(),
+    {
+      platform: auction.platform,
+      country: auction.country,
+      externalId: auction.externalId,
+      caseNumber: auction.caseNumber,
+      authority: auction.authority,
+    },
+    url,
     new Date().toISOString(),
   )
-  return detail
 }
 
 function mapItem(item: ListItem, detail: DetailInfo | null, platformId: string): Auction {
@@ -337,18 +348,20 @@ export async function fetchAllListings(
   const entries = [...byHref.entries()]
   if (entries.length === 0) return { auctions: [], total: 0, complete }
 
-  const details: (DetailInfo | null)[] = new Array(entries.length).fill(null)
+  const auctions: Auction[] = new Array(entries.length)
   let cursor = 0
   async function worker() {
     while (cursor < entries.length) {
       const i = cursor++
       const entry = entries[i]
       if (!entry) continue
-      details[i] = await fetchDetail(entry[0], platformId)
+      const fetched = await fetchDetail(entry[0])
+      const auction = mapItem(entry[1], fetched?.detail ?? null, platformId)
+      if (fetched) await archiveDetail(auction, fetched.html, fetched.url)
+      auctions[i] = auction
     }
   }
   await Promise.all(Array.from({ length: DETAIL_CONCURRENCY }, worker))
 
-  const auctions = entries.map(([, item], i) => mapItem(item, details[i] ?? null, platformId))
   return { auctions, total: auctions.length, complete }
 }

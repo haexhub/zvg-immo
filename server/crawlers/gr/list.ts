@@ -1,5 +1,6 @@
 import { load } from 'cheerio'
 import type { Auction } from '~/types/auction'
+import { ensureAuctionIdentity } from '~/server/utils/auction-identity'
 import { archiveDetailCapture } from '~/server/utils/fetch-archive'
 import { SITEMAP_URL, COUNTRY, UA, DETAIL_CONCURRENCY } from './constants'
 import { clean, parseGrDateTime, parseGrPrice } from './text'
@@ -97,26 +98,28 @@ async function mapDetail(url: string, html: string, platformId: string): Promise
   const id = idFromUrl(url)
   if (!id) return null
 
-  // The facts live in the JSON-LD block parsed below, but the raw HTML is
-  // archived unconditionally — it's the G1 archive target regardless of
-  // whether JSON-LD extraction below succeeds. Unguarded: archive
-  // persistence failures must fail the crawl (see fetch-archive.ts).
+  // Guarded like fr/avoventes: one lot with unexpected JSON-LD field types
+  // must drop only that lot, not reject the worker's Promise.all and fail the
+  // whole ~7.5k-lot crawl on every run.
+  let auction: Auction | null
+  try {
+    auction = parseDetail(url, id, html, platformId)
+  } catch (err) {
+    console.warn(`[eauction24] parsing ${url} failed: ${(err as Error).message}`)
+    return null
+  }
+  if (!auction) return null
+
+  // Unguarded: archive persistence failures must fail the crawl (see
+  // fetch-archive.ts). The identity row comes first, the capture references it.
+  await ensureAuctionIdentity([auction])
   await archiveDetailCapture(
     Buffer.from(html, 'utf8'),
     { platform: platformId, country: COUNTRY, externalId: id, caseNumber: '', authority: '' },
     url,
     new Date().toISOString(),
   )
-
-  // Parsing stays guarded like fr/avoventes: one lot with unexpected JSON-LD
-  // field types must drop only that lot, not reject the worker's Promise.all
-  // and fail the whole ~7.5k-lot crawl on every run.
-  try {
-    return parseDetail(url, id, html, platformId)
-  } catch (err) {
-    console.warn(`[eauction24] parsing ${url} failed: ${(err as Error).message}`)
-    return null
-  }
+  return auction
 }
 
 function parseDetail(url: string, id: string, html: string, platformId: string): Auction | null {
