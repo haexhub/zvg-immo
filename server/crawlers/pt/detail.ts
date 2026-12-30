@@ -1,7 +1,11 @@
-import { fetch } from 'undici'
+import { fetch as undiciFetch } from 'undici'
+import { hostLimiter } from '~/server/utils/host-limiter'
 import type { Auction } from '~/types/auction'
 import { PT_BASE, LIST_PATH, UA } from './constants'
 import { eLeiloesAgent } from './agent'
+
+// Node's global fetch is wrapped by the server plugin; undici's needs it here.
+const fetch = hostLimiter.wrap(undiciFetch)
 
 /** Subset of the per-evento payload from GET /api/Eventos/<referencia> —
  *  much richer than the list response (description, areas, gallery, coords). */

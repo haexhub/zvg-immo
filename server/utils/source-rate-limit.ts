@@ -13,6 +13,10 @@ export class SourceRateLimitedError extends Error {
   }
 }
 
-export function isSourceRateLimited(err: unknown): err is SourceRateLimitedError {
-  return err instanceof SourceRateLimitedError
+/** Also true for an error that wraps one as its `cause`. */
+export function isSourceRateLimited(err: unknown): err is Error {
+  for (let e = err; e instanceof Error; e = e.cause) {
+    if (e instanceof SourceRateLimitedError) return true
+  }
+  return false
 }

@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+const readAuctionRecord = vi.hoisted(() => vi.fn(async (): Promise<unknown> => ({})))
+vi.mock('../../../utils/auction-record', () => ({ readAuctionRecord }))
+
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.resetModules()
@@ -59,5 +62,28 @@ describe('GET /api/bg-zapori-document/:externalId/:fileId', () => {
     await expect(
       handler({ context: { params: { externalId: '1274', fileId: '1215' } } }),
     ).rejects.toMatchObject({ statusCode: 502 })
+  })
+
+  it('asks upstream once however often it is called', async () => {
+    stubHandlerGlobals()
+    const upstream = vi.fn(async () => jsonResponse({ attachments: [{ id: 1215, blob: { href: 'https://zapori.mjs.bg/b' } }] }))
+    vi.stubGlobal('fetch', upstream)
+    const handler = (await import('./[fileId].get')).default as unknown as (event: unknown) => Promise<unknown>
+    const event = { context: { params: { externalId: '1274', fileId: '1215' } } }
+    await Promise.all([handler(event), handler(event)])
+    await handler(event)
+    expect(upstream).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks upstream nothing for an unknown auction', async () => {
+    stubHandlerGlobals()
+    const upstream = vi.fn()
+    vi.stubGlobal('fetch', upstream)
+    readAuctionRecord.mockResolvedValueOnce(null)
+    const handler = (await import('./[fileId].get')).default as unknown as (event: unknown) => Promise<unknown>
+    await expect(
+      handler({ context: { params: { externalId: '9', fileId: '1' } } }),
+    ).rejects.toMatchObject({ statusCode: 404 })
+    expect(upstream).not.toHaveBeenCalled()
   })
 })
