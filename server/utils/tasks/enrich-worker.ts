@@ -98,6 +98,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
           regionsTotal: regions?.total ?? 0,
           archivedDone: archivedByCountry.get(country) ?? 0,
           archivedTotal: todoTotalByCountry.get(country) ?? 0,
+          reportedAt: Date.now(),
         }
       }
       return out
