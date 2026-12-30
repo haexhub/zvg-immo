@@ -1,4 +1,5 @@
 import type { Auction, CrawlResult } from '~/types/auction'
+import type { FetchedResult } from '~/types/auction-result'
 import { normalizeAuctionDescriptions } from '~/server/utils/description-normalization'
 
 interface CrawlResultInput {
@@ -71,4 +72,8 @@ export interface PlatformCrawler {
    *  not been written yet. Returns one fully mapped listing without crawling
    *  the whole region. */
   findOne?(externalId: string): Promise<Auction | null>
+  /** Outcome of an ended auction, read from its stored detail page. */
+  fetchResult?(ref: { externalId: string; detailUrl: string }): Promise<FetchedResult>
+  /** Why this source can never tell an outcome. Set instead of fetchResult. */
+  resultsUnavailable?: string
 }

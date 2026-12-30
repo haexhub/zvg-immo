@@ -343,6 +343,9 @@ export default defineNuxtConfig({
       // crawled or previously-superseded auctions are never stuck behind a
       // fixed scan order.
       '*/15 * * * *': ['external-enrichment'],
+      // Every 3 hours, offset from the crawl tasks: outcomes of ended auctions
+      // (price or no bid) from the portals that publish them.
+      '45 */3 * * *': ['results'],
       // Daily: update only missing or re-geocoded auction_geo_metrics rows
       // against the current, complete geo_features epoch.  The task's
       // candidate query is incremental; keeping the epoch stable means a

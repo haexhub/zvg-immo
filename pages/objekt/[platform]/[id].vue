@@ -235,7 +235,13 @@ useHead(() => ({
       <AuctionPhotoGallery :photos="photoUrls" :alt-base="displayTitle || $t('objektDetail.fallbackTitle')" />
 
       <div class="space-y-6 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start xl:gap-6 xl:space-y-0">
-        <aside ref="summaryEl" class="xl:sticky xl:col-start-2" :style="{ top: summaryTop }">
+        <aside ref="summaryEl" class="space-y-6 xl:sticky xl:col-start-2" :style="{ top: summaryTop }">
+          <AuctionResultCard
+            v-if="a.result"
+            :result="a.result"
+            :starting-bid="a.startingBid"
+            :detail-url="a.detailUrlUpstream ?? a.detailUrl"
+          />
           <AuctionDetailSummaryCard
             :auction="a"
             :display-title="displayTitle"

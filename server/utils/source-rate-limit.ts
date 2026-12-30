@@ -20,3 +20,11 @@ export function isSourceRateLimited(err: unknown): err is Error {
   }
   return false
 }
+
+/** For a fetch that must tell "come back later" apart from a broken page: 429,
+ *  or 503 that says when to return. */
+export function throwIfRateLimited(res: Response): void {
+  if (res.status === 429 || (res.status === 503 && res.headers.has('retry-after'))) {
+    throw new SourceRateLimitedError(`${res.url || 'source'} refuses requests: HTTP ${res.status}`)
+  }
+}
