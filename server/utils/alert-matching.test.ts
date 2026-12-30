@@ -94,7 +94,7 @@ describe('toAuctionFilters', () => {
     expect(filters.regionNameKeys).toEqual(new Set(['de:Sachsen']))
     expect(filters.search).toBe('Wohnung')
     expect(filters.authority).toBe('AG Dresden')
-    expect(filters.category).toBe('einfamilienhaus')
+    expect(filters.category).toEqual(['einfamilienhaus'])
     expect(filters.condition).toEqual(['gepflegt'])
     expect(filters.features).toEqual(['balkon', 'garage'])
     expect(filters.onlyWithPhotos).toBe(true)
@@ -111,12 +111,12 @@ describe('toAuctionFilters', () => {
     expect(filters.urbanRural).toBe('rural')
   })
 
-  it('defaults to no restriction / authority=all / category=all on an empty stored object', () => {
+  it('defaults to no restriction / authority=all / no category on an empty stored object', () => {
     const filters = toAuctionFilters({})
     expect(filters.countries).toEqual([])
     expect(filters.regionNameKeys).toBeNull()
     expect(filters.authority).toBe('all')
-    expect(filters.category).toBe('all')
+    expect(filters.category).toEqual([])
     expect(filters.condition).toEqual([])
     expect(filters.features).toEqual([])
     expect(filters.onlyWithPhotos).toBe(false)

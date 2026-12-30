@@ -175,6 +175,23 @@ describe('/api/auctions', () => {
     }
   })
 
+  it('counts the property types without the property-type filter so more can be selected', async () => {
+    vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    vi.stubGlobal('getQuery', () => ({ category: 'einfamilienhaus' }))
+    vi.stubGlobal('setResponseHeader', vi.fn())
+    const query = vi.fn(async (_sql: string, _params: unknown[]) => ({ rows: [] }))
+    const { getPool } = await import('~/server/utils/db')
+    vi.mocked(getPool).mockReturnValue(mockPool(query) as never)
+
+    const handler = (await import('./auctions.get')).default as (event: unknown) => Promise<unknown>
+    await handler({})
+
+    const facet = query.mock.calls.find(([sql]) => sql.includes('GROUP BY d.property_type'))!
+    expect(facet[0]).not.toContain('d.property_type = ANY(')
+    const rows = query.mock.calls.find(([sql]) => sql.includes('LIMIT'))!
+    expect(rows[0]).toContain('d.property_type = ANY(')
+  })
+
   it('skips the two facet queries and their connections when skipFacets is set', async () => {
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('getQuery', () => ({ country: 'de', skipFacets: '1' }))

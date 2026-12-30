@@ -63,7 +63,7 @@ export function useAuctionSearchState(options: {
   const nearLat = ref<number | null>(initialFilters.nearLat)
   const nearLng = ref<number | null>(initialFilters.nearLng)
   const nearRadius = ref<number | null>(initialFilters.nearRadius)
-  const categoryFilter = ref<string>(initialFilters.category)
+  const categoryFilter = ref<string[]>(initialFilters.category)
   const platformFilter = ref<string[]>(initialFilters.platform)
   const conditionFilter = ref<string[]>(initialFilters.condition)
   const featuresFilter = ref<string[]>(initialFilters.features)
@@ -250,7 +250,7 @@ export function useAuctionSearchState(options: {
       if (sameCountries && sameRegions) return
       if (applyingRouteFilters) return
       authorityFilter.value = ALL_SCOPE
-      categoryFilter.value = ALL_SCOPE
+      categoryFilter.value = []
       platformFilter.value = []
     },
   )

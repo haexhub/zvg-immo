@@ -15,11 +15,16 @@ describe('auction search filter contract', () => {
       yearBuiltMin: '1900', yearBuiltMax: '2020', renovationYearMin: '2000', renovationYearMax: '2025',
       nearSea: '5', nearLake: '6', nearRiver: '7', nearMountain: '8', nearAirport: '9', nearSki: '10',
       nearSkiDownhill: '11', nearSkiNordic: '12',
-      urbanRural: 'rural', nearLat: '52.5', nearLng: '13.4', nearRadius: '25', category: 'haus',
+      urbanRural: 'rural', nearLat: '52.5', nearLng: '13.4', nearRadius: '25', category: 'haus,wohnung',
       platform: 'zvg-portal,dga-ag',
       condition: 'gepflegt,neuwertig', features: 'balkon,garage', photos: '1', cancelled: '1', llmOnly: '0', sort: 'priceAsc',
     }
     expect(serializeAuctionSearchFilters(parseAuctionSearchFilters(query, true), true)).toEqual(query)
+  })
+
+  it('reads a single stored category and treats the former "all" as no restriction', () => {
+    expect(parseAuctionSearchFilters({ category: 'einfamilienhaus' }).category).toEqual(['einfamilienhaus'])
+    expect(parseAuctionSearchFilters({ category: 'all' }).category).toEqual([])
   })
 
   it('normalizes country codes to the lowercase ISO form crawled auctions carry', () => {

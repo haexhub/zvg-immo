@@ -246,6 +246,18 @@ export default defineEventHandler(async (event): Promise<AuctionSearchResponse> 
         ? 'd.market_value_eur DESC NULLS LAST, a.platform, a.external_id'
         : 'd.photo_count DESC NULLS LAST, a.updated_at DESC, a.platform, a.external_id'
 
+  // Search-Grid: once the map has a viewport, pages/search.vue repeats this
+  // request on every pan/zoom purely to page through the visible rows — the
+  // header's Properties popover already gets its courts/categories facets
+  // from the initial, unscoped call. Skip re-deriving them here so a pan
+  // doesn't double a request that already opens four DB connections.
+  const skipFacets = String(query.skipFacets ?? '') === '1'
+
+  // Counted without the property-type filter: a multi-select has to keep
+  // offering the types that are not selected yet.
+  const categoryFacet = skipFacets
+    ? { predicate: '', values: [] }
+    : await buildAuctionSearchFilter(db, { ...query, category: undefined })
   const from = SUMMARY_FROM_SQL
   const rowsSql = `SELECT ${SUMMARY_COLUMNS_SQL}
     ${from} ${predicate}
@@ -260,15 +272,8 @@ export default defineEventHandler(async (event): Promise<AuctionSearchResponse> 
     predicate ? `${predicate} AND a.authority <> ''` : `WHERE a.authority <> ''`
   } ORDER BY a.authority`
   const categoriesSql = `SELECT d.property_type AS id, count(*)::int AS count
-    ${from} ${predicate ? `${predicate} AND d.property_type IS NOT NULL` : `WHERE d.property_type IS NOT NULL`}
+    ${from} ${categoryFacet.predicate ? `${categoryFacet.predicate} AND d.property_type IS NOT NULL` : `WHERE d.property_type IS NOT NULL`}
     GROUP BY d.property_type ORDER BY count DESC, d.property_type`
-
-  // Search-Grid: once the map has a viewport, pages/search.vue repeats this
-  // request on every pan/zoom purely to page through the visible rows — the
-  // header's Properties popover already gets its courts/categories facets
-  // from the initial, unscoped call. Skip re-deriving them here so a pan
-  // doesn't double a request that already opens four DB connections.
-  const skipFacets = String(query.skipFacets ?? '') === '1'
 
   // Facet queries reuse the filter parameters but not LIMIT/OFFSET. Each gets
   // its own withStatementTimeout call — and therefore its own connection —
@@ -296,7 +301,7 @@ export default defineEventHandler(async (event): Promise<AuctionSearchResponse> 
       skipFacets
         ? Promise.resolve(categoriesResult)
         : withStatementTimeout(db, SEARCH_STATEMENT_TIMEOUT_MS, (client) =>
-          client.query<{ id: string; count: number }>(categoriesSql, filterValues)),
+          client.query<{ id: string; count: number }>(categoriesSql, categoryFacet.values)),
     ])
   } catch (err) {
     if (isStatementTimeoutError(err)) {
