@@ -56,11 +56,18 @@ describe('parseLtResult', () => {
   it.each([
     ['Neįvykęs', 'Didžiausia pasiūlyta kaina:', ''],
     ['Neįvykęs', 'Didžiausia pasiūlyta kaina:', '-'],
-    ['Neįvykęs', 'Didžiausia pasiūlyta kaina:', '0,40 Eur'],
     ['Įvykęs', 'Kaina už kurią parduotas turtas:', ''],
     ['Įvykęs', 'Didžiausia pasiūlyta kaina:', '0'],
   ])('never reads %s with %s "%s" as no bid or as a sale', (status, label, amount) => {
     expect(parseLtResult(block(status, label, amount))).toEqual({ state: 'pending' })
+  })
+
+  it.each([
+    ['0,40 Eur', 0.4],
+    ['2 606,58 Eur', 2606.58],
+  ])('keeps the cents of "%s"', (amount, price) => {
+    expect(parseLtResult(block('Neįvykęs', 'Didžiausia pasiūlyta kaina:', amount)))
+      .toMatchObject({ outcome: 'bid_not_sold', price })
   })
 
   it('never reads a missing price row as no bid', () => {

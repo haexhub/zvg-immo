@@ -1,7 +1,12 @@
 import { load } from 'cheerio'
 import type { FetchedResult } from '~/types/auction-result'
 import { UA } from './constants'
-import { parseLvPrice } from './text'
+
+/** "€ 22 100.50" → 22100.5. Unlike parseLvPrice (list prices) keeps the cents. */
+function amount(raw: string): number | null {
+  const n = Number.parseFloat(raw.replace(/[^\d.]/g, ''))
+  return Number.isFinite(n) ? n : null
+}
 
 export function parseLvResult(html: string): FetchedResult {
   const $ = load(html)
@@ -16,7 +21,7 @@ export function parseLvResult(html: string): FetchedResult {
   if ($('.auction-finished-information').length === 0) return { state: 'pending' }
 
   // Also labelled "Nosolītā cena (ar PVN)" or "(ar papildu maksājumiem)".
-  const price = parseLvPrice(value('Nosolītā cena'))
+  const price = amount(value('Nosolītā cena'))
   if (price) return { state: 'final', outcome: 'awarded', price, currency: 'EUR', rental }
   // '-' looks the same whether or not anybody bid, so it never means no_bid.
   return { state: 'pending' }

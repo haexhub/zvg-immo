@@ -1,7 +1,7 @@
 import { load } from 'cheerio'
 import type { FetchedResult } from '~/types/auction-result'
 import { UA } from './constants'
-import { clean, parseLtPrice } from './text'
+import { clean } from './text'
 
 export function parseLtResult(html: string): FetchedResult {
   const $ = load(html)
@@ -11,11 +11,11 @@ export function parseLtResult(html: string): FetchedResult {
   // Rent contests ("Nuomos konkursai") share the statuses of sales.
   const rental = /nuomos/i.test(value('Būsena').text())
   // The value cell also holds the bidding form and its scripts, so read the
-  // amount from its own element. Only a literal 0 counts as zero: parseLtPrice
-  // rounds, which would turn an offer of a few cents into "nobody bid".
+  // amount from its own element. Unlike parseLtPrice (list prices) this keeps
+  // the cents, so an offer of a few cents never turns into "nobody bid".
   const amount = (label: string) => {
-    const text = clean(value(label).find('#maxBid').text())
-    return /^0(\s*Eur)?$/.test(text) ? 0 : parseLtPrice(text) || null
+    const text = value(label).find('#maxBid').text().replace(/\s|Eur/g, '')
+    return /^\d+([.,]\d+)?$/.test(text) ? Number(text.replace(',', '.')) : null
   }
   const final = (outcome: 'sold' | 'awarded' | 'bid_not_sold' | 'no_bid' | 'cancelled', price: number | null) =>
     ({ state: 'final', outcome, price, currency: 'EUR', rental }) as const

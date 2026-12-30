@@ -16,12 +16,12 @@ describe('parseLvResult', () => {
   })
 
   it.each(['Nosolītā cena (ar PVN)', 'Nosolītā cena (ar papildu maksājumiem)'])('reads the price labelled "%s"', (label) => {
-    expect(parseLvResult(ended(label, '€ 133.10'))).toMatchObject({ outcome: 'awarded', price: 133 })
+    expect(parseLvResult(ended(label, '€ 133.10'))).toMatchObject({ outcome: 'awarded', price: 133.1 })
   })
 
   it('marks the winning bid of a rent auction', () => {
     expect(parseLvResult(page('rental')))
-      .toEqual({ state: 'final', outcome: 'awarded', price: 255, currency: 'EUR', rental: true })
+      .toEqual({ state: 'final', outcome: 'awarded', price: 255.08, currency: 'EUR', rental: true })
   })
 
   it('marks an interrupted rent auction', () => {
