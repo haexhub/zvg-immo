@@ -45,6 +45,7 @@ import { aloCrawler } from './alo'
 import { bcpeaCrawler } from './bcpea'
 import { finaCrawler } from './hr'
 import { notarSkCrawler } from './sk'
+import { exekutorSkCrawler } from './sk/exekutor'
 
 /**
  * All registered platform crawlers. Adding a new platform is purely additive:
@@ -90,6 +91,7 @@ export const platforms: readonly PlatformCrawler[] = [
   bcpeaCrawler,
   finaCrawler,
   notarSkCrawler,
+  exekutorSkCrawler,
 ] as const
 
 export interface RegionEntry extends RegionInfo {
