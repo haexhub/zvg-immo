@@ -169,6 +169,9 @@ async function identifyNoiseValue(
     // ArcGIS reports service errors in a 200 body.
     if (body.error) throw new Error(`EEA noise identify failed: ${body.error.message ?? 'unknown error'}`)
     return body
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error(`EEA noise identify timed out after ${timeoutMs} ms`)
+    throw error
   } finally {
     clearTimeout(timer)
   }
