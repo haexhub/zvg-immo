@@ -1,4 +1,5 @@
 import type { Auction } from '~/types/auction'
+import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
 import { COUNTRY, HR_BASE, LICITATOR, PLATFORM_ID } from './constants'
 import { parseCsv } from './csv'
 import { fetchHr } from './fetch'
@@ -10,6 +11,8 @@ export interface HrListed {
   uuid: string
   /** Kind of procedure. */
   vrPostupka?: number
+  /** "Prodaja" for a sale. */
+  nazivNacProdaje?: string
 }
 
 const COLUMNS = [
@@ -72,14 +75,30 @@ export function buildHrAuctions(csv: string, listed: readonly HrListed[]): Aucti
   })
 }
 
-/** Licitator lots are only described on their own page. */
-async function fetchLicitatorAuctions(listed: readonly HrListed[]): Promise<Auction[]> {
+export interface HrListings {
+  auctions: Auction[]
+  /** False when a Licitator page could not be read. */
+  complete: boolean
+}
+
+/** Licitator lots are only described on their own page. One that cannot be
+ *  read must not cost the court sales, so it only marks the walk incomplete. */
+async function fetchLicitatorAuctions(listed: readonly HrListed[]): Promise<HrListings> {
+  const sales = listed.filter((l): l is HrLicitatorListed => l.vrPostupka === LICITATOR && l.nazivNacProdaje === 'Prodaja')
   const auctions: Auction[] = []
-  for (const lot of listed.filter((l): l is HrLicitatorListed => l.vrPostupka === LICITATOR)) {
-    const auction = buildLicitatorAuction(lot, await fetchHr(`/predmet_prodaje/${lot.uuid}`))
-    if (auction) auctions.push(auction)
+  let complete = true
+  // A lot can move between the two lists while they are fetched.
+  for (const lot of new Map(sales.map((l) => [l.idNdmt, l])).values()) {
+    try {
+      const auction = buildLicitatorAuction(lot, await fetchHr(`/predmet_prodaje/${lot.uuid}`))
+      if (auction) auctions.push(auction)
+    } catch (error) {
+      if (error instanceof SourceRateLimitedError) throw error
+      console.warn(`[hr-fina] lot ${lot.idNdmt} not read:`, error)
+      complete = false
+    }
   }
-  return auctions
+  return { auctions, complete }
 }
 
 async function fetchListed(kind: 'najava' | 'tijek'): Promise<HrListed[]> {
@@ -90,10 +109,11 @@ async function fetchListed(kind: 'najava' | 'tijek'): Promise<HrListed[]> {
   return body
 }
 
-export async function fetchAllListings(): Promise<Auction[]> {
+export async function fetchAllListings(): Promise<HrListings> {
   const [announced, running] = await Promise.all([fetchListed('najava'), fetchListed('tijek')])
   const listed = [...announced, ...running]
   // ~10 MB: the only source of description and value of the court sales.
   const court = buildHrAuctions(await fetchHr('/preuzmi/csv', 120_000), listed)
-  return [...court, ...await fetchLicitatorAuctions(listed)]
+  const licitator = await fetchLicitatorAuctions(listed)
+  return { auctions: [...court, ...licitator.auctions], complete: licitator.complete }
 }

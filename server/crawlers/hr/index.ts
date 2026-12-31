@@ -6,8 +6,8 @@ import { fetchAllListings } from './list'
 import { fetchResult } from './result'
 
 async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
-  // All three downloads must succeed, so a result is always complete.
-  const auctions = await fetchAllListings()
+  // The two lists and the CSV must succeed; a Licitator page may fail.
+  const { auctions, complete } = await fetchAllListings()
   return createCrawlResult({
     platform: PLATFORM_ID,
     source: HR_BASE,
@@ -15,6 +15,7 @@ async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
     regions: HR_REGIONS,
     totalReported: auctions.length,
     auctions,
+    complete,
   })
 }
 
