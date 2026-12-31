@@ -76,6 +76,11 @@ export function createPendingRunStore<R extends Identity & RunProgress>(key: str
       return update(({ attempts, runs }) => ({ attempts, runs: runs.map((run) => run.id === id ? { ...run, ...fields } : run) }))
     },
 
+    /** Forgets runs that something else replaced. */
+    drop(gone: (run: R) => boolean): Promise<void> {
+      return update(({ attempts, runs }) => ({ attempts, runs: runs.filter((run) => !gone(run)) }))
+    },
+
     async remove(id: string): Promise<void> {
       owned.delete(id)
       // A run that ends is progress too: it need not have stored any item.

@@ -12,6 +12,7 @@
 import { resumeReprocessRuns } from '../tasks/reprocess'
 import { untilMigrated } from '../utils/exclusive-task'
 import { getTaskRunStatus } from '../utils/task-runs'
+import { planReprocessResume } from '../utils/tasks/reprocess-resume'
 
 // Below the hourly cron cadence so a real deploy after actual downtime still
 // gets the "don't wait for the next tick" head start; above the crash-loop
@@ -20,12 +21,18 @@ const MIN_INTERVAL_MS = 30 * 60 * 1000
 
 export default defineNitroPlugin(() => {
   if (process.env.ZVG_SKIP_BOOT_TASKS) return
-  // Manual runs a restart cut off, before the boot run below: it then skips.
+  // Runs a restart cut off, before the boot run below: it then skips.
   void (async () => {
     // Not before the next tick: db-bootstrap registers the migrations first.
     await new Promise((resolve) => setTimeout(resolve, 0))
     await untilMigrated()
-    await resumeReprocessRuns()
+    const delayMs = await planReprocessResume()
+    if (delayMs === null) return
+    setTimeout(() => {
+      void resumeReprocessRuns().catch((err: unknown) => {
+        console.error('[reprocess-bootstrap] resume failed:', (err as Error).message)
+      })
+    }, delayMs)
   })().catch((err: unknown) => {
     console.error('[reprocess-bootstrap] resume failed:', (err as Error).message)
   })

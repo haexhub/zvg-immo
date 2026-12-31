@@ -102,7 +102,6 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   const deferred = new Set<Candidate>()
   const llmCallsByPlatform = new Map<string, number>()
 
-  // Parallel lanes update aggregate and per-country counters together.
   const { totals, bump, progressByCountry } = createReprocessProgress(candidates)
   const activity = trackAuctions('llm', candidates)
   let rulesFalsified = 0
@@ -118,7 +117,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   const batchRulesHints = new Map<string, RulesHint | null>()
 
   // Distinguishes persistEntry failures from LLM-call failures in the catch.
-  const persistCtx = { runTrigger: opts.trigger ?? 'cron', at, onAttempted: opts.onAttempted }
+  const persistCtx = { runTrigger: opts.trigger ?? 'cron', at }
   const persistFailureMark = Symbol('persistFailure')
   function markPersistFailure(err: unknown): unknown {
     if (err instanceof Error) (err as Error & { [persistFailureMark]?: true })[persistFailureMark] = true
@@ -376,6 +375,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
         result.llmConfigUsed, result.llmDurationMs, result.llmUsage,
       ).catch((persistErr) => { throw markPersistFailure(persistErr) })
       if (result.llmCalled) outcome = /* a failed call raises the counter */ result.llmFailures > priorLlmFailures ? 'failed' : 'done'
+      if (result.llmCalled) opts.onAttempted?.()
     } catch (err) {
       outcome = 'failed'
       // Also where a rate limit/quota error (see llm.ts's isRateLimitError())

@@ -121,7 +121,7 @@ export async function resumeEnrichRuns(): Promise<void> {
   }
   if (runs.length > 0) console.log(`[enrich] resuming ${runs.length} interrupted run(s)`)
   await Promise.all(runs.map((run) => run.followUp
-    ? runCountryFollowUp(run)
+    ? runCountryFollowUp(run, true)
     : runEnrichTask(run.options, run).catch((err: unknown) => {
         console.error('[enrich] resumed run failed:', (err as Error).message)
       })))

@@ -5,14 +5,16 @@ import type { EnrichOptions } from './enrich-worker'
 
 /** Runs one stored follow-up; it queues behind runs of the same country. The
  *  entry stays until it ends, so that a restart runs it again. */
-export async function runCountryFollowUp(entry: PendingRun): Promise<void> {
+export async function runCountryFollowUp(entry: PendingRun, resumed = false): Promise<void> {
   const { id, followUp, options: { country, followUps } } = entry
+  // Older entries name no start: without one, a forced run would pay again.
+  const runStartedAt = entry.runStartedAt ?? (resumed ? entry.startedAt : undefined)
   try {
     if (followUp === 'extraction') {
       // Its progress lands on this entry: after a restart it redoes nothing.
       await runReprocessTask(
         { country, force: followUps?.forceExtraction, trigger: 'manual' },
-        { queue: true, record: { entry, store: followUpStore } },
+        { queue: true, record: { entry: { ...entry, runStartedAt }, store: followUpStore } },
       )
     } else {
       await runExternalEnrichmentTask({ country, trigger: 'manual' }, { queue: true })

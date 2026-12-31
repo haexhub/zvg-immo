@@ -67,7 +67,7 @@ describe('resuming reprocess runs that a restart interrupted', () => {
     expect(stored()!.runs).toEqual([])
   })
 
-  it('stores no scheduled run, and records progress where the caller stored it', async () => {
+  it('records progress where the caller stored the run', async () => {
     const { runReprocessTask } = await boot()
     const store = { patch: vi.fn(async () => {}), noteItemStored: vi.fn(async () => {}) }
     vi.mocked(runReprocess).mockImplementation(async (options) => { options!.onAttempted!(); return OUTCOME })
@@ -77,9 +77,37 @@ describe('resuming reprocess runs that a restart interrupted', () => {
     expect(store.patch).toHaveBeenCalledWith('x', { runStartedAt: expect.any(String) })
     expect(store.patch).toHaveBeenCalledWith('x', { attempted: 3 })
     expect(store.noteItemStored).toHaveBeenCalled()
-    vi.mocked(runReprocess).mockResolvedValue(OUTCOME)
-    await runReprocessTask({})
     expect(stored()).toBeUndefined()
+  })
+
+  it('keeps one scheduled run, and drops it once automatic processing is off', async () => {
+    settings.set(KEY, { attempts: 0, runs: [{ id: 'old', startedAt: STARTED, options: {} }] })
+    const releases = holdRuns()
+    const app = await boot()
+
+    void app.runReprocessTask({})
+    await vi.waitFor(() => expect(releases).toHaveLength(1))
+    expect(stored()!.runs).toHaveLength(1)
+    expect(stored()!.runs[0]!.id).not.toBe('old')
+
+    const next = await boot()
+    const { isAutomaticLlmEnabled } = await import('../utils/automatic-task-gate')
+    vi.mocked(isAutomaticLlmEnabled).mockResolvedValueOnce(false)
+    await next.resumeReprocessRuns()
+
+    expect(releases).toHaveLength(1)
+    expect(stored()!.runs).toEqual([])
+  })
+
+  it('replaces an extraction follow-up of the same country with a manual run', async () => {
+    const followUp = (country: string) => ({ id: country, startedAt: STARTED, followUp: 'extraction', options: { country } })
+    settings.set('enrich_pending_runs', { attempts: 0, runs: [followUp('de'), followUp('fr')] })
+    holdRuns()
+    const { runReprocessTask } = await boot()
+
+    void runReprocessTask({ country: 'de', trigger: 'manual' })
+
+    await vi.waitFor(() => expect((settings.get('enrich_pending_runs') as Stored).runs.map((r) => r.id)).toEqual(['fr']))
   })
 
   it('drops a superseded run as soon as the newer one is stored', async () => {
@@ -118,12 +146,16 @@ describe('resuming reprocess runs that a restart interrupted', () => {
     expect(stored()!.runs).toEqual([])
   })
 
-  it('gives up after twenty boots without progress', async () => {
-    settings.set(KEY, { attempts: 20, runs: [{ id: 'a', startedAt: STARTED, options: { trigger: 'manual' } }] })
+  it('resumes at once, waits longer without progress, and gives up after twenty boots', async () => {
+    settings.set(KEY, { attempts: 0, runs: [{ id: 'a', startedAt: STARTED, options: {} }] })
+    vi.resetModules()
+    const { planReprocessResume } = await import('../utils/tasks/reprocess-resume')
 
-    await (await boot()).resumeReprocessRuns()
+    const delays = []
+    for (let i = 0; i < 20; i++) delays.push((await planReprocessResume())! / 60_000)
 
-    expect(runReprocess).not.toHaveBeenCalled()
+    expect(delays.slice(0, 7)).toEqual([0, 1, 2, 4, 8, 10, 10])
+    await expect(planReprocessResume()).resolves.toBeNull()
     expect(stored()!.runs).toEqual([])
   })
 })

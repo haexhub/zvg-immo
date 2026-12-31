@@ -32,6 +32,10 @@ export function addPendingRun(options: EnrichOptions, followUp?: PendingRun['fol
 
 /** For a follow-up's extraction, which records its own progress. */
 export const followUpStore: RunStore = store
+/** A manual reprocess run replaces the extraction follow-ups it shares a
+ *  country with: a restart must not bring them back. */
+export const dropExtractionFollowUps = (replaced: (country: string) => boolean): Promise<void> =>
+  store.drop((run) => run.followUp === 'extraction' && replaced(run.options.country!))
 export const removePendingRun = store.remove
 export const noteEnrichItemStored = store.noteItemStored
 export const takeInterruptedRuns = store.takeInterrupted

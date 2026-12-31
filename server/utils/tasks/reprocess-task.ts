@@ -22,30 +22,29 @@ export const isReprocessActive = queue.isActive
  * locked-auction retry slice. The task facade keeps only Nitro's public entry
  * point; orchestration stays with the other reprocess modules. A newer run
  * aborts the runs that share a country with it, unless it asks to `queue`.
- * A manual run is stored until it ends; a caller that has stored it already
- * passes its `record`.
+ * A run is stored until it ends; a resumed one, or a caller that has stored it
+ * already, passes its `record`.
  */
 export async function runReprocessTask(
   options: ReprocessOptions = {},
   run: { queue?: boolean, record?: RunRecord } = {},
 ): Promise<{ result: ReprocessResult } | Record<string, never>> {
-  if (options.trigger !== 'manual' && !await isAutomaticLlmEnabled()) {
+  // A run passed with its record was accepted before: no gates for it.
+  if (!run.record && options.trigger !== 'manual' && !await isAutomaticLlmEnabled()) {
     console.log('[reprocess] automatic LLM processing disabled — skipping scheduled/boot run')
     return {}
   }
-  if (options.trigger !== 'manual' && queue.isActive()) {
+  if (!run.record && options.trigger !== 'manual' && queue.isActive()) {
     console.log('[reprocess] a run is already active — skipping scheduled/boot run')
     return {}
   }
   const scope = lockScope(options)
   // Stored before it waits: a restart must not lose a queued run.
-  const pending = run.record
-    ? Promise.resolve(run.record)
-    : options.trigger === 'manual' ? addReprocessRun(options) : null
+  const pending = run.record ? Promise.resolve(run.record) : addReprocessRun(options)
   // No await up to queue.run: registered right away, so isActive() sees it.
   const done = queue.run(scope, async (signal) => {
     const record = await pending
-    const tracked = record ? await trackedOptions(options, record) : options
+    const tracked = await trackedOptions(options, record)
     const status = await startRunStatus()
     const label = `reprocess[${scope?.join('+') ?? 'all'}]`
     logTaskMemory(label, 'start')
@@ -87,14 +86,18 @@ export async function runReprocessTask(
   } finally {
     const record = await pending
     // Another store's entry is its caller's to remove.
-    if (record?.store === pendingReprocessRuns) await pendingReprocessRuns.remove(record.entry.id)
+    if (record.store === pendingReprocessRuns) await pendingReprocessRuns.remove(record.entry.id)
   }
 }
 
-/** Queues the manual runs a restart cut off, in the order they were requested. */
+/** Queues the runs a restart cut off, in the order they were requested. */
 export async function resumeReprocessRuns(): Promise<void> {
-  if (await pendingReprocessRuns.countBoot() === null) return
-  const runs = await pendingReprocessRuns.takeInterrupted()
+  let runs = await pendingReprocessRuns.takeInterrupted()
+  if (!await isAutomaticLlmEnabled()) {
+    const skipped = runs.filter((run) => run.options.trigger !== 'manual')
+    await Promise.all(skipped.map((run) => pendingReprocessRuns.remove(run.id)))
+    runs = runs.filter((run) => !skipped.includes(run))
+  }
   if (runs.length > 0) console.log(`[reprocess] resuming ${runs.length} interrupted run(s)`)
   await Promise.all(runs.map((entry) => runReprocessTask(
     entry.options,

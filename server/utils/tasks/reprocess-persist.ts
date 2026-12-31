@@ -12,7 +12,6 @@ export interface ReprocessPersistContext {
   runTrigger: 'cron' | 'manual'
   /** The run's start timestamp (`updated_at` of the touched auctions). */
   at: string
-  onAttempted?: () => void
 }
 
 export async function persistReprocessEntry(
@@ -60,7 +59,6 @@ export async function persistReprocessEntry(
     llmFailures,
     llmAttempted,
   })
-  if (llmAttempted) ctx.onAttempted?.()
   record.auction = updated
   record.artifactVersionId = artifactVersionId
 }
