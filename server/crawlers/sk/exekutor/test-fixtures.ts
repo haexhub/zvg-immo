@@ -50,3 +50,8 @@ export const changePage = (ref: string, change: string) => table([
   'Dražobná vyhláška:', 'Zmena', 'Číslo exekučného konania:', '336EX 256/25', 'Číslo zverejnenia v OV:', ref,
   'Dátum konania dražby:', '15. 2. 2027', 'Menené skutočnosti:', change,
 ])
+
+export const fixPage = (ref: string, text: string) => table([
+  'Dražobná vyhláška:', 'Oprava chýb v písaní', 'Číslo exekučného konania:', '336EX 256/25', 'Číslo zverejnenia v OV:', ref,
+  'Dátum konania dražby:', '15. 2. 2027', 'Oprava v časti:', 'Termín', 'Pôvodný text:', 'termín dražby 15. 2. 2027', 'Správne znenie textu:', text,
+])

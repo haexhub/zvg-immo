@@ -1,5 +1,6 @@
 import type { Auction } from '~/types/auction'
 import { toAuctionWallClock } from '~/lib/auction-time'
+import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
 import { COUNTRY, SK_REGIONS } from '../constants'
 import { EXEKUTOR_PLATFORM_ID, ISSUE_WINDOW, issueUrl, noticeUrl, OV_INDEX } from './constants'
 import { fetchOv } from './fetch'
@@ -22,14 +23,21 @@ async function cached<K, V>(map: Map<K, V>, key: K, load: () => Promise<V>): Pro
 
 const caseKey = (s: string) => s.replace(/\s/g, '').toUpperCase()
 
-function apply(announced: Map<string, Announcement>, c: Correction): void {
-  const matches = announced.has(c.ref)
-    ? [c.ref]
+type Announced = Map<string, Announcement & { formularId: string }>
+
+function apply(announced: Announced, c: Correction): void {
+  // Some corrections refer to the notice's page id instead of its number.
+  const referred = [...announced].find(([x, a]) => x === c.ref || a.formularId === c.ref)
+  const matches = referred
+    ? [referred[0]]
     : [...announced].filter(([, a]) => caseKey(a.caseNumber) === caseKey(c.caseNumber)
       && a.auctionDateIso.slice(0, 10) === c.originalDate).map(([x]) => x)
   for (const x of matches) {
     if (c.cancels) announced.delete(x)
-    else if (c.newDateIso) announced.set(x, { ...announced.get(x)!, auctionDateIso: c.newDateIso })
+    else if (c.newDate) {
+      const a = announced.get(x)!
+      announced.set(x, { ...a, auctionDateIso: `${c.newDate}T${c.newTime ?? a.auctionDateIso.slice(11)}` })
+    }
   }
 }
 
@@ -66,29 +74,37 @@ function toAuction(x: string, formularId: string, a: Announcement): Auction {
   }
 }
 
+/** A few broken notices are left out and asked for again next run; many mean
+ *  the gazette itself is off. */
+const MAX_FAILED_NOTICES = 5
+
 /** Announced executor auctions of property from today on. */
 export async function fetchAllListings(now = new Date(), known = processCache, window = ISSUE_WINDOW): Promise<Auction[]> {
   const newest = parseNewestIssue(await fetchOv(OV_INDEX))
-  const announced = new Map<string, Announcement>()
-  const formulars = new Map<string, string>()
+  const announced: Announced = new Map()
+  let failed = 0
   // Oldest first, so a correction always finds what it corrects.
   for (let id = newest - window + 1; id <= newest; id++) {
     const entries = await cached(known.issues, id, async () => parseIssue(await fetchOv(issueUrl(id))))
     for (const { x, formularId, correction } of entries) {
-      const notice = await cached(known.notices, formularId, async () => {
-        const html = await fetchOv(noticeUrl(formularId))
-        return correction ? parseCorrection(html) : parseAnnouncement(html)
-      })
+      let notice
+      try {
+        notice = await cached(known.notices, formularId, async () => {
+          const html = await fetchOv(noticeUrl(formularId))
+          return correction ? parseCorrection(html) : parseAnnouncement(html)
+        })
+      } catch (err) {
+        if (err instanceof SourceRateLimitedError || ++failed > MAX_FAILED_NOTICES) throw err
+        console.warn(`[sk-exekutor] notice ${x} left out:`, err instanceof Error ? err.message : err)
+        continue
+      }
       if (!notice) continue
       if ('cancels' in notice) apply(announced, notice)
-      else {
-        announced.set(x, notice)
-        formulars.set(x, formularId)
-      }
+      else announced.set(x, { ...notice, formularId })
     }
   }
   const today = toAuctionWallClock(now.toISOString(), COUNTRY)!.slice(0, 10)
   return [...announced]
     .filter(([, a]) => a.auctionDateIso.slice(0, 10) >= today)
-    .map(([x, a]) => toAuction(x, formulars.get(x)!, a))
+    .map(([x, a]) => toAuction(x, a.formularId, a))
 }

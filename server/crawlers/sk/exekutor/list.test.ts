@@ -60,6 +60,22 @@ describe('fetchAllListings', () => {
     expect((await fetchAllListings(NOW, cache(), 1))[0]!.auctionDateIso).toBe('2027-03-22T08:00:00')
   })
 
+  it('matches a reference to the notice id and leaves the sibling lot alone', async () => {
+    stubGazette(
+      { 4000: issuePage([{ id: '1', x: 'X01' }, { id: '2', x: 'X02' }, correction('8', 'X08')]) },
+      { 1: announcementPage(), 2: announcementPage(), 8: cancellationPage('2') },
+    )
+    expect((await fetchAllListings(NOW, cache(), 1)).map((a) => a.externalId)).toEqual(['X01'])
+  })
+
+  it('keeps the time when only the day moves', async () => {
+    stubGazette(
+      { 4000: issuePage([{ id: '1', x: 'X01' }, correction('8', 'X08')]) },
+      { 1: announcementPage(), 8: changePage('X01', 'termín konania dražby na dátum 22.03.2027') },
+    )
+    expect((await fetchAllListings(NOW, cache(), 1))[0]!.auctionDateIso).toBe('2027-03-22T10:00:00')
+  })
+
   it('loads each issue and notice once', async () => {
     const fetch = stubGazette({ 4000: issuePage([{ id: '1', x: 'X01' }]) }, { 1: announcementPage() })
     const known = cache()
@@ -76,8 +92,16 @@ describe('fetchAllListings', () => {
     expect(known.issues.size).toBe(0)
   })
 
-  it('fails rather than returning a partial list', async () => {
-    stubGazette({ 4000: issuePage([{ id: '1', x: 'X01' }]) }, {})
+  it('skips a broken notice and asks for it again next time', async () => {
+    const fetch = stubGazette({ 4000: issuePage([{ id: '1', x: 'X01' }, { id: '7', x: 'X07' }]) }, { 1: announcementPage() })
+    const known = cache()
+    expect(await fetchAllListings(NOW, known, 1)).toHaveLength(1)
+    await fetchAllListings(NOW, known, 1)
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith('IdFormular=7'))).toHaveLength(2)
+  })
+
+  it('fails when many notices are broken', async () => {
+    stubGazette({ 4000: issuePage([1, 2, 3, 4, 5, 6].map((n) => ({ id: `${n}`, x: `X0${n}` }))) }, {})
     await expect(fetchAllListings(NOW, cache(), 1)).rejects.toThrow(/404/)
   })
 })

@@ -21,7 +21,10 @@ export interface Correction {
   caseNumber: string
   /** YYYY-MM-DD */
   originalDate: string | null
-  newDateIso: string | null
+  /** YYYY-MM-DD */
+  newDate: string | null
+  /** HH:mm:ss; null keeps the announced time. */
+  newTime: string | null
 }
 
 /** The notices are report tables, a label in one cell and its value in the next.
@@ -41,15 +44,35 @@ const after = (cells: readonly string[], label: string) => {
 const allAfter = (cells: readonly string[], label: string) =>
   cells.flatMap((c, i) => (c === label ? cells[i + 1] ?? [] : []))
 
-/** Labels of the amounts wrap over several cells. */
+/** Labels of the amounts wrap over several cells. A notice with several
+ *  property blocks states one amount in each, so they add up. */
 function amount(cells: readonly string[], labelStart: string): number | null {
-  const i = cells.findIndex((c) => c.startsWith(labelStart))
-  if (i < 0) return null
-  for (const cell of cells.slice(i + 1, i + 4)) {
-    const match = /^(\d[\d ]*(?:,\d+)?) ?(?:EUR|€|eur)$/.exec(cell)
-    if (match) return Number(match[1]!.replace(/ /g, '').replace(',', '.')) || null
-  }
-  return null
+  let sum = 0
+  cells.forEach((label, i) => {
+    if (!label.startsWith(labelStart)) return
+    for (const cell of cells.slice(i + 1, i + 4)) {
+      const match = /^(\d[\d ]*(?:,\d+)?) ?(?:EUR|€|eur)$/.exec(cell)
+      if (match) {
+        sum += Number(match[1]!.replace(/ /g, '').replace(',', '.'))
+        return
+      }
+    }
+  })
+  return Math.round(sum * 100) / 100 || null
+}
+
+/** Every "Výmera:" belongs to the parcel number last stated before it; building
+ *  sections state a number too, without a size. */
+function readParcels(cells: readonly string[]) {
+  const parcels: { number: string; sqm: number; kind: string }[] = []
+  let number = ''
+  cells.forEach((cell, i) => {
+    const value = cells[i + 1] ?? ''
+    if (cell === 'Číslo parcely:') number = value
+    if (cell === 'Výmera:') parcels.push({ number, sqm: Number(/^\d+/.exec(value.replace(/ /g, ''))?.[0] ?? 0), kind: '' })
+    if (cell === 'Druh:' && parcels.length) parcels.at(-1)!.kind ||= value
+  })
+  return parcels
 }
 
 function isoDate(value: string): string | null {
@@ -57,9 +80,19 @@ function isoDate(value: string): string | null {
   return m ? `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}` : null
 }
 
-function isoTime(value: string): string {
+function isoTime(value: string): string | null {
   const m = /(\d{1,2})[:.](\d{2})/.exec(value)
-  return m ? `${m[1]!.padStart(2, '0')}:${m[2]}:00` : '00:00:00'
+  return m ? `${m[1]!.padStart(2, '0')}:${m[2]}:00` : null
+}
+
+/** The new term of a change ("termín konania dražby z … na …") or of a
+ *  corrected error. Both are free text. */
+function movedTo(cells: readonly string[]): { newDate: string | null; newTime: string | null } {
+  const start = cells.findIndex((c) => c === 'Menené skutočnosti:' || c === 'Správne znenie textu:')
+  const text = start < 0 ? '' : cells.slice(start + 1, start + 4).join(' ').split(/-? ?všetky|Dôvody|Dátum vykonanej/i)[0]!
+  const term = /(?:termín(?: konania)? dražby|termín konania|Dátum konania dražby)(.*)/i.exec(text)?.[1] ?? ''
+  const last = [...term.matchAll(/(\d{1,2}\. ?\d{1,2}\. ?\d{4})((?:(?!\d{1,2}\. ?\d{1,2}\.)\D){0,20}\d{1,2}[:.]\d{2})?/g)].at(-1)
+  return { newDate: last ? isoDate(last[1]!) : null, newTime: last?.[2] ? isoTime(last[2]) : null }
 }
 
 /** Some notices put the cadastre's code in front: "10 - rodinný dom". */
@@ -76,18 +109,11 @@ export function parseAnnouncement(html: string): Announcement | null {
   const date = isoDate(after(cells, 'Dátum konania dražby:'))
   if (!date) return null
 
-  const numbers = allAfter(cells, 'Číslo parcely:')
-  const sizes = allAfter(cells, 'Výmera:')
-  const kinds = allAfter(cells, 'Druh:')
-  // A building section repeats the number of its parcel, but has no size.
-  const parcels = sizes.map((size, i) => ({
-    number: numbers[i] ?? '',
-    sqm: Number(/^\d+/.exec(size.replace(/ /g, ''))?.[0] ?? 0),
-    kind: kinds[i] ?? '',
-  }))
+  const parcels = readParcels(cells)
   // Only the fractions: the field is free text and may name the owner.
   const shares = allAfter(cells, 'Podiel:').map((s) => s.match(/\d+ ?\/ ?\d+/g)?.join(', ') ?? '')
-  const flat = cells.some((c) => /^Byt(?:y:| č)/.test(c))
+  // Free text is only searched for the word, never stored.
+  const flat = cells.some((c) => /^Byty:|\bbyt č|izbov\S+ byt(?![a-zá-ž])/i.test(c))
   const whole = shares.length > 0 && shares.every((s) => /^1\/1(?!\d)/.test(s))
   // The cadastre also states kinds as bare code numbers.
   const named = (kind: string) => kind !== '' && !/^\d+\.?$/.test(kind)
@@ -108,7 +134,7 @@ export function parseAnnouncement(html: string): Announcement | null {
 
   return {
     caseNumber: after(cells, 'Číslo exekučného konania:'),
-    auctionDateIso: `${date}T${isoTime(after(cells, 'Čas konania dražby:'))}`,
+    auctionDateIso: `${date}T${isoTime(after(cells, 'Čas konania dražby:')) ?? '00:00:00'}`,
     title: building ? capitalize(building) : flat ? 'Byt' : largest ? capitalize(largest) : 'Nehnuteľnosť',
     address: town ? `${town}${district ? `, okres ${district}` : ''}` : null,
     description,
@@ -120,15 +146,11 @@ export function parseAnnouncement(html: string): Announcement | null {
 
 export function parseCorrection(html: string): Correction {
   const cells = readCells(html)
-  const changes = cells.indexOf('Menené skutočnosti:')
-  const moved = changes < 0 ? null
-    : /termín\D{0,60}?(\d{1,2}\. ?\d{1,2}\. ?\d{4})(\D{0,20}\d{1,2}[:.]\d{2})?/i.exec(cells.slice(changes + 1, changes + 4).join(' '))
-  const date = moved && isoDate(moved[1]!)
   return {
     cancels: after(cells, 'Dražobná vyhláška:').startsWith('Zrušenie'),
     ref: after(cells, 'Číslo zverejnenia v OV:'),
     caseNumber: after(cells, 'Číslo exekučného konania:'),
     originalDate: isoDate(after(cells, 'Dátum konania dražby:')),
-    newDateIso: date ? `${date}T${isoTime(moved![2] ?? '')}` : null,
+    ...movedTo(cells),
   }
 }
