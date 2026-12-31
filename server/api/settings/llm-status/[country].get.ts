@@ -12,10 +12,11 @@ export interface LlmStatusItem {
   auctionDateIso: string | null
   llmFailures: number
   lastErrorMessage: string | null
+  lastErrorAt: string | null
 }
 
 /** What is kept per match while streaming, before the error message is resolved for the page. */
-type LlmStatusMatch = Omit<LlmStatusItem, 'lastErrorMessage'>
+type LlmStatusMatch = Omit<LlmStatusItem, 'lastErrorMessage' | 'lastErrorAt'>
 
 export interface LlmStatusList {
   items: LlmStatusItem[]
@@ -38,11 +39,11 @@ type LlmStatusSort = typeof SORT_FIELDS[number]
  *  same "last failed extraction call" concept) instead of drifting from it —
  *  admin-triggered trial runs are excluded since they never affect llmFailures
  *  or this bucket's classification in the first place. */
-async function lastErrorMessages(identities: { platform: string; externalId: string }[]): Promise<Map<string, string>> {
+async function lastErrors(identities: { platform: string; externalId: string }[]): Promise<Map<string, { message: string; at: string }>> {
   const db = getPool()
   if (!db || identities.length === 0) return new Map()
-  const { rows } = await db.query<{ platform: string; external_id: string; error_message: string | null }>(
-    `SELECT DISTINCT ON (platform, external_id) platform, external_id, error_message
+  const { rows } = await db.query<{ platform: string; external_id: string; error_message: string | null; occurred_at: Date | string }>(
+    `SELECT DISTINCT ON (platform, external_id) platform, external_id, error_message, occurred_at
      FROM llm_usage_events
      WHERE task = 'extraction' AND status = 'failed' AND source IS DISTINCT FROM 'admin-trial'
        AND (platform, external_id) IN (SELECT * FROM unnest($1::text[], $2::text[]))
@@ -52,7 +53,7 @@ async function lastErrorMessages(identities: { platform: string; externalId: str
   return new Map(
     rows
       .filter((row): row is typeof row & { error_message: string } => row.error_message != null)
-      .map((row) => [`${row.platform}:${row.external_id}`, row.error_message]),
+      .map((row) => [`${row.platform}:${row.external_id}`, { message: row.error_message, at: new Date(row.occurred_at).toISOString() }]),
   )
 }
 
@@ -117,14 +118,15 @@ export default defineEventHandler(async (event): Promise<LlmStatusList> => {
   })
   const page = matching.slice(offset, offset + limit)
   const errors = bucket === 'error'
-    ? await lastErrorMessages(page.map((item) => ({ platform: item.platform, externalId: item.externalId })))
-    : new Map<string, string>()
+    ? await lastErrors(page.map((item) => ({ platform: item.platform, externalId: item.externalId })))
+    : new Map<string, { message: string; at: string }>()
 
   return {
     total: matching.length,
     items: page.map((item) => ({
       ...item,
-      lastErrorMessage: errors.get(`${item.platform}:${item.externalId}`) ?? null,
+      lastErrorMessage: errors.get(`${item.platform}:${item.externalId}`)?.message ?? null,
+      lastErrorAt: errors.get(`${item.platform}:${item.externalId}`)?.at ?? null,
     })),
   }
 })

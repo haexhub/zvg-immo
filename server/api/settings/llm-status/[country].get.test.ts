@@ -122,14 +122,14 @@ describe('/api/settings/llm-status/[country]', () => {
     vi.stubGlobal('createError', (input: { statusCode: number; statusMessage: string }) => Object.assign(new Error(input.statusMessage), input))
     const { readAuctionRecords } = await import('~/server/utils/auction-record')
     const { getPool } = await import('~/server/utils/db')
-    const query = vi.fn(async (_sql: string, _params?: unknown[]) => ({ rows: [{ platform: 'zvg-portal', external_id: '1', error_message: 'quota exceeded' }] }))
+    const query = vi.fn(async (_sql: string, _params?: unknown[]) => ({ rows: [{ platform: 'zvg-portal', external_id: '1', error_message: 'quota exceeded', occurred_at: new Date('2026-08-30T08:00:00.000Z') }] }))
     vi.mocked(getPool).mockReturnValue({ query } as never)
     vi.mocked(readAuctionRecords).mockResolvedValue([record('1', { llmFailures: 3 })])
 
     const handler = (await import('./[country].get')).default as (event: unknown) => Promise<unknown>
-    const result = await handler({}) as { items: { lastErrorMessage: string | null }[] }
+    const result = await handler({}) as { items: { lastErrorMessage: string | null; lastErrorAt: string | null }[] }
 
-    expect(result.items[0]?.lastErrorMessage).toBe('quota exceeded')
+    expect(result.items[0]).toMatchObject({ lastErrorMessage: 'quota exceeded', lastErrorAt: '2026-08-30T08:00:00.000Z' })
     expect(query.mock.calls[0]?.[0]).toContain("task = 'extraction'")
     expect(query.mock.calls[0]?.[0]).toContain("status = 'failed'")
     expect(query.mock.calls[0]?.[0]).toContain("admin-trial")

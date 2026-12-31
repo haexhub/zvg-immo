@@ -49,7 +49,7 @@ describe('readCrawlStatusList', () => {
         rows: [{
           platform: 'zvg-portal', external_id: '1', title: 'Haus', region: 'Berlin',
           case_number: '1 K 1/26', auction_date_iso: new Date('2026-09-01T00:00:00.000Z'),
-          last_error_message: 'timeout',
+          last_error_message: 'timeout', last_error_at: new Date('2026-08-30T08:00:00.000Z'),
         }],
       })
       .mockResolvedValueOnce({ rows: [{ count: '42' }] })
@@ -59,6 +59,7 @@ describe('readCrawlStatusList', () => {
       items: [{
         platform: 'zvg-portal', externalId: '1', title: 'Haus', region: 'Berlin',
         caseNumber: '1 K 1/26', auctionDateIso: '2026-09-01T00:00:00.000Z', lastErrorMessage: 'timeout',
+        lastErrorAt: '2026-08-30T08:00:00.000Z',
       }],
       total: 42,
     })

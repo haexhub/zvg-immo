@@ -591,7 +591,9 @@
       "pageInfo": "{from}–{to} von {total}",
       "prevPage": "Zurück",
       "nextPage": "Weiter",
-      "colFailures": "Fehlversuche"
+      "colFailures": "Fehlversuche",
+      "colProgress": "Fortschritt",
+      "colErrorAt": "Zeitpunkt"
     },
     "dailySnapshots": {
       "title": "Verlauf",
@@ -916,6 +918,25 @@
       "discardTitle": "Eingaben verwerfen?",
       "discardText": "Die Änderungen sind noch nicht gespeichert.",
       "discard": "Verwerfen"
+    },
+    "progress": {
+      "active": "Gerade in Arbeit ({count})",
+      "seconds": "{seconds} s",
+      "rejections": "nach {n} Ablehnung | nach {n} Ablehnungen",
+      "steps": {
+        "detail": "Detailseite abrufen",
+        "documents": "Dokumente laden",
+        "reading": "Text lesen",
+        "llm": "KI fragt {model}",
+        "photos": "Fotos verarbeiten",
+        "saving": "Speichern"
+      },
+      "states": {
+        "waiting": "wartet",
+        "unplanned": "nicht eingeplant",
+        "done": "fertig",
+        "failed": "fehlgeschlagen"
+      }
     }
   },
   "localeSwitcher": {

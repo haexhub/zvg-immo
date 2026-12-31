@@ -9,7 +9,7 @@ Als Admin sehe ich in der Liste eines Landes bei jeder Auktion, was gerade mit i
 1. **Given** ein laufender Reprocess-Lauf, **When** ich „KI-Extraktion“ eines Landes öffne, **Then** steht bei jeder gerade bearbeiteten Auktion der aktuelle Schritt mit Nummer (z. B. „3/4 KI fragt claude-sonnet-5-6“) und die Dauer seit Beginn des Schritts.
 2. **Given** ein laufender Crawl (Enrich), **When** ich „Crawling“ öffne, **Then** steht dort dasselbe mit den Schritten des Crawls.
 3. **Given** die offene Liste, **When** eine Auktion den Schritt wechselt, **Then** ändert sich die Anzeige innerhalb weniger Sekunden ohne Neuladen.
-4. **Given** bearbeitete Auktionen, **Then** stehen sie am Anfang der Liste, unabhängig von Seite und Sortierung.
+4. **Given** bearbeitete Auktionen, **Then** stehen sie in einem Block „Gerade in Arbeit“ über der Liste, unabhängig von Filter, Seite und Sortierung.
 5. **Given** eine Auktion, die ein laufender Lauf noch vor sich hat, **Then** steht dort „wartet“.
 6. **Given** eine offene Auktion, die kein laufender Lauf eingeplant hat (z. B. Budget erschöpft), **Then** steht dort „nicht eingeplant“.
 7. **Given** eine Auktion, deren Bearbeitung endet, **Then** steht dort „fertig“ oder der Fehler, bis die Liste neu geladen wird.
@@ -31,7 +31,7 @@ Ein Schritt, den eine Auktion nicht braucht (keine Dokumente, keine Fotos), wird
 - Die Spalte „Fortschritt“ gibt es bei „KI-Extraktion“ und „Crawling“.
 - Sie gilt für geplante und manuelle Läufe, auch wenn mehrere gleichzeitig laufen.
 - Der Stand lebt im Speicher der App, ohne Änderung am Datenbankschema. Nach einem Neustart zeigt die Liste nur, was danach wieder läuft.
-- Abgefragt wird nur, solange ein Lauf aktiv und die Liste offen ist. Die teuren Länderzähler werden dafür nicht neu berechnet.
+- Abgefragt wird, solange die Liste offen ist, damit auch geplante Läufe erscheinen; die Abfrage liest nur den Arbeitsspeicher. Die teuren Länderzähler werden dafür nicht neu berechnet.
 - Der Zeitstempel gilt für die Fehlerlisten aller Stufen, die einen Zeitpunkt kennen; ist keiner gespeichert, bleibt das Feld leer.
 - Texte in Deutsch und Englisch.
 
