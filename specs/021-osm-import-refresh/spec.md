@@ -20,6 +20,10 @@ werden von selbst erneuert.
   sind: das am längsten nicht versuchte, damit ein dauerhaft scheiterndes Land die
   anderen nicht blockiert.
 - Der Schutz bei zu wenig Plattenplatz bleibt.
+- Solange die App Geo-Merkmale neu baut (`geo_features_unfinished_build`), wird nichts
+  erneuert; fehlende und angeforderte Länder laden trotzdem.
+- Nach einem Lauf, der etwas geladen hat, folgt `VACUUM`, damit das nächste Land den
+  Platz der alten Zeilen nutzen kann.
 
 ## Entscheidungen
 
