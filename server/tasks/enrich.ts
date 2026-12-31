@@ -44,9 +44,10 @@ export async function runEnrichTask(
   resumed?: PendingRun,
 ): Promise<Awaited<ReturnType<typeof runEnrich>> | Record<string, never>> {
   const automatic = options.trigger !== 'manual'
-  if (automatic && !await isAutomaticCrawlingEnabled()) {
+  // Not for a resumed run: waiting here would queue it behind the manual runs
+  // resumed after it. The check in the queue covers it.
+  if (automatic && !resumed && !await isAutomaticCrawlingEnabled()) {
     console.log('[enrich] automatic crawling disabled — skipping scheduled/boot run')
-    if (resumed) await removePendingRun(resumed.id)
     return {}
   }
   if (automatic && !resumed && automaticRuns > 0) {

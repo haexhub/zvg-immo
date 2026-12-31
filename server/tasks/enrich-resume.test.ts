@@ -123,6 +123,19 @@ describe('resuming enrich runs that a restart interrupted', () => {
     expect(stored().runs).toEqual([])
   })
 
+  it('resumes in the order requested: a scheduled run stays ahead of later manual ones', async () => {
+    settings.set(KEY, { attempts: 0, runs: [
+      { id: 'a', startedAt: STARTED, options: {} },
+      { id: 'b', startedAt: STARTED, options: { country: 'de', trigger: 'manual' } },
+    ] })
+    const releases = holdRuns()
+
+    void (await boot()).resumeEnrichRuns()
+    await vi.waitFor(() => expect(releases).toHaveLength(1))
+
+    expect(vi.mocked(runEnrich).mock.calls[0]![0]).toEqual({})
+  })
+
   it('gives up after twenty boots without progress', async () => {
     settings.set(KEY, { attempts: 0, runs: [{ id: 'a', startedAt: STARTED, options: {} }] })
     const app = await boot()
