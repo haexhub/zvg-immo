@@ -123,6 +123,22 @@ describe('fetchResult', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
+  const outbid = notice('Zuschlag mit Überbot - Top 1', meistbot('10,00'), { published: '01.10.2026' })
+
+  it('looks for the award after a higher offer before settling the outbid one', async () => {
+    portal({
+      orig: outbid,
+      search: list(row('aaa2', 'Zuschlag nach Überbot')),
+      aaa2: notice('Zuschlag nach Überbot - Top 1', meistbot('20,00')),
+    })
+    await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 20))
+  })
+
+  it('settles the outbid amount when no later award is published', async () => {
+    portal({ orig: outbid, search: list(row('aaa1', 'Zuschlag ohne Überbot')), aaa1: without })
+    await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 10))
+  })
+
   it('prefers the award after a higher offer', async () => {
     portal({
       search: list(row('aaa1', 'Zuschlag mit Überbot'), row('aaa2', 'Zuschlag nach Überbot')),

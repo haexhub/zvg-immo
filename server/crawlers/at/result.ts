@@ -126,9 +126,15 @@ async function findNotice({ externalId, detailUrl, day, region, authority, caseN
 
 export async function fetchResult(ref: ResultRef): Promise<FetchedResult> {
   const stored = await fetchPage(ref.detailUrl)
-  const own = stored == null ? null : parseAtNotice(stored).result
+  const parsed = stored == null ? null : parseAtNotice(stored)
+  const own = parsed?.result ?? null
   // Once the round for written offers is over, an award may have followed.
   const awardMayFollow = own?.state === 'final' && own.outcome === 'no_bid_hearing' && !own.recheckAt
+  // A higher offer may have won, published as a notice of its own.
+  if (own?.state === 'final' && !own.recheckAt && parsed!.heading.startsWith('Zuschlag mit Überbot')) {
+    const later = await findNotice(ref)
+    return later?.heading.startsWith('Zuschlag nach Überbot') ? later.result : own
+  }
   if (own?.state === 'final' && !awardMayFollow) return own
   return (await findNotice(ref))?.result ?? own ?? { state: 'pending' }
 }

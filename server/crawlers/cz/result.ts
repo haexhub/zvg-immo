@@ -8,9 +8,13 @@ const CALLED_OFF = new Set(['cancelled', 'abandoned', 'annulment'])
 const OPEN = new Set(['draft', 'upcoming', 'bidding', 'objections', 'drawn', 'deferred', 'deleted'])
 const ENDED = new Set(['finished', 'paid'])
 
-/** After the overbid window. Short: the portal drops an ended lot about when
- *  the window closes. */
+/** First look after the overbid window. Short: the portal drops an ended lot
+ *  about when the window closes. */
 const OVERBID_BUFFER_MS = 60 * 60_000
+/** How long the bailiff's decision on an overbid can still appear. Until then
+ *  the price stays provisional and is looked at daily. */
+const DECISION_MS = 14 * 24 * 60 * 60_000
+const DAY_MS = 24 * 60 * 60_000
 
 /** Only these fields are read: the same JSON carries bidders' names and bank
  *  account numbers, which must never be stored or logged. */
@@ -58,8 +62,13 @@ export function parseCzResult(html: string, hash: string, now = new Date()): Fet
   }
   if (auction.currency && auction.currency !== 'CZK') throw new Error('portaldrazeb.cz result: unexpected currency')
   if (!auction.current_price) throw new Error(`portaldrazeb.cz result: no price for ${hash}`)
-  const recheckAt = new Date(Date.parse(auction.overbid_end_at ?? '') + OVERBID_BUFFER_MS)
-  return { ...final, outcome: 'awarded', price: auction.current_price, ...(now < recheckAt && { recheckAt }) }
+  const windowEnd = Date.parse(auction.overbid_end_at ?? '')
+  if (result === 'awarded_overbid' && Number.isNaN(windowEnd)) {
+    throw new Error(`portaldrazeb.cz result: no end of the overbid window for ${hash}`)
+  }
+  const open = now.getTime() < windowEnd + DECISION_MS
+  const recheckAt = open ? new Date(Math.max(windowEnd + OVERBID_BUFFER_MS, now.getTime() + DAY_MS)) : null
+  return { ...final, outcome: 'awarded', price: auction.current_price, ...(recheckAt && { recheckAt }) }
 }
 
 export async function fetchResult({ externalId, detailUrl }: { externalId: string; detailUrl: string }): Promise<FetchedResult> {

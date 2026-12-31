@@ -15,7 +15,8 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('parseCzResult', () => {
   it.each(['awarded', 'awarded_overbid'])('reads the hammer price of a lot %s', (status) => {
-    expect(parse({ status: 'finished', current_price: 766000, result: { status } })).toEqual(final('awarded', 766000))
+    const auction = { status: 'finished', current_price: 766000, result: { status }, overbid_end_at: '2026-11-01T00:00:00Z' }
+    expect(parse(auction)).toEqual(final('awarded', 766000))
   })
 
   it('does not claim a sale once the price is paid: an overbid may have replaced it', () => {
@@ -27,7 +28,17 @@ describe('parseCzResult', () => {
   it('gives the hammer price as provisional while a higher offer (předražek) can still be filed', () => {
     expect(parse({ ...award, overbid_end_at: '2027-01-05T22:59:59.000+00:00' }))
       .toEqual({ ...final('awarded', 127334), recheckAt: new Date('2027-01-05T23:59:59.000Z') })
-    expect(parse({ ...award, overbid_end_at: '2026-12-30T22:59:59.000+00:00' })).toEqual(final('awarded', 127334))
+  })
+
+  it('stays provisional, looked at daily, while the decision on an overbid can still appear', () => {
+    expect(parse({ ...award, overbid_end_at: '2026-12-30T22:59:59.000+00:00' }))
+      .toEqual({ ...final('awarded', 127334), recheckAt: new Date('2027-01-01T12:00:00.000Z') })
+    expect(parse({ ...award, overbid_end_at: '2026-12-17T11:00:00.000+00:00' })).toEqual(final('awarded', 127334))
+  })
+
+  it('does not take a missing window as a closed one', () => {
+    expect(() => parse(award)).toThrow('overbid window')
+    expect(() => parse({ ...award, overbid_end_at: 'soon' })).toThrow('overbid window')
   })
 
   it('names no price once a decision on a higher offer is published', () => {

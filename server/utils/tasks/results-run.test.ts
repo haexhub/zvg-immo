@@ -247,6 +247,28 @@ describe('runResults on a provisional row', () => {
     expect(writes[0]!.sql).toContain('checked_at = CASE WHEN auction_results.outcome IS NULL THEN EXCLUDED.checked_at ELSE auction_results.checked_at END')
   })
 
+  it('drops the result of an earlier date when the fetch for the new one fails', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => { throw new Error('HTTP 410') } })
+    rows['lt-x'] = [{ ...candidate('m'), moved: true } as never]
+
+    await run()
+
+    expect(writes).toHaveLength(2)
+    expect(writes[0]!.sql).toContain('outcome = NULL')
+    expect(writes[0]!.params).toEqual(['lt-x', 'm'])
+    expect(writes[1]!.params).toEqual(['lt-x', 'm', 1, NOW, new Date('2026-12-31T12:00:00.000Z')])
+  })
+
+  it('starts counting tries anew for a provisional result', async () => {
+    const recheckAt = new Date('2027-01-27T00:00:00.000Z')
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => ({ ...sold, recheckAt }) })
+    rows['lt-x'] = [candidate('1', 5)]
+
+    await run()
+
+    expect(writes[0]!.params[7]).toBe(0)
+  })
+
   it('does not count a result from before a new date as one to keep', async () => {
     registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => pending })
 

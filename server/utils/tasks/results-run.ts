@@ -39,6 +39,8 @@ interface Candidate {
   failures: number
   /** The stored result is shown, but may still change. */
   provisional: boolean
+  /** The auction got a new date after the stored result was read. */
+  moved: boolean
   day: string | null
   region: string
   authority: string
@@ -57,6 +59,7 @@ async function findCandidates(db: Pool, platform: string): Promise<Candidate[]> 
     `SELECT a.external_id, fs.detail_url_upstream,
             to_char(a.auction_date_iso AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
             a.region, a.authority, a.case_number, a.title, d.address, d.description,
+            COALESCE(a.auction_date_iso > r.checked_at, false) AS moved,
             CASE WHEN a.auction_date_iso > r.checked_at THEN 0 ELSE COALESCE(r.attempts, 0) END AS attempts,
             CASE WHEN a.auction_date_iso > r.checked_at THEN 0 ELSE COALESCE(r.failures, 0) END AS failures,
             CASE WHEN a.auction_date_iso > r.checked_at THEN false ELSE r.provisional END AS provisional
@@ -88,6 +91,8 @@ async function reschedule(db: Pool, platform: string, externalId: string, attemp
 async function storeResult(db: Pool, platform: string, externalId: string, result: FetchedResult, attempts: number): Promise<void> {
   const now = new Date()
   const step = nextStep(result, attempts, now)
+  // Its rechecks count tries of their own, or earlier ones would cut them short.
+  const tries = step.provisional ? 0 : attempts
   await db.query(
     `INSERT INTO auction_results (platform, external_id, outcome, price, currency, rental, incl_extras, attempts, checked_at, next_check_at, provisional)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
@@ -95,7 +100,18 @@ async function storeResult(db: Pool, platform: string, externalId: string, resul
        outcome = EXCLUDED.outcome, price = EXCLUDED.price, currency = EXCLUDED.currency, rental = EXCLUDED.rental,
        incl_extras = EXCLUDED.incl_extras, provisional = EXCLUDED.provisional,
        attempts = EXCLUDED.attempts, failures = 0, checked_at = EXCLUDED.checked_at, next_check_at = EXCLUDED.next_check_at`,
-    [platform, externalId, step.outcome, step.price, step.currency, step.rental, step.inclExtras, attempts, now, step.nextCheckAt, step.provisional],
+    [platform, externalId, step.outcome, step.price, step.currency, step.rental, step.inclExtras, tries, now, step.nextCheckAt, step.provisional],
+  )
+}
+
+/** Drops the result of an earlier date: it is no longer shown, and keeping the
+ *  date it was read would make the row due on every run. */
+async function discard(db: Pool, platform: string, externalId: string): Promise<void> {
+  await db.query(
+    `UPDATE auction_results SET outcome = NULL, price = NULL, currency = NULL, rental = false,
+       incl_extras = false, provisional = false, attempts = 0
+     WHERE platform = $1 AND external_id = $2`,
+    [platform, externalId],
   )
 }
 
@@ -139,6 +155,7 @@ async function runPlatform(db: Pool, crawler: PlatformCrawler, signal: AbortSign
       console.warn(`[results] ${crawler.id}/${externalId}: ${(err as Error).message}`)
       // The portal wants no more requests: that is not about this auction.
       if (isSourceRateLimited(err)) break
+      if (candidate.moved) await discard(db, crawler.id, externalId)
       await postpone(db, crawler.id, externalId, candidate.failures + 1)
       failed++
       continue
