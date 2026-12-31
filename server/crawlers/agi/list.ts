@@ -166,24 +166,12 @@ function buildAddress(
   return suffix ? `${indirizzo}, ${suffix}` : indirizzo
 }
 
-/** esito.ID that marks a lot as a still-pending, live auction; every other
- *  esito is a concluded/cancelled outcome and is flagged cancelled (hidden
- *  from the default active view). A missing esito is treated as active.
- *
- *  Verified against ~4200 live lots on 2026-07-06 (search/Data esito.ID →
- *  Descrizione), so the mapping is data-backed rather than guessed:
- *    0  Sconosciuto      → active (shown)          — 77% of active lots
- *    1  Aggiudicata      → cancelled (sold)
- *    2  Non Aggiudicata  → cancelled (not awarded)
- *    3  Rinviata         → cancelled (postponed)
- *    4  Sospesa          → cancelled (suspended)
- *    5  Estinta          → cancelled (extinguished)
- *    8  Deserta          → cancelled (no bids)
- *    10 Revocata         → cancelled (revoked; note Sigla is null here)
- *  Sigla is NOT unique per outcome (NAGG covers 2/3/8, OFF covers 4/5) and is
- *  null for Revocata, so we key on the numeric ID. Any unknown/new ID falls
- *  through to cancelled — conservative for an "active auctions" listing. */
-const ACTIVE_ESITO_ID = 0
+/** esito.ID of the lots that were called off: 4 Sospesa (suspended),
+ *  5 Estinta (proceeding extinguished), 10 Revocata (revoked). The others are
+ *  still open (0 Sconosciuto, 3 Rinviata) or took place (1 Aggiudicata,
+ *  2 Non Aggiudicata, 8 Deserta); how those ended is read by ./result.ts.
+ *  Sigla is not unique per outcome and null for Revocata, so the ID decides. */
+const CALLED_OFF_ESITO_IDS = new Set([4, 5, 10])
 
 /** Build Auction objects by merging map data (lat/lng) with detail data. */
 export function buildAuctions(
@@ -220,7 +208,7 @@ export function buildAuctions(
       startingBid: d.prezzoBase ?? null,
       auctionDateIso,
       auctionDateText: formatTerminText(auctionDateIso),
-      cancelled: d.esito != null && d.esito.ID !== ACTIVE_ESITO_ID,
+      cancelled: d.esito != null && CALLED_OFF_ESITO_IDS.has(d.esito.ID),
       sourceUpdatedIso: map?.dataUltimoAggiornamento ?? null,
       pdfUrl: null,
       detailUrl: detailUpstream,

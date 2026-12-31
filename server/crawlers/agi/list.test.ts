@@ -92,3 +92,26 @@ describe('fetchAllDetails', () => {
     expect(result.failedBatches).toBe(1)
   })
 })
+
+describe('buildAuctions cancelled', () => {
+  const cancelled = (id: number) =>
+    buildAuctions([], [{ ...detailEntry(1), esito: { ID: id, Sigla: null } }], 'Molise', 'agi')[0]?.cancelled
+
+  it.each([
+    [4, 'Sospesa'],
+    [5, 'Estinta'],
+    [10, 'Revocata'],
+  ])('flags esito %i (%s), which was called off', (id) => {
+    expect(cancelled(id)).toBe(true)
+  })
+
+  it.each([
+    [0, 'Sconosciuto'],
+    [1, 'Aggiudicata'],
+    [2, 'Non Aggiudicata'],
+    [3, 'Rinviata'],
+    [8, 'Deserta'],
+  ])('does not flag esito %i (%s)', (id) => {
+    expect(cancelled(id)).toBe(false)
+  })
+})
