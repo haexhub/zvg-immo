@@ -185,6 +185,22 @@ describe('resuming enrich runs that a restart interrupted', () => {
     vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValue(true)
   })
 
+  it('lets a skipped scheduled run hold up no manual run', async () => {
+    settings.set(KEY, { attempts: 0, runs: [
+      { id: 'a', startedAt: STARTED, options: { country: 'de', trigger: 'manual' } },
+      { id: 'b', startedAt: STARTED, options: {} },
+      { id: 'c', startedAt: STARTED, options: { country: 'fr', trigger: 'manual' } },
+    ] })
+    vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValue(false)
+    const releases = holdRuns()
+
+    void (await boot()).resumeEnrichRuns()
+
+    await vi.waitFor(() => expect(releases).toHaveLength(2))
+    expect(stored().runs.map((r) => r.id)).toEqual(['a', 'c'])
+    vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValue(true)
+  })
+
   it('does not start a queued cron run once automatic crawling is off', async () => {
     const releases = holdRuns()
     vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
