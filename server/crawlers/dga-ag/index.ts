@@ -4,6 +4,7 @@ import type { CrawlOptions, PlatformCrawler } from '../types'
 import { BASE_URL, COUNTRY, DGA_REGION_NAMES, DGA_REGIONS, PLATFORM_ID } from './constants'
 import { fetchAllListings } from './list'
 import { enrichOne } from './detail'
+import { fetchResult } from './result'
 
 async function crawl(opts: CrawlOptions): Promise<CrawlResult> {
   const auctions = await fetchAllListings()
@@ -40,4 +41,5 @@ export const dgaAgCrawler: PlatformCrawler = {
   regions: DGA_REGIONS,
   crawl,
   enrichOne,
+  fetchResult,
 }
