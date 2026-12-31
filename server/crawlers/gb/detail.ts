@@ -22,7 +22,7 @@ function absoluteUrl(href: string): string {
 let onlineQueue: Promise<unknown> = Promise.resolve()
 let lastOnlineFetchAt = 0
 
-async function onlineFetch(url: string): Promise<Response> {
+export async function onlineFetch(url: string): Promise<Response> {
   const run = onlineQueue.then(async () => {
     const wait = lastOnlineFetchAt + ONLINE_CRAWL_DELAY_MS - Date.now()
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
