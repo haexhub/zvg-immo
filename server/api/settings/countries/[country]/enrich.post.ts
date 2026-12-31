@@ -8,14 +8,13 @@
 // The whole chain is
 // detached: a country-wide crawl alone can take far longer than the reverse
 // proxy keeps a request open, so the request only validates and answers
-// {started:true}. Reprocess and external enrichment are chained via .then so
-// they only start once the crawl/archive phase has finished. Failures are not
+// {started:true}. The enrich task starts reprocess and external enrichment
+// only once the crawl/archive phase has finished. Failures are not
 // lost: every phase records its outcome via server/utils/task-runs.ts, which
 // /settings polls and renders next to this button (enrichStatus /
 // reprocessStatus / externalEnrichmentStatus).
 
 import { runEnrichTask } from '~/server/tasks/enrich'
-import { startCountryFollowUps } from '~/server/utils/tasks/enrich-follow-ups'
 import { ensureEnabledCountriesLoaded, isCountryEnabled, listRegisteredCountries } from '~/server/crawlers/registry'
 
 interface EnrichCountryBody {
@@ -41,16 +40,13 @@ export default defineEventHandler(async (event) => {
   // Detached on purpose — see the file header. A rejection is still recorded
   // as the failing task's lastError by its own wrapper; the catches only keep
   // the triggers from becoming unhandled rejections.
-  const options = {
+  void runEnrichTask({
     country,
     force: true,
     recordCrawlScope: true,
     trigger: 'manual' as const,
     followUps: { runExtraction, forceExtraction },
-  }
-  void runEnrichTask(options)
-    .then(() => startCountryFollowUps(options))
-    .catch((err: unknown) => {
+  }).catch((err: unknown) => {
       console.error('[settings/enrich] enrich trigger failed:', (err as Error).message)
     })
   return { started: true as const }

@@ -3,6 +3,7 @@ import { createCrawlResult, type CrawlOptions, type PlatformCrawler } from '../t
 import { PLATFORM_ID, PT_BASE, COUNTRY, PT_REGIONS } from './constants'
 import { fetchAllListings } from './list'
 import { fetchEventoDetail, applyDetail } from './detail'
+import { fetchResult } from './result'
 
 async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
   const { auctions, total } = await fetchAllListings(PLATFORM_ID)
@@ -34,4 +35,5 @@ export const eLeiloesCrawler: PlatformCrawler = {
   regions: PT_REGIONS,
   crawl,
   enrichOne,
+  fetchResult,
 }

@@ -176,7 +176,7 @@ export function withLocationContextEnhancers(
       for (const enhancer of enhancers) {
         if (!enhancer.supports(auction, context)) continue
         try {
-          context = await enhancer.enhance(auction, context)
+          context = await enhancer.enhance(auction, context, previous)
         } catch (err) {
           // One enhancer failing (e.g. a rate-limited upstream) must not
           // discard what the earlier enhancers in this same chain already

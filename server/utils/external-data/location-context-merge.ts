@@ -1,4 +1,7 @@
-import type { LocationContext, LocationNoiseObservation } from '~/types/auction'
+import type { LocationContext } from '~/types/auction'
+import { applyAirQuality } from './cams-air-quality'
+import { applyEnvironmentalNoise } from './eea-environmental-noise'
+import { applyClimateNormals } from './open-meteo-climate'
 
 // The three environment enhancers (cams-air-quality.ts, eea-environmental-
 // noise.ts, open-meteo-climate.ts) only ever overwrite their own field on a
@@ -8,28 +11,21 @@ import type { LocationContext, LocationNoiseObservation } from '~/types/auction'
 // night wipes that field from the persisted enrichment until the provider
 // happens to succeed again, which reads as coverage flapping up and down
 // instead of staying flat or climbing.
+//
+// A carried-over value brings what its enhancer derives from it (risk signal,
+// penalty, attribution), so it is re-applied here. `reportedNoise` is left
+// undefined until the noise enhancer answers; an empty list is its answer "no
+// contour here". When only some noise layers fail, the enhancer itself keeps
+// the previous readings of those.
 export function mergeLocationContextWithPrevious(
   context: LocationContext,
   previous: LocationContext | null,
 ): LocationContext {
   if (!previous) return context
-  return {
-    ...context,
-    environment: {
-      ...context.environment,
-      airQuality: context.environment.airQuality ?? previous.environment.airQuality ?? null,
-      climateNormals: context.environment.climateNormals ?? previous.environment.climateNormals ?? null,
-      reportedNoise: mergeNoiseObservations(context.environment.reportedNoise, previous.environment.reportedNoise),
-    },
-  }
-}
-
-function mergeNoiseObservations(
-  fresh: LocationNoiseObservation[] | undefined,
-  previous: LocationNoiseObservation[] | undefined,
-): LocationNoiseObservation[] {
-  const byKey = new Map<string, LocationNoiseObservation>()
-  for (const observation of previous ?? []) byKey.set(`${observation.source}:${observation.indicator}`, observation)
-  for (const observation of fresh ?? []) byKey.set(`${observation.source}:${observation.indicator}`, observation)
-  return [...byKey.values()]
+  const { airQuality, climateNormals, reportedNoise } = previous.environment
+  let merged = context
+  if (!merged.environment.airQuality && airQuality) merged = applyAirQuality(merged, airQuality)
+  if (!merged.environment.climateNormals && climateNormals) merged = applyClimateNormals(merged, climateNormals)
+  if (!merged.environment.reportedNoise && reportedNoise) merged = applyEnvironmentalNoise(merged, reportedNoise)
+  return merged
 }

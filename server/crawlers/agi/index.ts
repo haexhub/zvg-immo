@@ -9,6 +9,7 @@ import {
 } from './constants'
 import { fetchSession, fetchMapData, fetchAllDetails, buildAuctions } from './list'
 import { enrichInBatches, enrichSingle } from './detail'
+import { fetchResult } from './result'
 
 const PLATFORM_ID = 'agi'
 
@@ -77,4 +78,5 @@ export const agiCrawler: PlatformCrawler = {
   regions: IT_REGIONS,
   crawl,
   enrichOne,
+  fetchResult,
 }

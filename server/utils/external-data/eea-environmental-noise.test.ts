@@ -3,7 +3,7 @@ import type { Auction, LocationContext } from '~/types/auction'
 import {
   applyEnvironmentalNoise,
   createEeaEnvironmentalNoiseEnhancer,
-  readNoiseObservations,
+  readNoiseLayers,
 } from './eea-environmental-noise'
 
 function locationContext(overrides: Partial<LocationContext> = {}): LocationContext {
@@ -110,7 +110,7 @@ function auction(): Auction {
   }
 }
 
-describe('readNoiseObservations', () => {
+describe('readNoiseLayers', () => {
   it('samples EEA END ImageServer contours at the auction point', async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
       value: '5',
@@ -120,7 +120,7 @@ describe('readNoiseObservations', () => {
       },
     }), { status: 200 }))
 
-    const observations = await readNoiseObservations(
+    const { observations } = await readNoiseLayers(
       { lat: 52.52, lng: 13.405 },
       [{
         source: 'road',
@@ -156,7 +156,7 @@ describe('readNoiseObservations', () => {
       properties: { Values: ['NoData'] },
     }), { status: 200 }))
 
-    const observations = await readNoiseObservations(
+    const { observations } = await readNoiseLayers(
       { lat: 52.52, lng: 13.405 },
       [{
         source: 'aviation',
@@ -186,7 +186,7 @@ describe('readNoiseObservations', () => {
       }), { status: 200 })
     })
 
-    const observations = await readNoiseObservations(
+    const { observations } = await readNoiseLayers(
       { lat: 52.52, lng: 13.405 },
       [
         {
@@ -278,4 +278,88 @@ describe('createEeaEnvironmentalNoiseEnhancer', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(6)
     expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('https://noise.example.test/services/noiseStoryMap/NoiseContours_road_lden/ImageServer/identify')
   })
+
+  it('derives signals and penalty from previous observations when the service fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const enhancer = createEeaEnvironmentalNoiseEnhancer({
+      checkedAt: '2026-12-31T00:00:00.000Z',
+      fetchImpl: vi.fn(async () => new Response('forbidden', { status: 403 })),
+    })
+    const previous = applyEnvironmentalNoise(locationContext(), [observation('road', 'lden', 'high')])
+
+    const result = await enhancer.enhance(auction(), locationContext(), previous)
+
+    expect(result.environment.riskSignals).toEqual(['eea_road_noise_high'])
+    expect(result.environment.noisyRoadLevel).toBe('high')
+    expect(result.quality.score).toBe(62)
+    expect(result.quality.caveats).toContain('eea_end_noise_data')
+    expect(result.environment.reportedNoise).toEqual(previous.environment.reportedNoise)
+  })
+
+  it('penalizes each noise source once when only some layers answer', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const enhancer = createEeaEnvironmentalNoiseEnhancer({
+      checkedAt: '2026-12-31T00:00:00.000Z',
+      fetchImpl: vi.fn(async (input: string | URL | Request) => String(input).includes('road_lden')
+        ? new Response(JSON.stringify({ value: '4' }))
+        : new Response('forbidden', { status: 403 })),
+    })
+    const previous = applyEnvironmentalNoise(locationContext(), [
+      observation('road', 'lden', 'high'),
+      observation('rail', 'lden', 'medium'),
+    ])
+
+    const result = await enhancer.enhance(auction(), locationContext(), previous)
+
+    expect(result.quality.score).toBe(60)
+    expect(result.environment.reportedNoise).toHaveLength(2)
+    expect(result.environment.riskSignals).toEqual(['eea_road_noise_high', 'eea_rail_noise_medium'])
+  })
+
+  it('drops a previous reading when the service now reports no contour there', async () => {
+    const enhancer = createEeaEnvironmentalNoiseEnhancer({
+      checkedAt: '2026-12-31T00:00:00.000Z',
+      fetchImpl: vi.fn(async () => new Response(JSON.stringify({ value: 'NoData' }))),
+    })
+    const previous = applyEnvironmentalNoise(locationContext(), [observation('road', 'lden', 'high')])
+
+    const result = await enhancer.enhance(auction(), locationContext(), previous)
+
+    expect(result.environment.reportedNoise).toEqual([])
+    expect(result.environment.riskSignals).toEqual([])
+    expect(result.quality.score).toBe(70)
+  })
+
+  it('treats an ArcGIS error body with status 200 as a failed layer', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const enhancer = createEeaEnvironmentalNoiseEnhancer({
+      checkedAt: '2026-12-31T00:00:00.000Z',
+      fetchImpl: vi.fn(async () => new Response(JSON.stringify({ error: { code: 500, message: 'Service not started' } }))),
+    })
+    const previous = applyEnvironmentalNoise(locationContext(), [observation('road', 'lden', 'high')])
+
+    const result = await enhancer.enhance(auction(), locationContext(), previous)
+
+    expect(result.environment.riskSignals).toEqual(['eea_road_noise_high'])
+  })
 })
+
+function observation(
+  source: 'road' | 'rail',
+  indicator: 'lden',
+  level: 'medium' | 'high',
+) {
+  return {
+    source,
+    indicator,
+    level,
+    bandLabel: 'fixture',
+    minDb: 60,
+    maxDb: 64,
+    value: level === 'high' ? 4 : 2,
+    sourceLayerName: null,
+    sourceLabel: 'EEA',
+    sourceUrl: 'https://example.test/eea',
+    checkedAt: '2026-12-01T00:00:00.000Z',
+  }
+}

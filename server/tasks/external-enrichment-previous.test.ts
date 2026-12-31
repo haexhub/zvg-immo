@@ -136,8 +136,9 @@ describe('withLocationContextEnhancers', () => {
     }
 
     const adapter = withLocationContextEnhancers(baseAdapter, [firstEnhancer, secondEnhancer], summary)
-    const result = await adapter.context(auction())
+    const result = await adapter.context(auction(), locationContext)
 
+    expect(firstEnhancer.enhance).toHaveBeenCalledWith(expect.anything(), locationContext, locationContext)
     expect(result?.checkedAt).toBe('first-applied')
     expect(secondEnhancer.enhance).toHaveBeenCalledTimes(1)
     expect(summary.providerFailures).toBe(1)

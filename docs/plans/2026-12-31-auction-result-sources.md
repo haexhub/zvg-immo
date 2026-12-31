@@ -45,8 +45,6 @@ freischalten würden: Ontario (Beträge) und, als Zweitquelle für Frankreich, v
 
 - `ee-oksjonikeskus`: AGB 2.6 verbieten Skriptzugriffe ohne schriftliche Erlaubnis; der
   bestehende Crawler greift per Skript zu.
-- `agi`: `server/crawlers/agi/list.ts` markiert jedes `esito` ungleich 0, auch verkauft, als
-  abgesagt.
 
 ## Reihenfolge (Vorschlag)
 

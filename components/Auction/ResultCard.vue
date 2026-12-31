@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AuctionResult } from '~/types/auction-result'
-import { resultLabelKey, surchargePercent } from '~/lib/auction-result'
+import { provisionalNoteKey, resultLabelKey, surchargePercent } from '~/lib/auction-result'
 import { safeHref } from '~/lib/utils'
 import { useAuctionDetailFormatters } from '~/composables/useAuctionDetailFormatters'
 
@@ -32,6 +32,7 @@ const surcharge = computed(() => surchargePercent(
     <p class="font-medium">{{ $t(resultLabelKey(result.outcome, result.rental)) }}</p>
     <p v-if="amount" class="text-3xl font-bold tabular-nums">{{ amount }}</p>
     <p v-if="amount && result.inclExtras" class="text-sm">{{ $t('objektDetail.result.inclExtras') }}</p>
+    <p v-if="result.provisional" class="text-sm">{{ $t(provisionalNoteKey(result.outcome)) }}</p>
     <p v-if="surcharge != null" class="text-sm tabular-nums">{{ $t('objektDetail.result.surcharge', { percent: formatPercent(surcharge) }) }}</p>
     <p class="mt-3 text-xs text-muted-foreground">{{ $t('objektDetail.result.checkedAt', { date: formatShortDate(result.checkedAt) }) }}</p>
     <a v-if="safeHref(detailUrl)" :href="safeHref(detailUrl)" target="_blank" rel="noopener" class="text-sm underline underline-offset-2">

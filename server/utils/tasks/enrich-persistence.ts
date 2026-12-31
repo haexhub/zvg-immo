@@ -111,10 +111,10 @@ export async function finalizeEnrichPersistence({
   // Unmerged list rows lack the stored details and position; writing them
   // would overwrite good data with gaps, so these steps need the merge.
   if (merged) {
-    await retriedStep('Abrufstatus', () => writeAuctionCrawlFetchState(result.auctions))
     // Persist every current aggregate. Unchanged values do not create a new
     // auction_details version.
     let consecutiveTimeouts = 0
+    const unstored = new Set(result.auctions)
     for (const a of result.auctions) {
       throwIfTaskAborted(signal)
       const persisted = persistedDetails.get(cacheKey(a.platform, a.externalId))
@@ -122,11 +122,15 @@ export async function finalizeEnrichPersistence({
         persisted &&
         persisted.marketValueEur === a.marketValueEur &&
         persisted.marketValueText === a.marketValueText
-      ) continue
+      ) {
+        unstored.delete(a)
+        continue
+      }
       try {
         await writeAuctionDetails(a, a.extraction ?? null, {
           artifactVersionId: artifactVersionIds.get(cacheKey(a.platform, a.externalId)) ?? null,
         })
+        unstored.delete(a)
         consecutiveTimeouts = 0
       } catch (err) {
         pushRunError('auction_details', `auction_details ${a.platform}:${a.externalId}: ${(err as Error).message}`, a)
@@ -137,6 +141,11 @@ export async function finalizeEnrichPersistence({
         }
       }
     }
+    // After the details: detailFetchedAt says that they are stored, and a
+    // resumed forced run skips what carries it.
+    await retriedStep('Abrufstatus', () => writeAuctionCrawlFetchState(
+      result.auctions.map((a) => unstored.has(a) ? { ...a, detailFetchedAt: undefined } : a),
+    ))
     // Record the final enriched payload, not the earlier list-only regional
     // shape. This keeps each analytical observation complete with detail,
     // document, photo and extraction fields available at this run.
