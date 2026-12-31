@@ -106,6 +106,19 @@ export function trackAuctions(stage: ActivityStage, refs: readonly ActivityRef[]
 
 export type AuctionTracker = ReturnType<typeof trackAuctions>
 
+/** Countries a run of this stage has an auction of in work right now. */
+export function activeCountries(stage: ActivityStage): Set<string> {
+  const countries = new Set<string>()
+  for (const run of runs) {
+    if (run.stage !== stage) continue
+    for (const key of run.active.keys()) {
+      const country = run.planned.get(key)?.country
+      if (country) countries.add(country)
+    }
+  }
+  return countries
+}
+
 export function readAuctionActivity(country: string, stage: ActivityStage, keys: readonly string[] = []): AuctionActivity {
   prune()
   // One entry per auction: an aborted run can still be on one a newer run took.

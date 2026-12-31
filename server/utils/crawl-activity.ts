@@ -1,7 +1,11 @@
 // Which countries a crawl run still has to work on, for the country table in
 // /settings. In memory only: a restart ends every run.
 
-export type CrawlActivity = 'running' | 'queued'
+import { activeCountries } from './auction-activity'
+
+/** running: worked on right now. waiting: part of a running run, not its turn.
+ *  queued: its run has not started. */
+export type CrawlActivity = 'running' | 'waiting' | 'queued'
 
 interface Run {
   /** One entry per open unit of work, so a country can appear several times. */
@@ -10,6 +14,18 @@ interface Run {
 }
 
 const runs = new Set<Run>()
+/** Regions being crawled right now, one entry each. */
+const busy: { country: string }[] = []
+
+/** Marks a country as worked on until the returned function is called. */
+export function markCountryBusy(country: string): () => void {
+  const entry = { country }
+  busy.push(entry)
+  return () => {
+    const index = busy.indexOf(entry)
+    if (index >= 0) busy.splice(index, 1)
+  }
+}
 
 export function trackCrawl(countries: string[]) {
   const run: Run = { countries: [...countries], running: false }
@@ -31,10 +47,12 @@ export function trackCrawl(countries: string[]) {
 
 export function readCrawlActivity(): Record<string, CrawlActivity> {
   const out: Record<string, CrawlActivity> = {}
+  const working = activeCountries('crawl')
+  for (const { country } of busy) working.add(country)
   for (const { countries, running } of runs) {
     for (const country of countries) {
-      if (running) out[country] = 'running'
-      else out[country] ??= 'queued'
+      if (!running) out[country] ??= 'queued'
+      else out[country] = working.has(country) ? 'running' : 'waiting'
     }
   }
   return out

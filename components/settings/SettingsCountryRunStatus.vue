@@ -15,15 +15,17 @@ const state = computed(() => activity.value[props.country])
 
 // On every activity tick, not once: the first answer can still be the cached
 // idle one, and then nothing else would ask again.
-watch(activity, () => { if (state.value === 'running') void loadLlmBatchJobs() })
+watch(activity, () => { if (state.value && state.value !== 'queued') void loadLlmBatchJobs() })
 watch(state, (next, before) => {
-  // Also running -> queued: a second run for this country is already waiting.
-  if (before === 'running' ? next !== 'running' : before && !next) emit('finished')
+  // Also into queued: a second run for this country is already waiting. A run
+  // that moves between this country's turns has not finished it.
+  const inRun = (value: typeof next) => value === 'running' || value === 'waiting'
+  if (inRun(before) ? !inRun(next) : before && !next) emit('finished')
 })
 
 const progress = computed(() => {
   const enrich = llmBatchJobs.value?.enrichStatus
-  if (state.value !== 'running' || enrich?.status !== 'running') return null
+  if (!state.value || state.value === 'queued' || enrich?.status !== 'running') return null
   const entry = enrich.progressByCountry?.[props.country]
   const done = Number(entry?.archivedDone ?? 0)
   const total = Number(entry?.archivedTotal ?? 0)

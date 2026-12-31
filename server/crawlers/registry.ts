@@ -1,4 +1,5 @@
 import type { Auction, CrawlResult } from '~/types/auction'
+import { markCountryBusy } from '../utils/crawl-activity'
 import { MULTI_PLATFORM, isAllScope } from '~/lib/auction-constants'
 import { deriveMarketValuesEur } from '../utils/exchange-rate'
 import { COUNTRY_NAMES } from '../utils/countries'
@@ -359,6 +360,7 @@ export async function crawlAll(
       const idx = cursor++
       const r = all[idx]
       if (!r) continue
+      const release = markCountryBusy(r.country)
       try {
         const result = await crawlSingle({
           country: r.country,
@@ -376,6 +378,8 @@ export async function crawlAll(
           region: r.code,
           message: (err as Error).message,
         })
+      } finally {
+        release()
       }
       opts.onRegionDone?.(++regionsDone, all.length, { country: r.country, region: r.code })
     }

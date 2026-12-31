@@ -136,7 +136,7 @@ describe('resuming enrich runs that a restart interrupted', () => {
     expect(vi.mocked(runEnrich).mock.calls[0]![0]).toEqual({})
   })
 
-  it('stops showing a country as running once its share of the run is done', async () => {
+  it('stops showing a country once its share of the run is done', async () => {
     const { listRegions } = await import('../crawlers/registry')
     vi.mocked(listRegions).mockReturnValue([{ country: 'de' }, { country: 'it' }] as never)
     const releases: (() => void)[] = []
@@ -153,9 +153,9 @@ describe('resuming enrich runs that a restart interrupted', () => {
     await vi.waitFor(() => expect(releases).toHaveLength(1))
     // Crawl phase: no work list yet.
     report({ archivedTotal: 0 }, { progressByCountry: { de: share(0, 0), it: share(0, 0) } })
-    expect(readCrawlActivity()).toEqual({ de: 'running', it: 'running' })
+    expect(readCrawlActivity()).toEqual({ de: 'waiting', it: 'waiting' })
     report({ archivedTotal: 3 }, { progressByCountry: { de: share(1, 1), it: share(0, 2) } })
-    expect(readCrawlActivity()).toEqual({ it: 'running' })
+    expect(readCrawlActivity()).toEqual({ it: 'waiting' })
 
     releases[0]!()
     await run
