@@ -14,7 +14,7 @@ vi.mock('./pdf-photo-text', async (original) => ({
   countImageWords: vi.fn(async () => null),
 }))
 
-interface Picture { width: number; height: number; sheet: boolean; box: [number, number, number, number]; colour?: boolean }
+interface Picture { width: number; height: number; sheet: boolean; box: [number, number, number, number]; colour?: boolean; matrix?: string }
 
 /** A "sheet" is white with a few dark lines like a text page; the rest is a
  *  mid-tone gradient like a photo. `seed` keeps the rasters distinct. */
@@ -57,7 +57,7 @@ function pdfWith(pages: Picture[][]): Buffer {
       )
       names.push(`/I${i} ${id} 0 R`)
       const [x, y, w, h] = picture.box
-      draw.push(`q ${w} 0 0 ${h} ${x} ${y} cm /I${i} Do Q`)
+      draw.push(`q ${picture.matrix ?? `${w} 0 0 ${h} ${x} ${y}`} cm /I${i} Do Q`)
     })
     const content = Buffer.from(draw.join('\n'))
     const contentId = add(`<< /Length ${content.length} >>`, content)
@@ -102,6 +102,47 @@ describe('extractPdfPhotos with scanned pages', () => {
     const files = await extractPdfPhotos('https://example.test/gutachten.pdf', { destDir })
 
     expect(files).toHaveLength(3)
+  })
+})
+
+describe('extractPdfPhotos with pictures the page turns', () => {
+  let destDir = ''
+  afterEach(async () => {
+    await rm(destDir, { recursive: true, force: true })
+  })
+
+  /** Width and height from the frame header of a JPEG. */
+  function jpegSize(bytes: Buffer): [number, number] {
+    for (let at = 2; at < bytes.length; at += 2 + bytes.readUInt16BE(at + 2)) {
+      if (bytes[at + 1]! >= 0xc0 && bytes[at + 1]! <= 0xc2) return [bytes.readUInt16BE(at + 7), bytes.readUInt16BE(at + 5)]
+    }
+    throw new Error('no frame header')
+  }
+
+  // A landscape raster of 900 x 600, shown on a page other than the first.
+  async function shown(matrix: string): Promise<{ name: string; size: [number, number] }> {
+    const cover: Picture = { width: 800, height: 600, sheet: false, box: [100, 100, 400, 300] }
+    const turned: Picture = { width: 900, height: 600, sheet: false, box: [0, 0, 0, 0], matrix }
+    vi.mocked(fetchPdfBuffer).mockResolvedValue(pdfWith([[cover], [turned]]))
+    destDir = await mkdtemp(join(tmpdir(), 'zvg-turned-'))
+    const names = await extractPdfPhotos('/test.pdf', { destDir })
+    const name = names.find((n) => n.endsWith('.jpg'))!
+    return { name, size: name ? jpegSize(await readFile(join(destDir, name))) : [0, 0] }
+  }
+
+  it('takes a picture turned by 90 degrees as the page shows it, at its own resolution', async () => {
+    const { size: [width, height] } = await shown('0 450 -300 0 450 100')
+
+    expect(Math.abs(width - 600)).toBeLessThanOrEqual(2)
+    expect(Math.abs(height - 900)).toBeLessThanOrEqual(2)
+  })
+
+  it('renders a picture turned upside down instead of taking the stored raster', async () => {
+    const { name, size: [width, height] } = await shown('-450 0 0 -300 525 400')
+
+    expect(name).toBeDefined()
+    expect(Math.abs(width - 900)).toBeLessThanOrEqual(2)
+    expect(Math.abs(height - 600)).toBeLessThanOrEqual(2)
   })
 })
 
