@@ -17,6 +17,8 @@ export interface StatusListItem {
   /** crawl-/llm-status only: not returned by translation-status (see startedAt). */
   auctionDateIso?: string | null
   lastErrorMessage: string | null
+  /** crawl-/llm-status only; translation errors carry startedAt. */
+  lastErrorAt?: string | null
   llmFailures?: number
   /** translation-status only: which target language this row is for. */
   lang?: string

@@ -28,6 +28,7 @@ export interface CrawlStatusItem {
   caseNumber: string
   auctionDateIso: string | null
   lastErrorMessage: string | null
+  lastErrorAt: string | null
 }
 
 export interface CrawlStatusList {
@@ -35,7 +36,7 @@ export interface CrawlStatusList {
   total: number
 }
 
-export const CRAWL_STATUS_SORTS = ['platform', 'title', 'region', 'error'] as const
+export const CRAWL_STATUS_SORTS = ['platform', 'title', 'region', 'error', 'errorAt'] as const
 export type CrawlStatusSort = typeof CRAWL_STATUS_SORTS[number]
 
 export interface CrawlStatusListOptions {
@@ -50,7 +51,7 @@ export interface CrawlStatusListOptions {
 // the per-country aggregate and the drill-down list.
 const STATUS_CTE = `
 WITH last_error AS (
-  SELECT DISTINCT ON (platform, external_id) platform, external_id, message
+  SELECT DISTINCT ON (platform, external_id) platform, external_id, message, created_at
   FROM task_run_errors
   WHERE task = 'enrich'
   ORDER BY platform, external_id, created_at DESC
@@ -58,7 +59,7 @@ WITH last_error AS (
 crawl_status AS (
   SELECT
     a.platform, a.external_id, a.country, a.title, a.region, a.case_number,
-    a.auction_date_iso, le.message AS last_error_message,
+    a.auction_date_iso, le.message AS last_error_message, le.created_at AS last_error_at,
     CASE
       WHEN fs.detail_fetched_at IS NOT NULL THEN 'done'
       -- A fresh claim means a worker is actively crawling this identity right
@@ -140,6 +141,7 @@ export async function readCrawlStatusList(
       title: 'title',
       region: 'region',
       error: 'last_error_message',
+      errorAt: 'last_error_at',
     }
     const params: (string | number)[] = [country, bucket]
     const filterClause = filter
@@ -150,9 +152,9 @@ export async function readCrawlStatusList(
     const [{ rows }, { rows: countRows }] = await Promise.all([
       db.query<{
         platform: string; external_id: string; title: string | null; region: string; case_number: string
-        auction_date_iso: Date | string | null; last_error_message: string | null
+        auction_date_iso: Date | string | null; last_error_message: string | null; last_error_at: Date | string | null
       }>(
-        `${STATUS_CTE} SELECT platform, external_id, title, region, case_number, auction_date_iso, last_error_message
+        `${STATUS_CTE} SELECT platform, external_id, title, region, case_number, auction_date_iso, last_error_message, last_error_at
          FROM crawl_status WHERE country = $1 AND bucket = $2${filterClause}
          ORDER BY ${order} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
         pageParams,
@@ -165,7 +167,7 @@ export async function readCrawlStatusList(
     return {
       items: rows.map((row) => ({
         platform: row.platform, externalId: row.external_id, title: row.title, region: row.region,
-        caseNumber: row.case_number, auctionDateIso: isoOrNull(row.auction_date_iso), lastErrorMessage: row.last_error_message,
+        caseNumber: row.case_number, auctionDateIso: isoOrNull(row.auction_date_iso), lastErrorMessage: row.last_error_message, lastErrorAt: isoOrNull(row.last_error_at),
       })),
       total: Number(countRows[0]?.count ?? 0),
     }
@@ -179,8 +181,9 @@ export async function readCrawlStatusList(
       case_number: string
       auction_date_iso: Date | string | null
       last_error_message: string | null
+      last_error_at: Date | string | null
     }>(
-      `${STATUS_CTE} SELECT platform, external_id, title, region, case_number, auction_date_iso, last_error_message
+      `${STATUS_CTE} SELECT platform, external_id, title, region, case_number, auction_date_iso, last_error_message, last_error_at
        FROM crawl_status WHERE country = $1 AND bucket = $2
        ORDER BY platform, external_id LIMIT $3 OFFSET $4`,
       [country, bucket, limit, offset],
@@ -199,6 +202,7 @@ export async function readCrawlStatusList(
       caseNumber: row.case_number,
       auctionDateIso: isoOrNull(row.auction_date_iso),
       lastErrorMessage: row.last_error_message,
+      lastErrorAt: isoOrNull(row.last_error_at),
     })),
     total: Number(countRows[0]?.count ?? 0),
   }

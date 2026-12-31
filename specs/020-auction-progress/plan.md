@@ -22,7 +22,7 @@ Tests: Register (mehrere Läufe, Verfall, `waiting` und `unplanned`), Reihenfolg
 
 ## Reuse
 
-- **Reused as it is**: `usePollWhileActive`, `useCrawlActivity` und der Laufstatus als Bedingung, ob überhaupt abgefragt wird.
+- **Reused as it is**: `usePollWhileActive`, abgefragt wie in `useCrawlActivity`, solange die Liste offen ist.
 - **Extended**: die beiden Worker um Meldungen; `reprocessAuction` um die Option `onStep`.
 - **New**: Register und Endpunkt. Geprüft: `crawl-activity.ts` kennt nur Länder, `progressByCountry` nur Zähler, die Claims in `auction-fetch-state` nur „in Arbeit“ ohne Schritt.
 

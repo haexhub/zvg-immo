@@ -2,11 +2,13 @@
 // Auctions of one country in one step and state. The parent remounts it (key)
 // when that selection changes, so sorting, filter and page always start over.
 import { ArrowDown, ArrowUp, ArrowUpDown, Loader2, RefreshCw, Search } from '@lucide/vue'
+import type { AuctionActivity } from '~/server/utils/auction-activity'
+import { useAuctionActivity } from '~/composables/settings/useAuctionActivity'
 import { useSettingsError } from '~/composables/settings/useSettingsError'
 import type { StatusBucket, StatusList, StatusListItem } from '~/composables/settings/useSettingsStatusOverview'
 import type { StageSelection } from '~/lib/settings-status'
 
-type TableSort = 'platform' | 'title' | 'region' | 'error' | 'failures'
+type TableSort = 'platform' | 'title' | 'region' | 'error' | 'errorAt' | 'startedAt' | 'failures' | 'progress'
 
 const PAGE_SIZE = 25
 
@@ -20,7 +22,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ retry: [item: StatusListItem] }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { normalizeSettingsError } = useSettingsError()
 
 const list = ref<StatusList>({ items: [], total: 0 })
@@ -37,13 +39,38 @@ const isLlmError = computed(() => props.selection.stage === 'llm' && props.selec
 // An auction being worked on cannot be restarted.
 const canRetry = computed(() => props.retryable && props.selection.bucket !== 'pending'
   && (props.selection.stage !== 'osm' || props.selection.bucket === 'open'))
+// The parent remounts per selection, so the stage cannot change underneath.
+const activityStage = props.selection.stage === 'crawl' || props.selection.stage === 'llm' ? props.selection.stage : null
+const keyOf = (item: { platform: string; externalId: string }) => `${item.platform}:${item.externalId}`
+const { activity, now, load: loadActivity } = activityStage
+  ? useAuctionActivity(props.country, activityStage, () => list.value.items.map(keyOf))
+  : { activity: ref<AuctionActivity>({ active: [], states: {} }), now: ref(0), load: async () => {} }
+// Listed above the table, whatever filter and page show: an auction moves from
+// "open" to "in progress" while a run works on it.
+const activeKeys = computed(() => new Set(activity.value.active.map(keyOf)))
+const rows = computed(() => list.value.items.filter((item) => !activeKeys.value.has(keyOf(item))))
+function stateOf(item: StatusListItem) {
+  return activity.value.states[keyOf(item)] ?? (props.selection.bucket === 'open' ? 'unplanned' as const : undefined)
+}
+function errorTime(item: StatusListItem): string {
+  const at = item.lastErrorAt ?? item.startedAt
+  return at ? new Date(at).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' }) : ''
+}
+// Failed rows are only now and then part of a run; an empty column would push
+// the retry button out of the table.
+const showProgress = computed(() => !!activityStage
+  && (props.selection.bucket !== 'error' || rows.value.some((item) => stateOf(item))))
 const columns = computed(() => [
   { key: 'title', label: 'colTitle', sortable: true },
   { key: 'platform', label: 'colPlatform', sortable: true },
   { key: 'region', label: 'colRegion', sortable: true },
+  ...(showProgress.value ? [{ key: 'progress', label: 'colProgress', sortable: false }] : []),
   ...(isLlmError.value ? [{ key: 'failures', label: 'colFailures', sortable: true }] : []),
   // The LLM endpoint resolves messages only for the visible page and cannot sort by them.
-  ...(props.selection.bucket === 'error' ? [{ key: 'error', label: 'colError', sortable: props.selection.stage !== 'llm' }] : []),
+  ...(props.selection.bucket === 'error' ? [
+    { key: 'errorAt', label: 'colErrorAt', sortable: props.selection.stage !== 'llm' },
+    { key: 'error', label: 'colError', sortable: props.selection.stage !== 'llm' },
+  ] : []),
 ] as { key: TableSort; label: string; sortable: boolean }[])
 
 async function load(): Promise<void> {
@@ -69,6 +96,7 @@ async function load(): Promise<void> {
     }
     list.value = result
     error.value = null
+    void loadActivity()
   } catch (err) {
     if (id === requestId) error.value = normalizeSettingsError(err, t('settings.statusOverview.listLoadError'))
   } finally {
@@ -76,7 +104,9 @@ async function load(): Promise<void> {
   }
 }
 
-function setSort(key: TableSort): void {
+function setSort(column: TableSort): void {
+  // Translation errors carry their time as the start of the failed attempt.
+  const key = column === 'errorAt' && props.selection.stage === 'translation' ? 'startedAt' : column
   direction.value = sort.value === key && direction.value === 'asc' ? 'desc' : 'asc'
   sort.value = key
   offset.value = 0
@@ -84,12 +114,12 @@ function setSort(key: TableSort): void {
 }
 
 function sortIcon(key: TableSort) {
-  if (sort.value !== key) return ArrowUpDown
+  if (sort.value !== key && !(key === 'errorAt' && sort.value === 'startedAt')) return ArrowUpDown
   return direction.value === 'asc' ? ArrowUp : ArrowDown
 }
 
 function ariaSort(key: TableSort): 'ascending' | 'descending' | 'none' {
-  if (sort.value !== key) return 'none'
+  if (sort.value !== key && !(key === 'errorAt' && sort.value === 'startedAt')) return 'none'
   return direction.value === 'asc' ? 'ascending' : 'descending'
 }
 
@@ -117,12 +147,22 @@ defineExpose({ reload: load })
       <Search class="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
       <ShadcnInput v-model="search" :aria-label="$t('settings.countryOverview.filterHint')" :placeholder="$t('settings.countryOverview.filterPlaceholder')" class="pl-8" />
     </div>
+    <section v-if="activityStage && activity.active.length > 0" class="rounded-md border" :aria-label="$t('settings.progress.active', { count: activity.active.length })">
+      <h3 class="border-b px-3 py-2 text-sm font-semibold">{{ $t('settings.progress.active', { count: activity.active.length }) }}</h3>
+      <ul>
+        <li v-for="item in activity.active" :key="keyOf(item)" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
+          <NuxtLink :to="`/admin/auktion/${item.platform}/${item.externalId}`" class="max-w-xs truncate text-sm font-medium hover:underline">{{ item.title || item.externalId }}</NuxtLink>
+          <span class="text-xs text-muted-foreground">{{ item.platform }}</span>
+          <SettingsAuctionProgress :stage="activityStage" :item="item" :now="now" />
+        </li>
+      </ul>
+    </section>
     <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
     <div v-if="pending && list.items.length === 0" class="flex justify-center py-8">
       <Loader2 class="h-5 w-5 animate-spin text-muted-foreground" />
     </div>
     <p v-else-if="!error && list.items.length === 0" class="py-8 text-center text-sm text-muted-foreground">{{ $t('settings.statusOverview.listEmpty') }}</p>
-    <div v-else-if="list.items.length > 0" class="overflow-x-auto rounded-md border" :class="{ 'opacity-60': pending }" :aria-busy="pending">
+    <div v-else-if="rows.length > 0" class="overflow-x-auto rounded-md border" :class="{ 'opacity-60': pending }" :aria-busy="pending">
       <ShadcnTable>
         <ShadcnTableHeader>
           <ShadcnTableRow>
@@ -137,13 +177,17 @@ defineExpose({ reload: load })
           </ShadcnTableRow>
         </ShadcnTableHeader>
         <ShadcnTableBody>
-          <ShadcnTableRow v-for="item in list.items" :key="itemKey(item)">
+          <ShadcnTableRow v-for="item in rows" :key="itemKey(item)">
             <ShadcnTableCell class="truncate" :class="selection.bucket === 'error' ? 'max-w-56' : 'max-w-xs'">
               <NuxtLink :to="`/admin/auktion/${item.platform}/${item.externalId}`" class="font-medium hover:underline">{{ item.title || item.caseNumber }}</NuxtLink>
             </ShadcnTableCell>
             <ShadcnTableCell class="whitespace-nowrap text-xs text-muted-foreground">{{ item.platform }}</ShadcnTableCell>
             <ShadcnTableCell class="whitespace-nowrap text-xs text-muted-foreground">{{ item.region }}</ShadcnTableCell>
+            <ShadcnTableCell v-if="activityStage && showProgress" class="min-w-40 whitespace-normal">
+              <SettingsAuctionProgress :stage="activityStage" :state="stateOf(item)" :now="now" />
+            </ShadcnTableCell>
             <ShadcnTableCell v-if="isLlmError" class="text-xs tabular-nums">{{ item.llmFailures }}</ShadcnTableCell>
+            <ShadcnTableCell v-if="selection.bucket === 'error'" class="whitespace-nowrap text-xs tabular-nums">{{ errorTime(item) }}</ShadcnTableCell>
             <ShadcnTableCell v-if="selection.bucket === 'error'" class="min-w-56 max-w-sm whitespace-normal break-words text-xs text-destructive">{{ item.lastErrorMessage }}</ShadcnTableCell>
             <ShadcnTableCell v-if="canRetry" class="text-right">
               <ShadcnButton type="button" variant="ghost" size="icon-sm" :disabled="actionPending !== null" :aria-label="$t('settings.countryOverview.retryRow')" :title="$t('settings.countryOverview.retryRow')" @click="emit('retry', item)">

@@ -591,7 +591,9 @@
       "pageInfo": "{from}–{to} of {total}",
       "prevPage": "Previous",
       "nextPage": "Next",
-      "colFailures": "Failed attempts"
+      "colFailures": "Failed attempts",
+      "colProgress": "Progress",
+      "colErrorAt": "Time"
     },
     "dailySnapshots": {
       "title": "History",
@@ -916,6 +918,25 @@
       "discardTitle": "Discard your entries?",
       "discardText": "The changes have not been saved yet.",
       "discard": "Discard"
+    },
+    "progress": {
+      "active": "Working on now ({count})",
+      "seconds": "{seconds} s",
+      "rejections": "after {n} rejection | after {n} rejections",
+      "steps": {
+        "detail": "Fetching detail page",
+        "documents": "Loading documents",
+        "reading": "Reading text",
+        "llm": "Asking {model}",
+        "photos": "Processing photos",
+        "saving": "Saving"
+      },
+      "states": {
+        "waiting": "waiting",
+        "unplanned": "not scheduled",
+        "done": "done",
+        "failed": "failed"
+      }
     }
   },
   "localeSwitcher": {
