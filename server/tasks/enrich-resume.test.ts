@@ -192,6 +192,7 @@ describe('resuming enrich runs that a restart interrupted', () => {
       { id: 'c', startedAt: STARTED, options: { country: 'fr', trigger: 'manual' } },
     ] })
     vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValue(false)
+    vi.stubGlobal('useRuntimeConfig', () => ({})) // two lanes
     const releases = holdRuns()
 
     void (await boot()).resumeEnrichRuns()
