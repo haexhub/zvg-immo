@@ -18,13 +18,27 @@ interface Identity {
   startedAt: string
 }
 
+/** How far a run got, for runs that must not redo it (reprocess). */
+export interface RunProgress {
+  id: string
+  /** When the run left the queue for the first time. */
+  runStartedAt?: string
+  /** Auctions it has asked the LLM about. */
+  attempted?: number
+}
+
+export interface RunStore {
+  patch: (id: string, fields: Omit<RunProgress, 'id'>) => Promise<void>
+  noteItemStored: () => Promise<void>
+}
+
 interface Stored<R> {
   /** Boots that found pending runs since one of them last got somewhere. */
   attempts: number
   runs: R[]
 }
 
-export function createPendingRunStore<R extends Identity>(key: string, label: string) {
+export function createPendingRunStore<R extends Identity & RunProgress>(key: string, label: string) {
   // Runs of this process: they are active or queued, not interrupted.
   const owned = new Set<string>()
   let lastWrite: Promise<unknown> = Promise.resolve()
@@ -56,6 +70,10 @@ export function createPendingRunStore<R extends Identity>(key: string, label: st
       owned.add(run.id)
       await update(({ attempts, runs }) => ({ attempts, runs: [...runs.filter(keep), run] }))
       return run
+    },
+
+    patch(id: string, fields: Omit<RunProgress, 'id'>): Promise<void> {
+      return update(({ attempts, runs }) => ({ attempts, runs: runs.map((run) => run.id === id ? { ...run, ...fields } : run) }))
     },
 
     async remove(id: string): Promise<void> {

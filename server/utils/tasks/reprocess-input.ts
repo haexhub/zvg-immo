@@ -90,9 +90,13 @@ export interface ReprocessOptions {
   /** Internal retry-slice option: keep the selector's oldest-first order
    * instead of interleaving candidates by platform. */
   preserveCandidateOrder?: boolean
-  /** Set on a run resumed after a restart (reprocess-resume.ts): auctions with
-   *  an LLM attempt since then are done. */
+  /** This and the next two are set by trackedOptions (reprocess-resume.ts), never
+   *  stored: a resumed run's first start; auctions attempted since are done. */
   attemptedBefore?: string
+  /** How many auctions it had asked the LLM about before the restart. */
+  alreadyAttempted?: number
+  /** Called for each auction asked about. */
+  onAttempted?: () => void
 }
 
 export interface ReprocessResult {

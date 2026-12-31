@@ -3,7 +3,7 @@
 // what a restart cut off. What a run already stored per auction is not repeated
 // (enrich-work-selection.ts).
 
-import { createPendingRunStore } from './pending-runs'
+import { createPendingRunStore, type RunProgress, type RunStore } from './pending-runs'
 import type { EnrichOptions } from './tasks/enrich-worker'
 
 const MINUTE = 60_000
@@ -11,8 +11,7 @@ const MINUTE = 60_000
 // restarts bring no progress: each resume crawls the portals.
 const MAX_DELAY_MS = 10 * MINUTE
 
-export interface PendingRun {
-  id: string
+export interface PendingRun extends RunProgress {
   /** When the run was first requested; survives every restart. */
   startedAt: string
   options: EnrichOptions
@@ -31,6 +30,8 @@ export function addPendingRun(options: EnrichOptions, followUp?: PendingRun['fol
   )
 }
 
+/** For a follow-up's extraction, which records its own progress. */
+export const followUpStore: RunStore = store
 export const removePendingRun = store.remove
 export const noteEnrichItemStored = store.noteItemStored
 export const takeInterruptedRuns = store.takeInterrupted

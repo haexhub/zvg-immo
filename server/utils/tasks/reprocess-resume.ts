@@ -1,46 +1,52 @@
 // A manual reprocess run stays in app_settings until it ends (pending-runs.ts),
-// so that a restart can queue it again. The resumed run keeps its options and
-// gets `attemptedBefore`: what it already asked the LLM about is not paid again,
-// and counts against its limit and budget.
+// so that a restart can queue it again. A run records when it started and how
+// many auctions it has asked the LLM about: a resumed one does not pay for those
+// again, and they count against its limit and budget.
 
-import { getPool } from '~/server/utils/db'
-import { createPendingRunStore } from '~/server/utils/pending-runs'
+import { createPendingRunStore, type RunProgress, type RunStore } from '~/server/utils/pending-runs'
+import { overlaps } from '~/server/utils/scoped-queue'
 import { findCandidates, type Candidate, type ReprocessOptions } from './reprocess-input'
+import { lockScope } from './run-scope'
 
-export interface PendingReprocessRun {
-  id: string
+export interface PendingReprocessRun extends RunProgress {
   startedAt: string
   options: ReprocessOptions
 }
 
-export const pendingReprocessRuns = createPendingRunStore<PendingReprocessRun>('reprocess_pending_runs', 'reprocess-resume')
-
-/** Auctions in the run's reach with an LLM attempt since it was requested. */
-async function countAttempted(opts: ReprocessOptions, countries: readonly string[]): Promise<number> {
-  const db = getPool()
-  if (!opts.attemptedBefore || !db || countries.length === 0) return 0
-  const params: unknown[] = [countries, opts.attemptedBefore]
-  const conditions = ['a.country = ANY($1)', 's.llm_last_attempted_at >= $2']
-  if (opts.platform) conditions.push(`a.platform = $${params.push(opts.platform)}`)
-  if (opts.externalId) conditions.push(`a.external_id = $${params.push(opts.externalId)}`)
-  if (opts.caseNumber) conditions.push(`a.case_number = $${params.push(opts.caseNumber)}`)
-  const { rows } = await db.query<{ n: number }>(
-    `SELECT count(*)::int AS n
-     FROM auction_fetch_state s
-     JOIN auctions a ON a.platform = s.platform AND a.external_id = s.external_id
-     WHERE ${conditions.join(' AND ')}`,
-    params,
-  )
-  return rows[0]?.n ?? 0
+/** Where a run records its progress. */
+export interface RunRecord {
+  entry: RunProgress
+  store: RunStore
 }
 
-/** The candidates still to do, and how many the run had done before a restart. */
-export async function findRemainingCandidates(
-  opts: ReprocessOptions,
-  countries: readonly string[],
-): Promise<{ candidates: Candidate[], done: number }> {
-  const done = await countAttempted(opts, countries)
-  if (opts.limit && done >= opts.limit) return { done, candidates: [] }
-  const limit = opts.limit ? opts.limit - done : undefined
-  return { done, candidates: await findCandidates({ ...opts, limit }, countries) }
+export const pendingReprocessRuns = createPendingRunStore<PendingReprocessRun>('reprocess_pending_runs', 'reprocess-resume')
+
+/** Stores a new run. It supersedes the runs that share a country with it, so
+ *  they are dropped at once: a restart must not bring them back. */
+export async function addReprocessRun(options: ReprocessOptions): Promise<RunRecord> {
+  const scope = lockScope(options)
+  const entry = await pendingReprocessRuns.add({ options }, (other) => !overlaps(lockScope(other.options), scope))
+  return { entry, store: pendingReprocessRuns }
+}
+
+/** The options of a run that has just left the queue, recording its progress. */
+export async function trackedOptions(options: ReprocessOptions, { entry, store }: RunRecord): Promise<ReprocessOptions> {
+  if (!entry.runStartedAt) await store.patch(entry.id, { runStartedAt: new Date().toISOString() })
+  let attempted = entry.attempted ?? 0
+  return {
+    ...options,
+    attemptedBefore: entry.runStartedAt,
+    alreadyAttempted: attempted,
+    onAttempted: () => {
+      void store.patch(entry.id, { attempted: ++attempted })
+      void store.noteItemStored()
+    },
+  }
+}
+
+/** The candidates still to do; the limit covers what was done before a restart. */
+export async function findRemainingCandidates(opts: ReprocessOptions, countries: readonly string[]): Promise<Candidate[]> {
+  const done = opts.alreadyAttempted ?? 0
+  if (opts.limit && done >= opts.limit) return []
+  return await findCandidates(done && opts.limit ? { ...opts, limit: opts.limit - done } : opts, countries)
 }

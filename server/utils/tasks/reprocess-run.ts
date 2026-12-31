@@ -35,7 +35,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   }
 
   const candidateCountries = await effectiveCandidateCountries(opts)
-  const { candidates: found, done } = await findRemainingCandidates(opts, candidateCountries)
+  const found = await findRemainingCandidates(opts, candidateCountries)
   const candidates = opts.preserveCandidateOrder ? found : interleaveByPlatform(found)
   if (candidates.length === 0) {
     const durationMs = Date.now() - startedAt
@@ -58,13 +58,12 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   const exhaustedConfigs = new Set<LlmConfig>()
   const chainStrategy = await readExtractionChainStrategy()
   /** Rotates the chain's starting point under 'round-robin' (see
-   *  LLM_CHAIN_STRATEGIES). Counted per candidate that reaches the sync LLM
-   *  path, not per request, so consecutive auctions land on different API keys
-   *  — which is the whole point: each key is its own project with its own
-   *  per-minute quota, and gemini-native paces per key. */
+   *  LLM_CHAIN_STRATEGIES). Counted per candidate reaching the sync LLM path,
+   *  so consecutive auctions land on different API keys, each with its own
+   *  per-minute quota (gemini-native paces per key). */
   let chainCursor = 0
   const executionMode = await readLlmExecutionMode()
-  const maxLlmPerRun = Math.max(0, await resolveMaxLlmPerRun() - done)
+  const maxLlmPerRun = Math.max(0, await resolveMaxLlmPerRun() - (opts.alreadyAttempted ?? 0))
   const concurrency = await resolveLlmConcurrency()
   const at = new Date().toISOString()
   const nowMs = new Date(at).getTime()
@@ -119,7 +118,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   const batchRulesHints = new Map<string, RulesHint | null>()
 
   // Distinguishes persistEntry failures from LLM-call failures in the catch.
-  const persistCtx = { runTrigger: opts.trigger ?? 'cron', at }
+  const persistCtx = { runTrigger: opts.trigger ?? 'cron', at, onAttempted: opts.onAttempted }
   const persistFailureMark = Symbol('persistFailure')
   function markPersistFailure(err: unknown): unknown {
     if (err instanceof Error) (err as Error & { [persistFailureMark]?: true })[persistFailureMark] = true
@@ -413,6 +412,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
           llmFailures: priorLlmFailures,
           llmAttempted: true,
         })
+        opts.onAttempted?.()
       }
       if (isRateLimitError(err)) {
         warning = buildLlmRateLimitWarning(err, llmConfig)
@@ -482,7 +482,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
     artifactVersions: batchArtifactVersions,
     rulesHints: batchRulesHints,
     fetchStates,
-  })
+    onAttempted: opts.onAttempted })
   if (batchWarning) warning = warning ? `${warning} ${batchWarning}` : batchWarning
 
   const durationMs = Date.now() - startedAt

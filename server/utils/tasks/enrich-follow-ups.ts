@@ -1,21 +1,18 @@
 import { runExternalEnrichmentTask } from '~/server/tasks/external-enrichment'
 import { runReprocessTask } from '~/server/tasks/reprocess'
-import { addPendingRun, removePendingRun, type PendingRun } from '~/server/utils/enrich-resume'
+import { addPendingRun, followUpStore, removePendingRun, type PendingRun } from '~/server/utils/enrich-resume'
 import type { EnrichOptions } from './enrich-worker'
 
 /** Runs one stored follow-up; it queues behind runs of the same country. The
  *  entry stays until it ends, so that a restart runs it again. */
-export async function runCountryFollowUp(
-  { id, startedAt, followUp, options: { country, followUps } }: PendingRun,
-  resumed = false,
-): Promise<void> {
+export async function runCountryFollowUp(entry: PendingRun): Promise<void> {
+  const { id, followUp, options: { country, followUps } } = entry
   try {
     if (followUp === 'extraction') {
-      // After a restart only what it has not attempted yet, also when forced.
-      const attemptedBefore = resumed ? startedAt : undefined
+      // Its progress lands on this entry: after a restart it redoes nothing.
       await runReprocessTask(
-        { country, force: followUps?.forceExtraction, trigger: 'manual', attemptedBefore },
-        { queue: true, stored: true },
+        { country, force: followUps?.forceExtraction, trigger: 'manual' },
+        { queue: true, record: { entry, store: followUpStore } },
       )
     } else {
       await runExternalEnrichmentTask({ country, trigger: 'manual' }, { queue: true })

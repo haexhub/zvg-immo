@@ -6,7 +6,7 @@ import { isAutomaticLlmEnabled } from '~/server/utils/automatic-task-gate'
 import type { ReprocessOptions, ReprocessResult } from './reprocess-input'
 import { runReprocess } from './reprocess-run'
 import { isPlainScheduledRun, runLockedRetrySlice } from './reprocess-locked-slice'
-import { pendingReprocessRuns, type PendingReprocessRun } from './reprocess-resume'
+import { addReprocessRun, pendingReprocessRuns, trackedOptions, type RunRecord } from './reprocess-resume'
 import { resolveEnrichLanes } from './enrich-lanes'
 import { lockScope } from './run-scope'
 
@@ -22,11 +22,12 @@ export const isReprocessActive = queue.isActive
  * locked-auction retry slice. The task facade keeps only Nitro's public entry
  * point; orchestration stays with the other reprocess modules. A newer run
  * aborts the runs that share a country with it, unless it asks to `queue`.
- * A manual run is stored until it ends, unless its caller has `stored` it.
+ * A manual run is stored until it ends; a caller that has stored it already
+ * passes its `record`.
  */
 export async function runReprocessTask(
   options: ReprocessOptions = {},
-  run: { queue?: boolean, stored?: boolean, resumed?: PendingReprocessRun } = {},
+  run: { queue?: boolean, record?: RunRecord } = {},
 ): Promise<{ result: ReprocessResult } | Record<string, never>> {
   if (options.trigger !== 'manual' && !await isAutomaticLlmEnabled()) {
     console.log('[reprocess] automatic LLM processing disabled — skipping scheduled/boot run')
@@ -38,11 +39,13 @@ export async function runReprocessTask(
   }
   const scope = lockScope(options)
   // Stored before it waits: a restart must not lose a queued run.
-  const pending = run.resumed
-    ? Promise.resolve(run.resumed)
-    : options.trigger === 'manual' && !run.stored ? pendingReprocessRuns.add({ options }) : null
+  const pending = run.record
+    ? Promise.resolve(run.record)
+    : options.trigger === 'manual' ? addReprocessRun(options) : null
   // No await up to queue.run: registered right away, so isActive() sees it.
   const done = queue.run(scope, async (signal) => {
+    const record = await pending
+    const tracked = record ? await trackedOptions(options, record) : options
     const status = await startRunStatus()
     const label = `reprocess[${scope?.join('+') ?? 'all'}]`
     logTaskMemory(label, 'start')
@@ -50,7 +53,7 @@ export async function runReprocessTask(
       // Before the long full-backlog pass: that one can run for an hour and is
       // cut short by a restart or a rate limit, which would starve the slice.
       const slice = isPlainScheduledRun(options) ? await runLockedRetrySlice(signal, status.progress) : null
-      const fullPass = await runReprocess(options, signal, status.progress)
+      const fullPass = await runReprocess(tracked, signal, status.progress)
       const result = slice
         ? {
             ...fullPass,
@@ -82,8 +85,9 @@ export async function runReprocessTask(
   try {
     return await done
   } finally {
-    const entry = await pending
-    if (entry) await pendingReprocessRuns.remove(entry.id)
+    const record = await pending
+    // Another store's entry is its caller's to remove.
+    if (record?.store === pendingReprocessRuns) await pendingReprocessRuns.remove(record.entry.id)
   }
 }
 
@@ -92,9 +96,9 @@ export async function resumeReprocessRuns(): Promise<void> {
   if (await pendingReprocessRuns.countBoot() === null) return
   const runs = await pendingReprocessRuns.takeInterrupted()
   if (runs.length > 0) console.log(`[reprocess] resuming ${runs.length} interrupted run(s)`)
-  await Promise.all(runs.map((resumed) => runReprocessTask(
-    { ...resumed.options, attemptedBefore: resumed.startedAt },
-    { queue: true, resumed },
+  await Promise.all(runs.map((entry) => runReprocessTask(
+    entry.options,
+    { queue: true, record: { entry, store: pendingReprocessRuns } },
   ).catch((err: unknown) => {
     console.error('[reprocess] resumed run failed:', (err as Error).message)
   })))

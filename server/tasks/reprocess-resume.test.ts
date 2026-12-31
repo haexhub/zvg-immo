@@ -67,31 +67,38 @@ describe('resuming reprocess runs that a restart interrupted', () => {
     expect(stored()!.runs).toEqual([])
   })
 
-  it('stores neither scheduled runs nor runs stored elsewhere', async () => {
+  it('stores no scheduled run, and records progress where the caller stored it', async () => {
     const { runReprocessTask } = await boot()
+    const store = { patch: vi.fn(async () => {}), noteItemStored: vi.fn(async () => {}) }
+    vi.mocked(runReprocess).mockImplementation(async (options) => { options!.onAttempted!(); return OUTCOME })
 
+    await runReprocessTask({ country: 'de', trigger: 'manual' }, { queue: true, record: { entry: { id: 'x', attempted: 2 }, store } })
+
+    expect(store.patch).toHaveBeenCalledWith('x', { runStartedAt: expect.any(String) })
+    expect(store.patch).toHaveBeenCalledWith('x', { attempted: 3 })
+    expect(store.noteItemStored).toHaveBeenCalled()
+    vi.mocked(runReprocess).mockResolvedValue(OUTCOME)
     await runReprocessTask({})
-    await runReprocessTask({ country: 'de', trigger: 'manual' }, { queue: true, stored: true })
-
     expect(stored()).toBeUndefined()
   })
 
-  it('forgets a run that a newer one superseded', async () => {
-    const releases = holdRuns()
+  it('drops a superseded run as soon as the newer one is stored', async () => {
+    // The older one ignores the abort, like a run waiting for the provider.
+    const releases: (() => void)[] = []
+    vi.mocked(runReprocess).mockImplementation(() => new Promise((resolve) => { releases.push(() => resolve(OUTCOME)) }))
     const { runReprocessTask } = await boot()
 
-    const older = runReprocessTask({ country: 'de', trigger: 'manual' }).catch(() => {})
+    void runReprocessTask({ country: 'de', trigger: 'manual' }).catch(() => {})
     await vi.waitFor(() => expect(releases).toHaveLength(1))
     void runReprocessTask({ country: 'de', force: true, trigger: 'manual' })
-    await older
 
-    await vi.waitFor(() => expect(releases).toHaveLength(2))
-    expect(stored()!.runs.map((r) => r.options.force)).toEqual([true])
+    await vi.waitFor(() => expect(stored()!.runs.map((r) => r.options.force)).toEqual([true]))
+    releases[0]!()
   })
 
-  it('runs them again with their options, skipping what they already attempted', async () => {
+  it('runs them again with their options, skipping only what a started one attempted', async () => {
     settings.set(KEY, { attempts: 0, runs: [
-      { id: 'a', startedAt: STARTED, options: { country: 'de', force: true, trigger: 'manual' } },
+      { id: 'a', startedAt: STARTED, runStartedAt: STARTED, attempted: 4, options: { country: 'de', force: true, trigger: 'manual' } },
       { id: 'b', startedAt: STARTED, options: { country: 'de', failedOnly: true, trigger: 'manual' } },
     ] })
     const releases = holdRuns()
@@ -101,9 +108,11 @@ describe('resuming reprocess runs that a restart interrupted', () => {
 
     // Same country: one after the other, the second not superseding the first.
     await vi.waitFor(() => expect(releases).toHaveLength(1))
-    expect(vi.mocked(runReprocess).mock.calls[0]![0]).toEqual({ country: 'de', force: true, trigger: 'manual', attemptedBefore: STARTED })
+    expect(vi.mocked(runReprocess).mock.calls[0]![0]).toMatchObject({ force: true, attemptedBefore: STARTED, alreadyAttempted: 4 })
     releases[0]!()
     await vi.waitFor(() => expect(releases).toHaveLength(2))
+    // It never left the queue, so nothing counts against it.
+    expect(vi.mocked(runReprocess).mock.calls[1]![0]).toMatchObject({ failedOnly: true, attemptedBefore: undefined, alreadyAttempted: 0 })
     releases[1]!()
     await resumed
     expect(stored()!.runs).toEqual([])
@@ -120,37 +129,35 @@ describe('resuming reprocess runs that a restart interrupted', () => {
 })
 
 describe('what a resumed run still has to do', () => {
-  const opts = { country: 'de', force: true, limit: 10, attemptedBefore: STARTED }
   const rows = [{ platform: 'p', external_id: '1', country: 'de' }]
 
-  async function find(done: number, options: Record<string, unknown> = opts) {
+  async function find(options: Record<string, unknown>) {
     query.mockReset()
-    query.mockImplementation(async (sql: string) => ({ rows: sql.includes('count(*)') ? [{ n: done }] : rows }))
+    query.mockResolvedValue({ rows })
     const { findRemainingCandidates } = await import('../utils/tasks/reprocess-resume')
     return await findRemainingCandidates(options, ['de'])
   }
 
   it('leaves out attempted auctions and takes them off the limit', async () => {
-    await expect(find(7)).resolves.toMatchObject({ done: 7, candidates: [{ externalId: '1' }] })
-    const [sql, params] = query.mock.calls[1]!
+    await expect(find({ force: true, limit: 10, attemptedBefore: STARTED, alreadyAttempted: 7 })).resolves.toMatchObject([{ externalId: '1' }])
+    const [sql, params] = query.mock.calls[0]!
     expect(sql).toContain('s.llm_last_attempted_at < $')
     expect(params).toContain(STARTED)
     expect(params.at(-1)).toBe(3)
   })
 
   it('does nothing once the limit is used up', async () => {
-    await expect(find(10)).resolves.toEqual({ done: 10, candidates: [] })
-    expect(query).toHaveBeenCalledTimes(1)
+    await expect(find({ limit: 10, alreadyAttempted: 10 })).resolves.toEqual([])
+    expect(query).not.toHaveBeenCalled()
   })
 
   it('filters locked auctions the same way', async () => {
-    await find(0, { failedOnly: true, attemptedBefore: STARTED })
-    expect(query.mock.calls.at(-1)![0]).toContain('s.llm_last_attempted_at < $')
+    await find({ failedOnly: true, attemptedBefore: STARTED })
+    expect(query.mock.calls[0]![0]).toContain('s.llm_last_attempted_at < $')
   })
 
-  it('neither counts nor filters for a run that was never interrupted', async () => {
-    await expect(find(7, { country: 'de' })).resolves.toMatchObject({ done: 0 })
-    expect(query).toHaveBeenCalledTimes(1)
+  it('does not filter a run that was never interrupted', async () => {
+    await find({ country: 'de' })
     expect(query.mock.calls[0]![0]).not.toContain('s.llm_last_attempted_at <')
   })
 })
