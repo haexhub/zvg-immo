@@ -24,9 +24,19 @@ describe('readDiskBreakdown', () => {
     })
     vi.mocked(getPool).mockReturnValue({ query } as never)
 
-    const breakdown = await readDiskBreakdown(dir, 'images')
+    const breakdown = await readDiskBreakdown(dir, 'images', 'archive')
 
     expect(breakdown).toMatchObject({ photos: null, database: 500, tables: [{ name: 'osm_local_elements', bytes: 400 }] })
     expect(breakdown.cache).toBeGreaterThanOrEqual(20_000)
+  })
+
+  it('measures photos and raw archive as separate buckets', async () => {
+    const sizes: Record<string, string> = { images: '66', archive: '92' }
+    const query = vi.fn(async (sql: string, params: string[] = []) =>
+      ({ rows: sql.includes('storage.objects') ? [{ bytes: sizes[params[0]!] }] : [] }))
+    vi.mocked(getPool).mockReturnValue({ query } as never)
+
+    expect(await readDiskBreakdown(dir, 'images', 'archive')).toMatchObject({ photos: 66, rawArchive: 92 })
+    expect(await readDiskBreakdown(dir, 'images', null)).toMatchObject({ photos: 66, rawArchive: 0 })
   })
 })

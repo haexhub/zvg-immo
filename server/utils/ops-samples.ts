@@ -20,8 +20,11 @@ export async function captureOpsSample(): Promise<boolean> {
   // Measuring is expensive: at most once per hour, also across boot and cron.
   const done = await db.query(`SELECT 1 FROM ops_samples WHERE sampled_at = date_trunc('hour', now())`)
   if (done.rows.length > 0) return false
-  const bucket = (useRuntimeConfig().imagesBucket as string | undefined) || null
-  const [metrics, breakdown] = await Promise.all([readHostMetrics(), readDiskBreakdown(undefined, bucket)])
+  const { imagesBucket, storageBucket } = useRuntimeConfig() as { imagesBucket?: string; storageBucket?: string }
+  const [metrics, breakdown] = await Promise.all([
+    readHostMetrics(),
+    readDiskBreakdown(undefined, imagesBucket || null, storageBucket || null),
+  ])
   await db.query(
     `INSERT INTO ops_samples (sampled_at, disk_total, disk_used, memory_used, swap_used, load15, breakdown)
      VALUES (date_trunc('hour', now()), $1, $2, $3, $4, $5, $6)

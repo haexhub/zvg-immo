@@ -38,13 +38,13 @@ const tiles = computed(() => {
   })
 })
 
-/** Photos, database and cache from the hourly sample; the rest of the disk
+/** Photos, raw archive, database and cache from the hourly sample; the rest of the disk
  *  used at that time is everything the app cannot see. */
 const parts = computed(() => {
   const sample = figures.value?.sample
   if (!sample) return []
   const used = sample.diskUsed
-  const known = (['photos', 'database', 'cache'] as const).map((key) => ({ key, bytes: sample.breakdown[key] }))
+  const known = (['photos', 'rawArchive', 'database', 'cache'] as const).map((key) => ({ key, bytes: sample.breakdown[key] }))
   // With the total or a part unmeasured the rest is unknown too.
   const rest = used == null || known.some((part) => part.bytes == null)
     ? null
