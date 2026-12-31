@@ -3,6 +3,7 @@
 export const SETTINGS_NAV = [
   { group: 'operate', items: [
     { key: 'overview', to: '/settings' },
+    { key: 'dashboard', to: '/settings/dashboard' },
     { key: 'countries', to: '/settings/countries' },
     { key: 'runs', to: '/settings/runs' },
   ] },

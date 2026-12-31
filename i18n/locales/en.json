@@ -752,7 +752,8 @@
       "lawyers": "Lawyers",
       "messages": "Messages",
       "archive": "Archive",
-      "system": "System"
+      "system": "System",
+      "dashboard": "Dashboard"
     },
     "stages": {
       "crawl": "Crawling",
@@ -902,11 +903,16 @@
         "runs": "Runs",
         "llmStop": "AI kill switch",
         "operations": "System",
-        "outbound": "Messages"
+        "outbound": "Messages",
+        "server": "server metrics"
       },
       "extractionBusy": "An AI extraction is running. Another retry would abort it and is possible afterwards.",
       "llmFailing": "Every AI call of the last AI extraction failed",
-      "reason": "Most frequent reason: {message} ({count} times)"
+      "reason": "Most frequent reason: {message} ({count} times)",
+      "resource": {
+        "warning": "{name}: {value}, above the warning level",
+        "critical": "{name}: {value}, critical"
+      }
     },
     "editPanel": {
       "edit": "Edit",
@@ -939,6 +945,66 @@
         "done": "done",
         "failed": "failed"
       }
+    },
+    "dashboard": {
+      "server": "Server",
+      "processing": "Processing",
+      "loadError": "Could not load the figures.",
+      "unavailable": "unavailable",
+      "metrics": {
+        "disk": "Disk space",
+        "memory": "Memory",
+        "swap": "Swap",
+        "load": "CPU load per core",
+        "restarts": "App restarts in 24 h"
+      },
+      "levels": {
+        "ok": "fine",
+        "warning": "warning",
+        "critical": "critical"
+      },
+      "of": "{used} of {total}",
+      "loadOf": "{load} on {cores} cores",
+      "breakdown": "What fills the disk",
+      "parts": {
+        "photos": "Photos",
+        "database": "Database",
+        "cache": "App cache",
+        "other": "Other"
+      },
+      "tables": "Largest tables",
+      "measured": "Measured {at}",
+      "notMeasured": "Not measured yet.",
+      "history": "Disk space used",
+      "historyShort": "The history appears from the second day on.",
+      "daysUntilFull": "Full in {count} day at this growth | Full in {count} days at this growth",
+      "ranges": {
+        "24h": "24 hours",
+        "7d": "7 days",
+        "30d": "30 days"
+      },
+      "range": "Range",
+      "details": "Details fetched",
+      "calls": "AI calls succeeded",
+      "failed": "AI calls failed",
+      "cost": "AI cost",
+      "models": "Models",
+      "model": "Model",
+      "callCount": "Calls",
+      "rejection": "Rejection rate",
+      "errors": "Errors by kind",
+      "task": "Run",
+      "category": "Kind",
+      "count": "Count",
+      "errorsRetention": "Errors are kept for 14 days.",
+      "backlog": "Backlog",
+      "country": "Country",
+      "stage": "Stage",
+      "open": "Open",
+      "change": "Change",
+      "eta": "Worked off in",
+      "etaDays": "{count} day | {count} days",
+      "none": "No entries."
     }
   },
   "localeSwitcher": {

@@ -18,6 +18,7 @@ function sources(overrides: Partial<ProblemSources> = {}): ProblemSources {
     runs: { enrichStatus: run(null), reprocessStatus: run(null), externalEnrichmentStatus: run(null) } as ProblemSources['runs'],
     outbound: { failedRecently: 0 },
     hostPauses: [],
+    server: null,
     countries: { codes: ['de', 'bg'], counts: () => EMPTY_COUNTS },
     ...overrides,
   }
@@ -31,7 +32,21 @@ describe('collectProblems', () => {
 
   it('finds nothing when everything works or nothing is loaded', () => {
     expect(collectProblems(sources(), NOW)).toEqual([])
-    expect(collectProblems({ llmStopped: null, operations: null, runs: null, outbound: null, hostPauses: null, countries: null }, NOW)).toEqual([])
+    expect(collectProblems({ llmStopped: null, operations: null, runs: null, outbound: null, hostPauses: null, server: null, countries: null }, NOW)).toEqual([])
+  })
+
+  it('names every server figure above its threshold', () => {
+    const server = {
+      disk: { total: 100, used: 92 }, memory: { total: 100, used: 50 }, swap: { total: 100, used: 60 },
+      load: { load15: 6, cores: 4 }, restarts24h: 2, sample: null, history: [], daysUntilFull: null,
+    }
+    const problems = collectProblems(sources({ server }), NOW)
+    expect(problems).toEqual([
+      { kind: 'resource', metric: 'disk', level: 'critical', value: 0.92 },
+      { kind: 'resource', metric: 'swap', level: 'warning', value: 0.6 },
+      { kind: 'resource', metric: 'load', level: 'warning', value: 1.5 },
+    ])
+    expect(problems.map(problemKey)).toEqual(['resource:disk', 'resource:swap', 'resource:load'])
   })
 
   it('names the stopped AI, a failed run and failed messages', () => {

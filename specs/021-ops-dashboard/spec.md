@@ -20,6 +20,7 @@ Ausgangslage am 31.12.2026: 384 von 503 GB belegt; Fotos im Storage 170 GB, Date
 | Kennzahl | Warnung | Kritisch |
 |---|---|---|
 | Speicherplatz belegt | ab 80 % | ab 90 % |
+| Arbeitsspeicher belegt | ab 85 % | ab 95 % |
 | Swap belegt | ab 50 % | ab 80 % |
 | CPU-Last (15 min) je Kern | ab 1,5 | ab 2,5 |
 | App-Neustarts in 24 h | ab 5 | ab 15 |
@@ -30,6 +31,8 @@ Ausgangslage am 31.12.2026: 384 von 503 GB belegt; Fotos im Storage 170 GB, Date
 - Teure Größen (Fotos, Tabellen, Cache) werden höchstens einmal je Stunde ermittelt, nie beim Öffnen der Seite. Die Seite zeigt, von wann sie sind.
 - Für Verlauf und Prognose speichert die App stündlich eine Messung und behält sie 90 Tage.
 - Lässt sich eine Größe nicht lesen, steht dort „nicht verfügbar“, die übrigen bleiben sichtbar.
+- Fehler nach Art reichen höchstens 14 Tage zurück, so lange bewahrt die App sie auf; die Seite sagt das bei 30 Tagen.
+- Der Rückstand umfasst Crawling, KI-Extraktion und OSM-Daten. Übersetzungen entstehen bei Bedarf und zählen nicht.
 - Texte in Deutsch und Englisch.
 
 ## Out of Scope

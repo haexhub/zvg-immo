@@ -752,7 +752,8 @@
       "lawyers": "Anwälte",
       "messages": "Nachrichten",
       "archive": "Archiv",
-      "system": "System"
+      "system": "System",
+      "dashboard": "Dashboard"
     },
     "stages": {
       "crawl": "Crawling",
@@ -902,11 +903,16 @@
         "runs": "Läufe",
         "llmStop": "KI-Not-Aus",
         "operations": "System",
-        "outbound": "Nachrichten"
+        "outbound": "Nachrichten",
+        "server": "Serverwerte"
       },
       "extractionBusy": "Eine KI-Extraktion läuft. Ein weiterer Versuch würde sie abbrechen und ist erst danach möglich.",
       "llmFailing": "Alle KI-Aufrufe der letzten KI-Extraktion sind gescheitert",
-      "reason": "Häufigster Grund: {message} ({count}-mal)"
+      "reason": "Häufigster Grund: {message} ({count}-mal)",
+      "resource": {
+        "warning": "{name}: {value}, Warnschwelle überschritten",
+        "critical": "{name}: {value}, kritisch"
+      }
     },
     "editPanel": {
       "edit": "Bearbeiten",
@@ -939,6 +945,66 @@
         "done": "fertig",
         "failed": "fehlgeschlagen"
       }
+    },
+    "dashboard": {
+      "server": "Server",
+      "processing": "Verarbeitung",
+      "loadError": "Kennzahlen konnten nicht geladen werden.",
+      "unavailable": "nicht verfügbar",
+      "metrics": {
+        "disk": "Speicherplatz",
+        "memory": "Arbeitsspeicher",
+        "swap": "Swap",
+        "load": "CPU-Last je Kern",
+        "restarts": "App-Neustarts in 24 h"
+      },
+      "levels": {
+        "ok": "in Ordnung",
+        "warning": "Warnung",
+        "critical": "kritisch"
+      },
+      "of": "{used} von {total}",
+      "loadOf": "{load} auf {cores} Kernen",
+      "breakdown": "Belegung der Platte",
+      "parts": {
+        "photos": "Fotos",
+        "database": "Datenbank",
+        "cache": "App-Cache",
+        "other": "Sonstiges"
+      },
+      "tables": "Größte Tabellen",
+      "measured": "Gemessen {at}",
+      "notMeasured": "Noch nicht gemessen.",
+      "history": "Belegter Speicherplatz",
+      "historyShort": "Der Verlauf erscheint ab dem zweiten Tag.",
+      "daysUntilFull": "Beim jetzigen Zuwachs voll in {count} Tag | Beim jetzigen Zuwachs voll in {count} Tagen",
+      "ranges": {
+        "24h": "24 Stunden",
+        "7d": "7 Tage",
+        "30d": "30 Tage"
+      },
+      "range": "Zeitraum",
+      "details": "Abgerufene Details",
+      "calls": "KI-Aufrufe erfolgreich",
+      "failed": "KI-Aufrufe fehlgeschlagen",
+      "cost": "KI-Kosten",
+      "models": "Modelle",
+      "model": "Modell",
+      "callCount": "Aufrufe",
+      "rejection": "Ablehnungsquote",
+      "errors": "Fehler nach Art",
+      "task": "Lauf",
+      "category": "Art",
+      "count": "Anzahl",
+      "errorsRetention": "Fehler werden 14 Tage aufbewahrt.",
+      "backlog": "Rückstand",
+      "country": "Land",
+      "stage": "Stufe",
+      "open": "Offen",
+      "change": "Veränderung",
+      "eta": "Abgearbeitet in",
+      "etaDays": "{count} Tag | {count} Tagen",
+      "none": "Keine Einträge."
     }
   },
   "localeSwitcher": {

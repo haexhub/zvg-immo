@@ -397,6 +397,8 @@ export default defineNuxtConfig({
       // Daily after the busy pipeline windows: persist the exact country-card
       // counts so Settings can compare today's work with prior days.
       '50 23 * * *': ['status-snapshot'],
+      // Hourly server measurement for /settings/dashboard (server/tasks/ops-sample.ts).
+      '5 * * * *': ['ops-sample'],
     },
     routeRules: {
       // Baseline hardening for every response; nothing in front of the app is

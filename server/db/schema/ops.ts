@@ -4,6 +4,7 @@
 // roles) — the backend connects as table owner and bypasses RLS regardless.
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   bigserial,
   date,
   doublePrecision,
@@ -173,3 +174,16 @@ export const statusDailySnapshots = pgTable('status_daily_snapshots', {
   primaryKey({ columns: [table.snapshotDate, table.country, table.kind, table.targetLang] }),
   index('idx_status_daily_snapshots_country_date').on(table.country, table.snapshotDate.desc()),
 ]).enableRLS()
+
+// One measurement of the server per hour (server/tasks/ops-sample.ts), for the
+// history and forecast on /settings/dashboard. Rows older than 90 days are
+// deleted by the task.
+export const opsSamples = pgTable('ops_samples', {
+  sampledAt: timestamp('sampled_at', { withTimezone: true }).primaryKey(),
+  diskTotal: bigint('disk_total', { mode: 'number' }),
+  diskUsed: bigint('disk_used', { mode: 'number' }),
+  memoryUsed: bigint('memory_used', { mode: 'number' }),
+  swapUsed: bigint('swap_used', { mode: 'number' }),
+  load15: doublePrecision('load15'),
+  breakdown: jsonb('breakdown').notNull(),
+}).enableRLS()
