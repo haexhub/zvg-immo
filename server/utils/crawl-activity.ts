@@ -50,9 +50,13 @@ export function readCrawlActivity(): Record<string, CrawlActivity> {
   const working = activeCountries('crawl')
   for (const { country } of busy) working.add(country)
   for (const { countries, running } of runs) {
+    // A run left with one country has no other turn to wait for: whatever it
+    // does (also preparing and saving) is that country's.
+    const only = new Set(countries).size === 1
     for (const country of countries) {
       if (!running) out[country] ??= 'queued'
-      else out[country] = working.has(country) ? 'running' : 'waiting'
+      else if (only || working.has(country)) out[country] = 'running'
+      else if (out[country] !== 'running') out[country] = 'waiting'
     }
   }
   return out

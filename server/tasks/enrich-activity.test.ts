@@ -29,7 +29,7 @@ describe('runEnrichTask crawl activity', () => {
     const first = runEnrichTask({ country: 'fr', trigger: 'manual' })
     const second = runEnrichTask({ country: 'gr', trigger: 'manual' })
     await vi.waitFor(() => expect(runEnrich).toHaveBeenCalledTimes(1))
-    expect(readCrawlActivity()).toEqual({ fr: 'waiting', gr: 'queued' })
+    expect(readCrawlActivity()).toEqual({ fr: 'running', gr: 'queued' })
 
     fail(new Error('boom'))
     await expect(first).rejects.toThrow('boom')

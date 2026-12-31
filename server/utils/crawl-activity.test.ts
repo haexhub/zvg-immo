@@ -20,7 +20,7 @@ describe('crawl activity', () => {
     const run = trackCrawl(['de', 'de'])
     run.start()
     run.finished('de')
-    expect(readCrawlActivity()).toEqual({ de: 'waiting' })
+    expect(readCrawlActivity()).toEqual({ de: 'running' })
     run.finished('de')
     expect(readCrawlActivity()).toEqual({})
     run.end()
@@ -29,8 +29,18 @@ describe('crawl activity', () => {
   it('takes the scope known at start over the one known when queued', () => {
     const run = trackCrawl(['de'])
     run.start(['fr'])
-    expect(readCrawlActivity()).toEqual({ fr: 'waiting' })
+    expect(readCrawlActivity()).toEqual({ fr: 'running' })
     run.end()
+  })
+
+  it('shows the only country of a run as running, whatever another run does', () => {
+    const single = trackCrawl(['de'])
+    const many = trackCrawl(['de', 'it'])
+    single.start()
+    many.start()
+    expect(readCrawlActivity()).toEqual({ de: 'running', it: 'waiting' })
+    single.end()
+    many.end()
   })
 
   it('shows a country of a running run as waiting until something of it is worked on', () => {
