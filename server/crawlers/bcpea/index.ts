@@ -25,4 +25,5 @@ export const bcpeaCrawler: PlatformCrawler = {
   regions: BCPEA_REGIONS,
   crawl,
   enrichOne,
+  resultsUnavailable: 'Für beendete Versteigerungen wurde kein veröffentlichtes Ergebnis gefunden (Stand 31.12.2026).',
 }

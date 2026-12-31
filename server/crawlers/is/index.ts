@@ -22,4 +22,5 @@ export const syslumennCrawler: PlatformCrawler = {
   country: COUNTRY,
   regions: IS_REGIONS,
   crawl,
+  resultsUnavailable: 'Die Ankündigungen nennen höchstens „verkauft“, ohne Preis (Stand 31.12.2026).',
 }

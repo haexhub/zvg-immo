@@ -38,4 +38,5 @@ export const kipCrawler: PlatformCrawler = {
   regions: KIP_REGIONS,
   crawl,
   enrichOne,
+  resultsUnavailable: 'Überwiegend keine Auktionen; ein Ergebnis wurde nicht gefunden (Stand 31.12.2026).',
 }

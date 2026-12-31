@@ -23,4 +23,5 @@ export const eauction24Crawler: PlatformCrawler = {
   country: COUNTRY,
   regions: GR_REGIONS,
   crawl,
+  resultsUnavailable: 'Für beendete Versteigerungen wurde kein veröffentlichtes Ergebnis gefunden (Stand 31.12.2026).',
 }

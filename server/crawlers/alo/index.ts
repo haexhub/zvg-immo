@@ -33,4 +33,5 @@ export const aloCrawler: PlatformCrawler = {
   regions: ALO_REGIONS,
   crawl,
   enrichOne,
+  resultsUnavailable: 'Private Kleinanzeigen ohne Versteigerungstermin, also ohne Ergebnis (Stand 31.12.2026).',
 }

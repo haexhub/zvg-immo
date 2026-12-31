@@ -107,4 +107,5 @@ export const zvbawuCrawler: PlatformCrawler = {
   regions: DE_REGIONS,
   crawl,
   enrichOne,
+  resultsUnavailable: 'Das Portal veröffentlicht Termine, aber keine Zuschläge (Stand 31.12.2026).',
 }

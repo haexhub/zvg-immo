@@ -26,4 +26,5 @@ export const bulgarianHouseCrawler: PlatformCrawler = {
   regions: BG_REGIONS,
   crawl,
   enrichOne,
+  resultsUnavailable: 'Überwiegend keine Auktionen; ein Ergebnis wurde nicht gefunden (Stand 31.12.2026).',
 }

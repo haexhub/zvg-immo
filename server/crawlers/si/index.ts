@@ -25,4 +25,5 @@ export const sodneDrazbeCrawler: PlatformCrawler = {
   regions: SI_REGIONS,
   crawl,
   enrichOne,
+  resultsUnavailable: 'Ergebnisse sehen nur die Bieter (Stand 31.12.2026).',
 }

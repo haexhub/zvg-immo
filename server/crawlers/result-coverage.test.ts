@@ -1,26 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { platforms } from './registry'
 
-/** Not yet surveyed for results. Entries are only ever removed. */
+/** Surveyed but unclear (docs/plans/2026-12-31-auction-result-sources.md).
+ *  Entries are only ever removed. */
 const UNCHECKED = new Set<string>([
-  'zvg-portal',
-  'zvbawu',
-  'mv-zvgcom',
   'biddit',
   'pl-komornik',
-  'ba-pravosudje',
-  'dk-tvangsauktioner',
-  'is-syslumenn',
   'ca-ontariotaxsales',
-  'ee-oksjonikeskus',
-  'si-sodnedrazbe',
-  'gr-eauction24',
   'bg-zapori',
-  'kip',
-  'bima',
-  'bg-bulgarianhouse',
-  'bg-alo',
-  'bg-bcpea',
 ])
 
 describe('auction result coverage', () => {
@@ -31,7 +18,7 @@ describe('auction result coverage', () => {
 
   // Lower the number with every platform taken off the list.
   it('does not let the unchecked list grow', () => {
-    expect(UNCHECKED.size).toBeLessThanOrEqual(18)
+    expect(UNCHECKED.size).toBeLessThanOrEqual(4)
   })
 
   it('lists only registered platforms as unchecked', () => {

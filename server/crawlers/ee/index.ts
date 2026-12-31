@@ -23,4 +23,5 @@ export const oksjonikeskusCrawler: PlatformCrawler = {
   country: COUNTRY,
   regions: EE_REGIONS,
   crawl,
+  resultsUnavailable: 'Ergebnisse sehen nur die Teilnehmer (Stand 31.12.2026).',
 }
