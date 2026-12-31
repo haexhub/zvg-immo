@@ -81,7 +81,16 @@ export async function runEnrichTask(
       const outcome = await runEnrich(
         resumed && redoes ? { ...options, doneSince: run.startedAt } : options,
         undefined,
-        status.progress,
+        (progress, extra) => {
+          // The country table stops showing a country once its share is done,
+          // not only when the whole run ends. No total yet: still crawling.
+          if (Number(progress.archivedTotal) > 0) {
+            for (const [country, share] of Object.entries(extra?.progressByCountry ?? {})) {
+              if (Number(share.archivedDone) >= Number(share.archivedTotal)) activity.finished(country)
+            }
+          }
+          return status.progress(progress, extra)
+        },
       )
       await status.end({ result: outcome.result, warning: outcome.warning })
       // Stored before this run's own entry goes, so a restart finds one of them.
