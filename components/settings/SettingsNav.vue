@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import {
-  Archive, Bot, Coins, Earth, History, LayoutDashboard, Mail, MapPinned, Scale, Search, Server,
+  Archive, Bot, ChartLine, Coins, Earth, History, LayoutDashboard, Mail, MapPinned, Scale, Search, Server,
 } from '@lucide/vue'
 import { activeSettingsNavKey, SETTINGS_NAV } from '~/lib/settings-nav'
 
 type NavKey = (typeof SETTINGS_NAV)[number]['items'][number]['key']
 const ICONS: Record<NavKey, Component> = {
   overview: LayoutDashboard,
+  dashboard: ChartLine,
   countries: Earth,
   runs: History,
   ai: Bot,

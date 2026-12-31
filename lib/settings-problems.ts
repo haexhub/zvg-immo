@@ -1,7 +1,9 @@
 import type { LlmBatchJobsOverview } from '~/composables/settings/useSettingsTaskOverview'
 import type { StatusCounts } from '~/composables/settings/useSettingsStatusOverview'
 import type { AppRuntimeStatus, HostOperationsStatus } from '~/server/utils/operations-status'
+import type { ServerFigures } from '~/server/utils/dashboard-server'
 import { isHostHealthy } from './operations-health'
+import { opsLevel, type OpsLevel, type OpsMetric } from './ops-thresholds'
 import { SETTINGS_RUNS, type SettingsRunKey } from './settings-runs'
 import { countryStages, type StageSelection } from './settings-status'
 
@@ -9,6 +11,7 @@ export type SettingsProblem =
   | { kind: 'llmStopped' }
   | { kind: 'migration'; message: string | null }
   | { kind: 'host' }
+  | { kind: 'resource'; metric: OpsMetric; level: Exclude<OpsLevel, 'ok'>; value: number }
   | { kind: 'run'; run: SettingsRunKey; message: string }
   | { kind: 'llmFailing'; message: string }
   | { kind: 'hostPaused'; host: string; until: number }
@@ -23,6 +26,7 @@ export interface ProblemSources {
   runs: LlmBatchJobsOverview | null
   outbound: { failedRecently: number } | null
   hostPauses: { host: string; until: number }[] | null
+  server: ServerFigures | null
   countries: { codes: string[]; counts: (country: string, selection: StageSelection) => StatusCounts } | null
 }
 
@@ -34,6 +38,13 @@ export function collectProblems(sources: ProblemSources, now = Date.now()): Sett
   }
   // The host reporter is optional; only a report that exists can turn bad.
   if (sources.operations?.host.available && !isHostHealthy(sources.operations.host, now)) problems.push({ kind: 'host' })
+  if (sources.server) {
+    for (const [metric, value] of Object.entries(serverValues(sources.server)) as [OpsMetric, number | null][]) {
+      if (value == null) continue
+      const level = opsLevel(metric, value)
+      if (level !== 'ok') problems.push({ kind: 'resource', metric, level, value })
+    }
+  }
   if (sources.llmStopped) problems.push({ kind: 'llmStopped' })
   for (const run of SETTINGS_RUNS) {
     const status = sources.runs?.[run.status]
@@ -59,7 +70,20 @@ export function collectProblems(sources: ProblemSources, now = Date.now()): Sett
   return [...problems, ...auctions.sort((a, b) => b.count - a.count)]
 }
 
+/** The server figures in the units the thresholds are given in. */
+export function serverValues(server: Pick<ServerFigures, 'disk' | 'memory' | 'swap' | 'load' | 'restarts24h'>): Record<OpsMetric, number | null> {
+  const share = (part: { total: number; used: number } | null) => (part && part.total > 0 ? part.used / part.total : null)
+  return {
+    disk: share(server.disk),
+    memory: share(server.memory),
+    swap: share(server.swap),
+    load: server.load ? server.load.load15 / server.load.cores : null,
+    restarts: server.restarts24h,
+  }
+}
+
 export function problemKey(problem: SettingsProblem): string {
+  if (problem.kind === 'resource') return `resource:${problem.metric}`
   if (problem.kind === 'run') return `run:${problem.run}`
   if (problem.kind === 'hostPaused') return `host:${problem.host}`
   if (problem.kind === 'auctions') return `auctions:${problem.country}:${problem.selection.stage}:${problem.selection.lang ?? ''}`

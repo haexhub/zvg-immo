@@ -23,7 +23,7 @@ Ein stündlicher Task misst den Server und legt je Stunde eine Zeile ab. Die Sei
 
 ### Oberfläche
 
-- `GET /api/settings/dashboard?range=24h|7d|30d` liefert Server und Verarbeitung.
+- `GET /api/settings/dashboard/server` (schnell, auch für die Problemliste) und `GET /api/settings/dashboard/processing?range=24h|7d|30d`.
 - `pages/settings/dashboard.vue` (neu), in `lib/settings-nav.ts` unter „Betrieb“.
 - `SettingsDashboardServer` und `SettingsDashboardProcessing` (neu).
 - Überschrittene Schwellen kommen als `kind: 'resource'` in `lib/settings-problems.ts`.
