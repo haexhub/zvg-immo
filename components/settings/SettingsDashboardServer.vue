@@ -45,7 +45,10 @@ const parts = computed(() => {
   const used = figures.value?.disk?.used
   if (!breakdown || !used) return []
   const known = (['photos', 'database', 'cache'] as const).map((key) => ({ key, bytes: breakdown[key] }))
-  const rest = Math.max(0, used - known.reduce((sum, part) => sum + (part.bytes ?? 0), 0))
+  // With a part unmeasured the rest is unknown too: it would swallow that part.
+  const rest = known.some((part) => part.bytes == null)
+    ? null
+    : Math.max(0, used - known.reduce((sum, part) => sum + part.bytes!, 0))
   return [...known, { key: 'other' as const, bytes: rest }]
     .map((part) => ({ ...part, share: part.bytes == null ? 0 : part.bytes / used }))
 })

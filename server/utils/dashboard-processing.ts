@@ -2,6 +2,7 @@
 // pipeline already writes.
 
 import { getPool } from './db'
+import { RETENTION_DAYS } from './task-run-errors'
 
 export const DASHBOARD_RANGES = { '24h': 1, '7d': 7, '30d': 30 } as const
 export type DashboardRange = keyof typeof DASHBOARD_RANGES
@@ -50,10 +51,15 @@ export function backlogFrom(readings: readonly SnapshotReading[], days: number):
     byKey.set(key, [...byKey.get(key) ?? [], reading])
   }
   const time = (reading: SnapshotReading) => Date.parse(`${reading.day}T00:00:00Z`)
+  // The newest snapshot day of each stage: a country without a reading then has
+  // nothing left there, its older count is not current.
+  const newest = new Map<string, number>()
+  for (const reading of readings) newest.set(reading.kind, Math.max(newest.get(reading.kind) ?? 0, time(reading)))
   const rows: BacklogRow[] = []
   for (const series of byKey.values()) {
     series.sort((a, b) => time(a) - time(b))
     const latest = series.at(-1)!
+    if (time(latest) < newest.get(latest.kind)!) continue
     const earlier = series.slice(0, -1)
     const start = earlier.findLast((reading) => time(latest) - time(reading) >= days * 86_400_000) ?? earlier[0]
     const change = start ? latest.open - start.open : null
@@ -91,7 +97,9 @@ export async function readProcessingFigures(range: DashboardRange): Promise<Proc
        FROM llm_usage_events WHERE occurred_at >= ${since} GROUP BY provider, model ORDER BY count(*) DESC`,
     ),
     query<{ task: string; category: string; count: string }>(
-      `SELECT task, category, count(*) AS count FROM task_run_errors WHERE created_at >= ${since}
+      // A task only prunes its own rows, so older ones can linger.
+      `SELECT task, category, count(*) AS count FROM task_run_errors
+       WHERE created_at >= now() - make_interval(days => LEAST($1::int, ${RETENTION_DAYS}))
        GROUP BY task, category ORDER BY count(*) DESC LIMIT ${TOP_ERRORS}`,
     ),
     // One day more than the range, so there is a reading to compare with.

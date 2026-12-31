@@ -72,7 +72,8 @@ export function collectProblems(sources: ProblemSources, now = Date.now()): Sett
 
 /** The server figures in the units the thresholds are given in. */
 export function serverValues(server: Pick<ServerFigures, 'disk' | 'memory' | 'swap' | 'load' | 'restarts24h'>): Record<OpsMetric, number | null> {
-  const share = (part: { total: number; used: number } | null) => (part && part.total > 0 ? part.used / part.total : null)
+  // A total of 0 is a reading too (a host without swap): nothing of it is used.
+  const share = (part: { total: number; used: number } | null) => (part ? (part.total > 0 ? part.used / part.total : 0) : null)
   return {
     disk: share(server.disk),
     memory: share(server.memory),

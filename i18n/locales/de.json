@@ -1004,7 +1004,8 @@
       "change": "Veränderung",
       "eta": "Abgearbeitet in",
       "etaDays": "{count} Tag | {count} Tagen",
-      "none": "Keine Einträge."
+      "none": "Keine Einträge.",
+      "costPartial": "nur Aufrufe mit bekanntem Preis"
     }
   },
   "localeSwitcher": {
