@@ -10,6 +10,8 @@ interface Page {
   adjudication?: string
   /** Headline amount, as in "Adjugé à 141 000,00 €". */
   awarded?: string
+  /** A higher offer was filed after the hearing. */
+  overbid?: boolean
   /** The "Vente" paragraph: the hearing date, or a status instead of it. */
   sale?: string
 }
@@ -17,7 +19,7 @@ interface Page {
 const URL_OF = 'https://avoventes.fr/enchere/appartement-a-testville'
 
 /** Markup mirrors the live avoventes.fr lot page, cut to what the parser reads. */
-function page({ title = 'Appartement à Testville', description = 'Un appartement (lot 37).', startingBid = '70 000,00 €', adjudication, awarded, sale = '18 décembre 2026 à 15h00' }: Page = {}): string {
+function page({ title = 'Appartement à Testville', description = 'Un appartement (lot 37).', startingBid = '70 000,00 €', adjudication, awarded, overbid, sale = '18 décembre 2026 à 15h00' }: Page = {}): string {
   return `
 <link rel="canonical" href="${URL_OF}">
 <h1 class="text-color mt-3">${title}</h1>
@@ -29,6 +31,7 @@ function page({ title = 'Appartement à Testville', description = 'Un appartemen
     <div class="my-2">
       ${adjudication ? `<strong>Adjudication :</strong> <br>${adjudication}` : ''}
       ${awarded ? `<h2 class="mb-3"><br>Adjugé à ${awarded}</h2>` : ''}
+      ${overbid ? '<span class="font-bold">Surenchere déposée : Une nouvelle date de vente sera fixée ultérieurement</span>' : ''}
       <p><strong>Consignation :</strong> <br> 7 000,00 €</p>
     </div>
   </div>
@@ -52,6 +55,12 @@ describe('parseAvResult', () => {
   it('keeps the price provisional while a surenchère may be filed', () => {
     const result = parse({ awarded: '141 000,00 €' }, new Date('2026-12-20T00:00:00Z'))
     expect(result).toMatchObject({ outcome: 'awarded', recheckAt: new Date('2027-01-01T00:00:00Z') })
+  })
+
+  it.each(['2026-12-20T00:00:00Z', '2027-03-01T00:00:00Z'])('keeps an overbid price provisional (checked %s)', (checked) => {
+    // The starting price is already the raised one of the new sale.
+    const result = parse({ awarded: '68 000,00 €', startingBid: '74 800,00 €', overbid: true, title: 'Surenchère : une maison' }, new Date(checked))
+    expect(result).toEqual({ ...final, outcome: 'awarded', price: 68000, recheckAt: new Date(Date.parse(checked) + 14 * 86_400_000) })
   })
 
   it('accepts a price below the starting price (the judge may allow lowering it)', () => {

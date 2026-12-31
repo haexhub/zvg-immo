@@ -9,6 +9,10 @@ import { parseEurAmount, parseFrDateTime } from './list'
  *  longer if the tenth is no working day. */
 const SURENCHERE_DAYS = 14
 
+/** Stays under the old headline once a higher offer is filed; the site drops
+ *  the accent of "surenchère". */
+const OVERBID_FILED = /surench[eè]re d[eé]pos[eé]e/i
+
 const final = { state: 'final', currency: 'EUR', rental: false } as const
 
 /** An ad that sells several lots states only one result. Numbered
@@ -53,19 +57,24 @@ export function parseAvResult(html: string, { externalId, day }: ResultRef, now 
   if (SEVERAL_LOTS.test(`${title} ${$('.font-light.mb-4').first().text()}`)) {
     unreadable(externalId, 'one result for several lots')
   }
+  const overbid = OVERBID_FILED.test(clean(box.text()))
   const startingBid = parseEurAmount(labelled(/^Mise à prix/).find('span').first().text())
   if (noBids) {
+    if (overbid) unreadable(externalId, 'no bids, but a higher offer')
     // Without a bid the creditor is the buyer at the starting price.
     if (price !== null && price !== startingBid) unreadable(externalId, 'no bids, but another price')
     // Not "unsold": see above.
     return { ...final, outcome: 'no_bid_hearing', price: null }
   }
+  const after = (from: number) => new Date(from + SURENCHERE_DAYS * 24 * 60 * 60_000)
+  // The price is void, a new sale follows: provisional for as long as that is said.
+  if (overbid) return { ...final, outcome: 'awarded', price, recheckAt: after(now.getTime()) }
   // A surenchère sale starts at the higher offer, so it cannot end below it.
   if (/surench/i.test(title) && (startingBid === null || price! < startingBid)) {
     unreadable(externalId, 'a price below the surenchère offer')
   }
   const awarded = { ...final, outcome: 'awarded', price } as const
-  const recheckAt = new Date(Date.parse(hearing) + SURENCHERE_DAYS * 24 * 60 * 60_000)
+  const recheckAt = after(Date.parse(hearing))
   return now < recheckAt ? { ...awarded, recheckAt } : awarded
 }
 
