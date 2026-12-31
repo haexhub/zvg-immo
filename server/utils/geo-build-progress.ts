@@ -60,7 +60,7 @@ export async function readUnfinishedGeoBuild(
 /** An import replaces all rows of a country, so one row per country tells.
  *  Hops from country to country through the index: the table has tens of
  *  millions of rows. */
-async function osmImportedSince(db: NodePgDatabase, since: string): Promise<boolean> {
+export async function osmImportedSince(db: NodePgDatabase, since: string): Promise<boolean> {
   const { rows } = await db.execute(sql`
     WITH RECURSIVE imports AS (
       (SELECT country, imported_at FROM osm_local_elements ORDER BY country LIMIT 1)
