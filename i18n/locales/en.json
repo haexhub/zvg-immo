@@ -769,6 +769,7 @@
     },
     "statusSummary": {
       "running": "Running",
+      "waiting": "Waiting",
       "queued": "Queued",
       "error": "{count} failed",
       "open": "{count} open",
@@ -855,6 +856,7 @@
       "unknown": "This country does not exist.",
       "crawlState": {
         "running": "Crawl running",
+        "waiting": "Part of the running run, not this country's turn right now",
         "queued": "Crawl is waiting for another run to finish"
       },
       "crawlNow": "Crawl now",

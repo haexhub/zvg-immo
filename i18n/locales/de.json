@@ -769,6 +769,7 @@
     },
     "statusSummary": {
       "running": "Läuft",
+      "waiting": "Wartet",
       "queued": "Eingereiht",
       "error": "{count} Fehler",
       "open": "{count} offen",
@@ -855,6 +856,7 @@
       "unknown": "Dieses Land gibt es nicht.",
       "crawlState": {
         "running": "Crawl läuft",
+        "waiting": "Im laufenden Lauf, dieses Land ist gerade nicht an der Reihe",
         "queued": "Crawl wartet, bis ein anderer Lauf fertig ist"
       },
       "crawlNow": "Jetzt crawlen",

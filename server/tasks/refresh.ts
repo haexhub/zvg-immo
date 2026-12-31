@@ -19,7 +19,7 @@ import { recordCrawlScope, regionCrawlAgeMs } from '../utils/crawl-state'
 import { drainOutbox } from '../utils/storage-uploader'
 import { runExclusiveTask, throwIfTaskAborted } from '../utils/exclusive-task'
 import { isAutomaticCrawlingEnabled } from '../utils/automatic-task-gate'
-import { trackCrawl } from '../utils/crawl-activity'
+import { markCountryBusy, trackCrawl } from '../utils/crawl-activity'
 
 export default defineTask({
   meta: {
@@ -89,6 +89,7 @@ async function runRefresh(signal: AbortSignal) {
       // per-region timestamp taken later in the run would make the next
       // hourly run see an hourly region as not yet due.
       lastAttemptAt.set(regionKey, startedAt)
+      const release = markCountryBusy(r.country)
       try {
         const result = await crawlSingle({
           country: r.country,
@@ -121,6 +122,7 @@ async function runRefresh(signal: AbortSignal) {
         failureMessages.push(message)
         failed++
       } finally {
+        release()
         activity.finished(r.country)
       }
     }
