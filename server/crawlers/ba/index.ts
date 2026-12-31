@@ -89,4 +89,5 @@ export const pravosudijeCrawler: PlatformCrawler = {
   regions: BA_REGIONS,
   crawl,
   enrichOne,
+  resultsUnavailable: 'Die Gerichte veröffentlichen keine Ergebnisse auf dem Portal (Stand 31.12.2026).',
 }

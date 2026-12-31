@@ -22,4 +22,5 @@ export const tvangsauktionerCrawler: PlatformCrawler = {
   country: COUNTRY,
   regions: DK_REGIONS,
   crawl,
+  resultsUnavailable: 'tvangsauktioner.dk veröffentlicht keine Ergebnisse (Stand 31.12.2026).',
 }

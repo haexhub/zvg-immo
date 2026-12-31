@@ -122,4 +122,5 @@ export const zvgPortalCrawler: PlatformCrawler = {
   regions: DE_REGIONS,
   crawl,
   enrichOne,
+  resultsUnavailable: 'Das Justizportal veröffentlicht Termine und Aufhebungen, aber keine Zuschläge (Stand 31.12.2026).',
 }

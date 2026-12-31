@@ -37,4 +37,5 @@ export const bimaCrawler: PlatformCrawler = {
   regions: BIMA_REGIONS,
   crawl,
   findOne: (externalId) => findOne(externalId, PLATFORM_ID),
+  resultsUnavailable: 'Überwiegend keine Auktionen; ein Ergebnis wurde nicht gefunden (Stand 31.12.2026).',
 }
