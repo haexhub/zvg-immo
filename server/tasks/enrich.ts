@@ -45,7 +45,7 @@ export async function runEnrichTask(
 ): Promise<Awaited<ReturnType<typeof runEnrich>> | Record<string, never>> {
   const automatic = options.trigger !== 'manual'
   // Not for a resumed run: waiting here would queue it behind the manual runs
-  // resumed after it. The check in the queue covers it.
+  // resumed after it. resumeEnrichRuns has checked the switch.
   if (automatic && !resumed && !await isAutomaticCrawlingEnabled()) {
     console.log('[enrich] automatic crawling disabled — skipping scheduled/boot run')
     return {}
@@ -102,7 +102,14 @@ export async function runEnrichTask(
 
 /** Queues the runs a restart cut off, in the order they were requested. */
 export async function resumeEnrichRuns(): Promise<void> {
-  const runs = await takeInterruptedRuns()
+  let runs = await takeInterruptedRuns()
+  // Dropped before queueing: a skipped all-country run would still hold up
+  // every run behind it until the runs ahead have finished.
+  if (!await isAutomaticCrawlingEnabled()) {
+    const skipped = runs.filter((run) => !run.followUp && run.options.trigger !== 'manual')
+    await Promise.all(skipped.map((run) => removePendingRun(run.id)))
+    runs = runs.filter((run) => !skipped.includes(run))
+  }
   if (runs.length > 0) console.log(`[enrich] resuming ${runs.length} interrupted run(s)`)
   await Promise.all(runs.map((run) => run.followUp
     ? runCountryFollowUp(run, true)
