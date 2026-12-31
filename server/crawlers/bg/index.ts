@@ -3,6 +3,7 @@ import { createCrawlResult, type CrawlOptions, type PlatformCrawler } from '../t
 import { PLATFORM_ID, BG_BASE, COUNTRY, BG_REGIONS } from './constants'
 import { fetchAllListings } from './list'
 import { enrichOne } from './detail'
+import { fetchResult } from './result'
 
 async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
   const { auctions, total } = await fetchAllListings(PLATFORM_ID)
@@ -24,4 +25,5 @@ export const zaporiCrawler: PlatformCrawler = {
   regions: BG_REGIONS,
   crawl,
   enrichOne,
+  fetchResult,
 }
