@@ -35,7 +35,12 @@ freischalten würden: Ontario (Beträge) und, als Zweitquelle für Frankreich, v
 ## Offen
 
 - `biddit`: Gebote während der Auktion sichtbar, Endpreis danach ungeklärt.
-- `pl-komornik`: Status vorhanden, öffentliche Sichtbarkeit ungeprüft (Firewall blockte die API).
+- `pl-komornik`: Status vorhanden, öffentliche Sichtbarkeit weiter ungeprüft (Firewall blockte die
+  API). Regulamin 10.0 (ab 11.06.2026, `/regulamin`, Abschnitt „Zakaz nieuprawnionego pobierania,
+  kopiowania i automatycznego pozyskiwania danych z Systemu POL“) verbietet unter Nr. 3 ausdrücklich
+  Bots, Crawler, Scraper und Skripte sowie Datenbanken und vermittelnde Dienste aus diesen Daten;
+  robots.txt erlaubt die öffentlichen Seiten. Ergebnisse werden erst nach Entscheidung des
+  Betreibers gebaut; das Verbot trifft auch den bestehenden Crawler.
 
 ## Kein Ergebnis (`resultsUnavailable`)
 
