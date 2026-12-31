@@ -44,7 +44,7 @@ const COUNTRY_LANGUAGES: Record<string, string[]> = {
   de: ['deu'], at: ['deu'], se: ['swe'], dk: ['dan'], fi: ['fin'], fr: ['fra'],
   ca: ['fra'], cz: ['ces'], pl: ['pol'], pt: ['por'], hu: ['hun'], gr: [],
   bg: ['bul'], ee: ['est'], lv: ['lav'], lt: ['lit'], si: ['slv'], is: ['isl'],
-  ba: ['hrv'], hr: ['hrv'], gb: [], us: [],
+  ba: ['hrv'], hr: ['hrv'], sk: ['slk'], gb: [], us: [],
 }
 
 export function ocrLanguages(country: string | null | undefined): string {

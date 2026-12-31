@@ -68,6 +68,9 @@ export interface PlatformCrawler {
    *  listing on every run (which would hammer the upstream portals). Optional —
    *  a crawler that can't enrich one item in isolation omits it. */
   enrichOne?(auction: Auction): Promise<void>
+  /** Set when the portal allows so few requests that an enrich run for it
+   *  alone must take one auction at a time. */
+  enrichSerially?: boolean
   /** Optional fast path for permalink/detail pages whose snapshot entry has
    *  not been written yet. Returns one fully mapped listing without crawling
    *  the whole region. */

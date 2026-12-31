@@ -39,7 +39,7 @@ notarielle Register und überlässt Objektdaten der vorhandenen PDF-Extraktion m
 - `HOST_LIMITS` (`server/utils/host-limiter.ts`): `ponip.fina.hr`, `notar.sk`
 - `DETAIL_TITLE_PLATFORMS` (`server/utils/auction-merge.ts`): `hr-fina`, die Liste nennt keine Objektart
 - Nur Slowakei: `COUNTRY_LANGUAGES` (`pdf-ocr.ts`) mit `sk: ['slk']`, `Dockerfile` mit
-  `tesseract-ocr-data-slk`, slowakische Objektarten in `lib/property-type.ts`
+  `tesseract-ocr-data-slk`
 
 **New**
 
@@ -102,16 +102,33 @@ server/crawlers/sk/
 └── fixtures/, *.test.ts
 ```
 
-**Liste**: Ankündigungen und wiederholte Versteigerungen mit künftigem Termin, nur
-„Nehnuteľná vec“. **Detail**: Das angehängte PDF kommt in `documents`; Beschreibung, Objektort,
-Wert und niedrigstes Gebot liefert die Extraktion. Der Ort in der Meldung ist der
-Versteigerungsraum und wird nie als Objektadresse gesetzt.
+**Liste**: Ankündigungen und wiederholte Versteigerungen ab heute, nur „Nehnuteľná vec“
+(steht erst auf der Meldungsseite). Meldungsseiten werden im Speicher gemerkt. Absagen,
+Scheitern und Ungültigkeit nennen unter „Súvisiace spisové značky“ ihre Ankündigung; diese
+Auktion entfällt.
 
-Vor Phase 2 an echten Beispielen zu klären:
+**Grenze des Portals**: nach rund zehn Seiten (alle Seitenarten) kommt eine Sperrseite mit
+Status 200. Die genaue Regel ist unbekannt; 12 s Abstand allein reichen nicht. Die Sperrseite
+gilt nie als Inhalt (der Host-Limiter macht daraus eine 429, auch für die Extraktion), der Crawler wartet (90 s, 90 s, 180 s) und fragt erneut. Der erste Crawl
+nach einem Neustart dauert deshalb deutlich über zehn Minuten.
 
-- Kommt die Objektadresse aus der Extraktion bis zur Geokodierung?
-- Wie findet man zu einer Ankündigung die spätere Absage- oder Ergebnismeldung?
-- Was steht in den Meldungen zu Scheitern („zmarenie“)? Ohne Beleg nie `no_bid`.
+**Detail**: Die KI-Extraktion liefert keine Adresse. `enrichOne` liest deshalb das gescannte
+PDF per OCR und entnimmt Gemeinde, Bezirk und „Najnižšie podanie“ (Startpreis). Beschreibung,
+Fläche und Schätzwert liefert die Extraktion (`LIST_PRICE_ONLY_PLATFORMS`). Der Ort in der
+Meldung ist der Versteigerungsraum und wird nie Objektadresse.
+
+**Ergebnis**: Die Ankündigung verlinkt ihre Folgemeldungen; nur solche mit demselben
+Versteigerungstag zählen.
+
+| Folgemeldung | Ergebnis |
+|---|---|
+| upustenie, zmarenie, neplatnosť | `cancelled` |
+| výsledok, PDF nennt einen Preis „Cena dosiahnutá vydražením“ | `awarded` |
+| výsledok, PDF enthält allein in einer Zeile „Nebolo urobené ani najnižšie podanie“ | `no_bid` |
+| sonst | `pending` (nach den Wiederholungen `unknown`) |
+
+„Zmarenie“ heißt auch: der Meistbietende hat nicht gezahlt. Es ist deshalb nie `no_bid`.
+Bei Tabellen-Layouts liest die OCR Ort oder Preis teils nicht; dann bleiben sie leer.
 
 ## Nach dem Ausrollen
 

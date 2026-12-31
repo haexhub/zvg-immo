@@ -30,7 +30,7 @@ import { loadScopedRetryResult, prepareEnrichWork, readStoredAuctionSummaries, t
 import { finalizeEnrichPersistence } from './enrich-persistence'
 import { noteEnrichItemStored } from '~/server/utils/enrich-resume'
 import { processEnrichPhotos } from './enrich-photos'
-import { downloadsPaused, hasDetailFields } from './enrich-item'
+import { downloadsPaused, enrichWorkers, hasDetailFields } from './enrich-item'
 
 const ENRICH_CONCURRENCY = 8
 // How many of this run's errors go into the single-line lastWarning preview
@@ -449,7 +449,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
     // allSettled, not all: an aborted worker must not release the task lock
     // while its siblings still finish their in-flight item (detail fetch,
     // downloads, claim release) and would write alongside the next run.
-    const settled = await Promise.allSettled(Array.from({ length: ENRICH_CONCURRENCY }, worker))
+    const settled = await Promise.allSettled(Array.from({ length: enrichWorkers(todo, byPlatform, ENRICH_CONCURRENCY) }, worker))
     const rejected = settled.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected')
     if (rejected) throw rejected.reason
     // The per-country snapshot outlives the run in /settings, so its final

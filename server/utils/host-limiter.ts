@@ -17,6 +17,8 @@ interface FetchResult {
 export interface HostLimit {
   concurrency: number
   gapMs: number
+  /** Text of an HTML page this host serves with status 200 to refuse a request. */
+  refusalNotice?: string
 }
 
 const DEFAULT_LIMIT: HostLimit = { concurrency: 4, gapMs: 200 }
@@ -35,6 +37,8 @@ export const HOST_LIMITS: Record<string, HostLimit> = {
     'ponip.fina.hr',
     'boe.es', 'discomap.eea.europa.eu', 'maps.effis.emergency.copernicus.eu',
   ].map((host) => [host, DEFAULT_LIMIT])),
+  // Serves a notice instead after about ten pages; the crawler waits that out.
+  'notar.sk': { concurrency: 1, gapMs: 12_000, refusalNotice: 'povolený počet vyhľadávaní' },
   // Answers 429 under load.
   'astegiudiziarie.it': { concurrency: 2, gapMs: 1_000 },
 }
@@ -236,7 +240,8 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
       const state = stateFor(match.host)
       await acquire(match.host, state, match.limit, init?.signal ?? (input instanceof Request ? input.signal : undefined))
       try {
-        const res = await fetchImpl(input, init)
+        let res = await fetchImpl(input, init)
+        if (match.limit.refusalNotice) res = await asRefusal(res, match.limit.refusalNotice)
         record(match.host, state, res, urlOf(input))
         return res
       } finally {
@@ -252,6 +257,14 @@ export function createHostLimiter(limits: Record<string, HostLimit>) {
   }
 
   return { wrap, isPaused, notePause, pausedUntil, snapshot, restore, onChange }
+}
+
+/** A notice read as content would be parsed, archived or handed to the LLM. */
+async function asRefusal<R extends FetchResult>(res: R, notice: string): Promise<R> {
+  if (!(res instanceof Response) || res.status !== 200 || !res.headers.get('content-type')?.includes('text/html')) return res
+  const body = await res.clone().text()
+  if (!body.includes(notice)) return res
+  return new Response(body, { status: 429, headers: { 'content-type': 'text/html' } }) as Response & R
 }
 
 function throwIfBlockedLong(host: string, state: HostState) {
