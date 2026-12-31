@@ -7,7 +7,7 @@ import { useLlmStop } from '~/composables/settings/useLlmStop'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 import { formatMetric } from '~/lib/dashboard-format'
-import { collectProblems, problemKey, type ProblemSources, type SettingsProblem } from '~/lib/settings-problems'
+import { collectProblems, serverIncomplete, problemKey, type ProblemSources, type SettingsProblem } from '~/lib/settings-problems'
 import { countrySelectionQuery } from '~/lib/settings-status'
 import type { HostPauseList } from '~/server/utils/host-pause-list'
 import type { ErrorReason, StatusErrorReasons } from '~/server/utils/status-error-reasons'
@@ -72,7 +72,7 @@ const unavailable = computed(() => ([
   ['llmStop', stopError.value],
   ['operations', operationsError.value],
   ['outbound', outboundError.value],
-  ['server', serverError.value],
+  ['server', serverError.value || (server.value && serverIncomplete(server.value))],
   ['hostPauses', hostPausesError.value || hostPausesPartError.value],
 ] as const).filter((entry) => entry[1]))
 const loading = computed(() => unavailable.value.length === 0

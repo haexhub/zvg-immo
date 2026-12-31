@@ -25,7 +25,7 @@ const cost = computed(() => {
   const total = priced.reduce((sum, row) => sum + row.costUsd!, 0)
   return {
     value: models.length > 0 && priced.length === 0 ? null : total.toLocaleString(locale.value, { style: 'currency', currency: 'USD' }),
-    partial: priced.length > 0 && priced.length < models.length,
+    partial: priced.length > 0 && models.some((row) => row.unpricedCalls > 0),
   }
 })
 const signed = (value: number) => value.toLocaleString(locale.value, { signDisplay: 'exceptZero' })

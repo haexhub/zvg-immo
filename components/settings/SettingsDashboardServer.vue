@@ -38,19 +38,19 @@ const tiles = computed(() => {
   })
 })
 
-/** Photos, database and cache from the hourly sample; the rest of the used
- *  disk is everything the app cannot see. */
+/** Photos, database and cache from the hourly sample; the rest of the disk
+ *  used at that time is everything the app cannot see. */
 const parts = computed(() => {
-  const breakdown = figures.value?.sample?.breakdown
-  const used = figures.value?.disk?.used
-  if (!breakdown || !used) return []
-  const known = (['photos', 'database', 'cache'] as const).map((key) => ({ key, bytes: breakdown[key] }))
-  // With a part unmeasured the rest is unknown too: it would swallow that part.
-  const rest = known.some((part) => part.bytes == null)
+  const sample = figures.value?.sample
+  if (!sample) return []
+  const used = sample.diskUsed
+  const known = (['photos', 'database', 'cache'] as const).map((key) => ({ key, bytes: sample.breakdown[key] }))
+  // With the total or a part unmeasured the rest is unknown too.
+  const rest = used == null || known.some((part) => part.bytes == null)
     ? null
     : Math.max(0, used - known.reduce((sum, part) => sum + part.bytes!, 0))
   return [...known, { key: 'other' as const, bytes: rest }]
-    .map((part) => ({ ...part, share: part.bytes == null ? 0 : part.bytes / used }))
+    .map((part) => ({ ...part, share: used && part.bytes != null ? part.bytes / used : 0 }))
 })
 
 async function load(): Promise<void> {
@@ -97,8 +97,9 @@ onMounted(load)
               <dd class="text-right tabular-nums">{{ part.bytes == null ? $t('settings.dashboard.unavailable') : formatBytes(part.bytes, locale) }}</dd>
             </div>
           </dl>
-          <div v-if="figures.sample.breakdown.tables.length > 0" class="space-y-1">
+          <div v-if="figures.sample.breakdown.tables?.length !== 0" class="space-y-1">
             <h3 class="text-sm font-semibold">{{ $t('settings.dashboard.tables') }}</h3>
+            <p v-if="!figures.sample.breakdown.tables" class="text-xs text-muted-foreground">{{ $t('settings.dashboard.unavailable') }}</p>
             <p v-for="table in figures.sample.breakdown.tables" :key="table.name" class="flex justify-between gap-3 text-xs text-muted-foreground">
               <span class="truncate">{{ table.name }}</span>
               <span class="tabular-nums">{{ formatBytes(table.bytes, locale) }}</span>

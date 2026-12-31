@@ -23,11 +23,14 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const FORECAST_WINDOW_DAYS = 14
 const FORECAST_MIN_DAYS = 7
 
+const FORECAST_MAX_AGE_DAYS = 2
+
 /** Days until the disk is full at the growth of the last two weeks (least
- *  squares); null with less than a week of history or without growth. */
-export function daysUntilFull(samples: readonly { at: number; used: number }[], total: number): number | null {
+ *  squares); null with less than a week of history, without growth, or when
+ *  the measurements have stopped. */
+export function daysUntilFull(samples: readonly { at: number; used: number }[], total: number, now: number): number | null {
   const last = samples.at(-1)
-  if (!last) return null
+  if (!last || now - last.at > FORECAST_MAX_AGE_DAYS * DAY_MS) return null
   const recent = samples.filter((sample) => sample.at >= last.at - FORECAST_WINDOW_DAYS * DAY_MS)
   if (last.at - recent[0]!.at < FORECAST_MIN_DAYS * DAY_MS) return null
   const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length

@@ -5,7 +5,7 @@ vi.mock('./host-metrics', () => ({
   readHostMetrics: vi.fn(async () => ({ disk: { total: 200, used: 150 }, memory: null, swap: null, load: null })),
 }))
 vi.mock('./operations-status', () => ({
-  getAppRuntimeStatus: vi.fn(async () => ({ recentStarts: ['2026-12-31T10:00:00Z', '2026-12-29T10:00:00Z'] })),
+  readRecentStarts: vi.fn(async () => ['2026-12-31T10:00:00Z', '2026-12-29T10:00:00Z']),
 }))
 vi.mock('./ops-samples', () => ({
   readLatestOpsSample: vi.fn(async () => { throw new Error('no table') }),

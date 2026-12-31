@@ -83,6 +83,11 @@ export function serverValues(server: Pick<ServerFigures, 'disk' | 'memory' | 'sw
   }
 }
 
+/** Whether some server figure could not be read, so "no problem" would be a guess. */
+export function serverIncomplete(server: Pick<ServerFigures, 'disk' | 'memory' | 'swap' | 'load' | 'restarts24h'>): boolean {
+  return Object.values(serverValues(server)).includes(null)
+}
+
 export function problemKey(problem: SettingsProblem): string {
   if (problem.kind === 'resource') return `resource:${problem.metric}`
   if (problem.kind === 'run') return `run:${problem.run}`
