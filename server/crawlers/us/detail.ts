@@ -8,7 +8,7 @@ const REQUEST_GAP_MS = 800
 let queue: Promise<unknown> = Promise.resolve()
 
 /** The site throttles eager clients, and enrichOne is called concurrently. */
-function spacedFetch(url: string): Promise<Response> {
+export function spacedFetch(url: string): Promise<Response> {
   const run = queue.then(async () => {
     await new Promise((resolve) => setTimeout(resolve, REQUEST_GAP_MS))
     return fetch(url, {
