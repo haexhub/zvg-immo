@@ -40,6 +40,11 @@ export async function rebuildAfterOsmImport(pool: Pool, now = Date.now()): Promi
   const db = drizzle(pool)
   const newest = await newestOsmImport(db)
   if (newest === null || newest <= await readCoveredOsmImport(db)) return false
-  if (now - newest < IMPORT_QUIET_MS || await osmImportRunning(db)) return false
+  if (now - newest < IMPORT_QUIET_MS) return false
+  if (await osmImportRunning(db)) {
+    // A killed import job can leave its table behind, so say what is in the way.
+    console.log('[geo-rebuild-check] waiting: an osm_local_elements_staging_* table exists')
+    return false
+  }
   return startGeoRebuild()
 }
