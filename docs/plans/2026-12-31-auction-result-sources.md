@@ -41,12 +41,14 @@ freischalten würden: Ontario (Ergebnisse der Nur-Mitglieder-Inserate) und, als 
   das Frontend kennt die Stände `ENDED`/`SOLD` und das Feld `sellingPrice`. An echten Losen
   ungeprüft: die Firewall wies die Suche nach verkauften Losen ab (HTTP 200, „The requested URL
   was rejected“). robots.txt sperrt die API nicht.
-- `pl-komornik`: Status vorhanden, öffentliche Sichtbarkeit weiter ungeprüft (Firewall blockte die
-  API). Regulamin 10.0 (ab 11.06.2026, `/regulamin`, Abschnitt „Zakaz nieuprawnionego pobierania,
-  kopiowania i automatycznego pozyskiwania danych z Systemu POL“) verbietet unter Nr. 3 ausdrücklich
-  Bots, Crawler, Scraper und Skripte sowie Datenbanken und vermittelnde Dienste aus diesen Daten;
-  robots.txt erlaubt die öffentlichen Seiten. Ergebnisse werden erst nach Entscheidung des
-  Betreibers gebaut; das Verbot trifft auch den bestehenden Crawler.
+- `pl-komornik`: Ergebnisse nicht lesbar. Die öffentliche Losseite (`/licytacje/{id}/{slug}`)
+  rendert erst im Browser und lädt ihre Daten von `/services/item-back/rest/item/{id}`; dort steht
+  laut Seitencode ein `auctionStatus` (u. a. `KNOCKED`, `NOT_EVENTUATED`, `REMIT_TO_COURT`,
+  `CANCELLED`). Ein einzelner anonymer Abruf am 31.12.2026 mit dem User-Agent des Crawlers wurde mit
+  der Sperrseite „Strona zablokowana“ (HTTP 500) beantwortet; nicht umgangen. Ob Preis und Status
+  dort öffentlich sind, bleibt ungeprüft. Regulamin 10.0 (ab 11.06.2026, `/regulamin`) verbietet
+  unter Nr. 3 Bots, Crawler und Skripte sowie vermittelnde Dienste; das trifft auch den bestehenden
+  Crawler. Der Betreiber hat das Lesen ohne Umgehen technischer Sperren freigegeben (31.12.2026).
 
 ## Kein Ergebnis (`resultsUnavailable`)
 
