@@ -25,13 +25,20 @@ describe('parseAtNotice', () => {
 
   it('waits while a higher offer can still be made', () => {
     const open = notice('Zuschlag mit Überbot - Top 1', meistbot('170.000,00'), { published: '10.12.2026' })
-    expect(parseAtNotice(open, NOW).result).toEqual({ state: 'pending', recheckAt: new Date('2027-01-07T00:00:00Z') })
-    expect(parseAtNotice(open, new Date('2027-01-07T00:00:00Z')).result).toEqual(final('awarded', 170_000))
+    expect(parseAtNotice(open, NOW).result).toEqual({ state: 'pending', recheckAt: new Date('2027-01-01T00:00:00Z') })
+    expect(parseAtNotice(open, new Date('2027-01-01T00:00:00Z')).result).toEqual(final('awarded', 170_000))
   })
 
-  it('reports no bid when the notice says nobody made one', () => {
-    const offers = notice('Schriftliche Anbote - Haus', 'wurde beim Versteigerungstermin kein Bietanbot abgegeben.')
-    expect(parseAtNotice(offers, NOW).result).toEqual(final('no_bid', null))
+  const offers = (body: string) => notice('Schriftliche Anbote - Haus', `wurde beim Versteigerungstermin kein Bietanbot abgegeben. ${body}`)
+  const round = offers('Eine Frist, die am 15.1.2027 endet. Die Kuverts werden in einer Tagsatzung am 3.03.2027 09:30 geöffnet.')
+
+  it('is not final while written offers can still win the lot', () => {
+    expect(parseAtNotice(round, NOW).result).toEqual({ state: 'pending', recheckAt: new Date('2027-03-17T00:00:00Z') })
+  })
+
+  it('never reads "no bid" from it: the round after may end with or without an offer', () => {
+    expect(parseAtNotice(round, new Date('2027-03-17T00:00:00Z')).result).toEqual({ state: 'pending' })
+    expect(() => parseAtNotice(offers(''), NOW)).toThrow('no date')
   })
 
   it('reports a dropped date as cancelled and an announced one as open', () => {
@@ -41,8 +48,8 @@ describe('parseAtNotice', () => {
   })
 
   it('ignores the superseded versions below the notice', () => {
-    const changed = notice('Schriftliche Anbote - Haus', 'neu', { older: meistbot('1,00') + ' kein Bietanbot' })
-    expect(() => parseAtNotice(changed, NOW)).toThrow('no bid')
+    const changed = notice('Zuschlag ohne Überbot - Top 1', 'neu', { older: meistbot('1,00') })
+    expect(() => parseAtNotice(changed, NOW)).toThrow('no amount')
   })
 
   it('throws on another page or a notice without its statement', () => {
@@ -94,6 +101,15 @@ describe('fetchResult', () => {
     expect(search).toContain('BL=0&VVDat1=09.12.2026&VVDat2=09.12.2026')
   })
 
+  it('takes the award that followed written offers', async () => {
+    portal({
+      orig: notice('Schriftliche Anbote - Top 1', 'Frist, die am 01.10.2026 endet.'),
+      search: list(row('aaa1', 'Zuschlag ohne Überbot')),
+      aaa1: without,
+    })
+    await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 330_000.5))
+  })
+
   it('prefers the award after a higher offer', async () => {
     portal({
       search: list(row('aaa1', 'Zuschlag mit Überbot'), row('aaa2', 'Zuschlag nach Überbot')),
@@ -107,6 +123,7 @@ describe('fetchResult', () => {
     ['two notices fit', { search: list(row('aaa1', 'Zuschlag ohne Überbot'), row('aaa2', 'Zuschlag ohne Überbot')), aaa1: without, aaa2: without }],
     ['the notice belongs to another court', { search: list(row('aaa1', 'Zuschlag ohne Überbot')), aaa1: notice('Zuschlag ohne Überbot - Top 1', meistbot('1,00'), { court: 'BG Other' }) }],
     ['the notice belongs to another land register entry', { search: list(row('aaa1', 'Zuschlag ohne Überbot')), aaa1: notice('Zuschlag ohne Überbot - Top 1', meistbot('1,00'), { ez: '231' }) }],
+    ['the notice is for another street', { search: list(row('aaa1', 'Zuschlag ohne Überbot').replace('Teststraße 1<br>', 'Nebenweg 7<br>')), aaa1: without }],
     ['nothing is published', { search: list() }],
   ])('waits when %s', async (_, pages) => {
     portal(pages as Record<string, string>)

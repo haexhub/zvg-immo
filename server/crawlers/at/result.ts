@@ -6,8 +6,10 @@ import { AT_REGION_NAMES, UA } from './constants'
 import { buildSearchUrl, parseListingHtml } from './list'
 
 /** Overbids are due 14 days after publication and then still have to be
- *  decided; only after this does the announced amount stand. */
-const OVERBID_DAYS = 28
+ *  decided. No longer: the notices stay online only for a month or two. */
+const OVERBID_DAYS = 22
+/** For the court to publish an award after opening the written offers. */
+const OFFER_DECISION_DAYS = 14
 /** More notices than this for one day, title and postcode: not told apart. */
 const MAX_NOTICES = 12
 const HEADING = /^(Zuschlag|Schriftliche Anbote|Entfall|Versteigerung|Verschiebung)/
@@ -21,6 +23,13 @@ interface Notice {
 }
 
 const squash = (value: string) => value.replace(/\s+/g, ' ').trim()
+const bare = (value: string) => value.toLowerCase().replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]/gu, '')
+
+/** "15.1.2027" plus some days; null without a date. */
+function daysAfter(date: string | undefined, days: number): Date | null {
+  const [day, month, year] = date?.split('.').map(Number) ?? []
+  return year ? new Date(Date.UTC(year, month! - 1, day! + days)) : null
+}
 
 /** Edicts never change their address: the outcome is either written into the
  *  announced edict or published as a new notice. */
@@ -39,11 +48,14 @@ export function parseAtNotice(html: string, now = new Date()): Notice {
 
   if (heading.startsWith('Entfall')) return notice({ ...final, outcome: 'cancelled', price: null })
   if (heading.startsWith('Schriftliche Anbote')) {
-    // Written offers may follow; nobody bid at the auction itself.
-    if (!/beim Versteigerungstermin kein Bietanbot abgegeben/.test(text)) {
-      throw new Error('edikte.justiz.gv.at result: written offers without the statement that there was no bid')
-    }
-    return notice({ ...final, outcome: 'no_bid', price: null })
+    // Nobody bid at the auction, but written offers may still win the lot, and
+    // the notice stays as it is whether or not one comes in. So never 'no_bid'.
+    const DATE = String.raw`(\d{1,2}\.\d{1,2}\.\d{4})`
+    const opening = text.match(new RegExp(`Tagsatzung am ${DATE}`))?.[1]
+      ?? text.match(new RegExp(`die am ${DATE} endet`))?.[1]
+    const recheckAt = daysAfter(opening, OFFER_DECISION_DAYS)
+    if (!recheckAt) throw new Error('edikte.justiz.gv.at result: written offers with no date')
+    return notice(now < recheckAt ? { state: 'pending', recheckAt } : { state: 'pending' })
   }
   if (!heading.startsWith('Zuschlag')) return notice({ state: 'pending' })
 
@@ -51,9 +63,9 @@ export function parseAtNotice(html: string, now = new Date()): Notice {
   const price = Number(amount?.replace(/\./g, '').replace(',', '.'))
   if (!(price > 0)) throw new Error(`edikte.justiz.gv.at result: no amount in "${heading}"`)
   if (/^Zuschlag mit Überbot/.test(heading)) {
-    const published = text.match(/Bekannt gemacht am:? ?(\d{2})\.(\d{2})\.(\d{4})/)
-    if (!published) throw new Error('edikte.justiz.gv.at result: no publication date')
-    const recheckAt = new Date(Date.UTC(Number(published[3]), Number(published[2]) - 1, Number(published[1]) + OVERBID_DAYS))
+    const published = text.match(/Bekannt gemacht am:? ?(\d{2}\.\d{2}\.\d{4})/)?.[1]
+    const recheckAt = daysAfter(published, OVERBID_DAYS)
+    if (!recheckAt) throw new Error('edikte.justiz.gv.at result: no publication date')
     if (now < recheckAt) return notice({ state: 'pending', recheckAt })
   }
   return notice({ ...final, outcome: 'awarded', price })
@@ -82,11 +94,14 @@ async function findNotice({ externalId, detailUrl, day, region, authority, caseN
   if (list?.totalReported == null) throw new Error('edikte.justiz.gv.at result: not a result list')
 
   const postcode = address?.match(/\b(\d{4}) \p{L}/u)?.[1]
+  // Stored as "Street 1, 1130 Wien" once the detail page was read.
+  const street = address?.match(/^(.+),\s*\d{4} \p{L}[^,]*$/u)?.[1]
   const rows = list.auctions.filter((row) =>
     row.externalId !== externalId
     && /^(Zuschlag|Schriftliche Anbote|Entfall)/.test(row.auctionDateText ?? '')
     && squash(row.title ?? '') === squash(title)
-    && (!postcode || row.address?.startsWith(postcode)))
+    && (!postcode || row.address?.startsWith(postcode))
+    && (!street || bare(row.address ?? '').includes(bare(street))))
   if (rows.length > MAX_NOTICES) return null
 
   const ez = description?.match(/Grundbuch: [^\n]*, EZ (\d+)/)?.[1]
