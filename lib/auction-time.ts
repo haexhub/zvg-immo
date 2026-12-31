@@ -10,7 +10,7 @@ export const AUCTION_TIME_ZONES: Readonly<Record<string, string>> = {
   cz: 'Europe/Prague', de: 'Europe/Berlin', dk: 'Europe/Copenhagen', ee: 'Europe/Tallinn', es: 'Europe/Madrid',
   fi: 'Europe/Helsinki', fr: 'Europe/Paris', gb: 'Europe/London', gr: 'Europe/Athens', hr: 'Europe/Zagreb', hu: 'Europe/Budapest',
   is: 'Atlantic/Reykjavik', it: 'Europe/Rome', lt: 'Europe/Vilnius', lv: 'Europe/Riga', pl: 'Europe/Warsaw',
-  pt: 'Europe/Lisbon', se: 'Europe/Stockholm', si: 'Europe/Ljubljana',
+  pt: 'Europe/Lisbon', se: 'Europe/Stockholm', si: 'Europe/Ljubljana', sk: 'Europe/Bratislava',
 }
 
 const HAS_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/i

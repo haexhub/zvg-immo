@@ -14,8 +14,8 @@
 
 ## Phase 2: Slowakei (eigener PR, nach Phase 1)
 
-- [ ] T010 Offene Fragen aus `plan.md` an echten Beispielen klären
-- [ ] T011 `HOST_LIMITS` um `notar.sk` erweitern; Land `sk` wie T002
-- [ ] T012 OCR: `sk: ['slk']` in `pdf-ocr.ts`, `tesseract-ocr-data-slk` im `Dockerfile`
-- [ ] T013 Slowakische Objektarten in `lib/property-type.ts`
-- [ ] T014 Test und Crawler `server/crawlers/sk/` (Liste, Detail, Ergebnis), registrieren
+- [x] T010 Offene Fragen aus `plan.md` an echten Beispielen klären
+- [x] T011 `HOST_LIMITS` um `notar.sk` erweitern; Land `sk` wie T002
+- [x] T012 OCR: `sk: ['slk']` in `pdf-ocr.ts`, `tesseract-ocr-data-slk` im `Dockerfile`
+- [x] T013 entfällt: Titel ist neutral, die Objektart liefert die Extraktion
+- [x] T014 Test und Crawler `server/crawlers/sk/` (Liste, Detail, Ergebnis), registrieren

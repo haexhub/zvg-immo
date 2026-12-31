@@ -23,6 +23,7 @@ export const COUNTRY_NAMES: Record<string, string> = {
   ee: 'Estland',
   lv: 'Lettland',
   pt: 'Portugal',
+  sk: 'Slowakei',
   si: 'Slowenien',
   gr: 'Griechenland',
   gb: 'Vereinigtes Königreich',

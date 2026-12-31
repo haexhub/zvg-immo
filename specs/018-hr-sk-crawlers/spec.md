@@ -61,9 +61,9 @@ ist vor dem Ausrollen zu bestätigen.
 
 1. **Given** eine Ankündigung mit Gegenstandsart „Nehnuteľná vec“ und künftigem Termin,
    **Then** erscheint sie mit Termin und Link zur Meldung.
-2. **Given** eine solche Auktion, **When** Enrich und Extraktion laufen, **Then** kommen
-   Beschreibung, Lage, Fläche, Wert und niedrigstes Gebot aus dem PDF (OCR, slowakisches
-   Sprachpaket).
+2. **Given** eine solche Auktion, **When** Enrich und Extraktion laufen, **Then** kommen aus
+   dem PDF (OCR, slowakisches Sprachpaket) Lage und niedrigstes Gebot (regelbasiert, soweit
+   lesbar) sowie Beschreibung, Fläche und Wert (Extraktion).
 3. **Given** eine Absage, ein Scheitern oder eine Ungültigkeit, **Then** verschwindet die
    Auktion aus der Suche und ihr Ergebnis ist `cancelled`.
 4. **Given** eine veröffentlichte Ergebnismeldung, **Then** zeigt die Auktion das dort belegte

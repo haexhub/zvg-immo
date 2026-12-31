@@ -26,6 +26,7 @@ export const COUNTRY_BOUNDS: Partial<Record<string, CountryBounds>> = {
   pt: [[36.95, -9.55], [42.15, -6.15]],
   se: [[55.25, 10.95], [69.1, 24.2]],
   si: [[45.4, 13.35], [46.9, 16.65]],
+  sk: [[47.7, 16.8], [49.65, 22.6]],
   us: [[24.4, -125.0], [49.4, -66.9]],
 }
 
@@ -60,6 +61,7 @@ const COUNTRY_CENTROIDS: Partial<Record<string, [number, number]>> = {
   pt: [38.7223, -9.1393],
   se: [59.3293, 18.0686],
   si: [46.0569, 14.5058],
+  sk: [48.1486, 17.1077],
   us: [38.9072, -77.0369],
 }
 

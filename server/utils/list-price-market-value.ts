@@ -16,6 +16,7 @@ const LIST_PRICE_ONLY_PLATFORMS = new Set([
   'fr-licitor',
   'gr-eauction24',
   'lt-eaukcionai',
+  'sk-notar',
 ])
 const BGN_PER_EUR = 1.95583
 
