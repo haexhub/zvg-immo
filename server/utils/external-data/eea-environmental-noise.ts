@@ -67,15 +67,7 @@ export function defaultNoiseLayers(serviceBaseUrl = DEFAULT_SERVICE_BASE_URL): E
   ]
 }
 
-export async function readNoiseObservations(
-  point: { lat: number; lng: number },
-  layers: EeaNoiseLayerConfig[],
-  options: EeaEnvironmentalNoiseOptions,
-): Promise<LocationNoiseObservation[]> {
-  return (await readNoiseLayers(point, layers, options)).observations
-}
-
-async function readNoiseLayers(
+export async function readNoiseLayers(
   point: { lat: number; lng: number },
   layers: EeaNoiseLayerConfig[],
   options: EeaEnvironmentalNoiseOptions,
