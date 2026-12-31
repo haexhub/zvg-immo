@@ -16,6 +16,8 @@ vi.mock('../crawlers/registry', () => ({
   listRegions: vi.fn(() => []),
   platforms: [],
 }))
+vi.mock('~/server/tasks/reprocess', () => ({ runReprocessTask: vi.fn(async () => ({})) }))
+vi.mock('~/server/tasks/external-enrichment', () => ({ runExternalEnrichmentTask: vi.fn(async () => ({})) }))
 vi.stubGlobal('defineTask', (definition: unknown) => definition)
 
 const KEY = 'enrich_pending_runs'
@@ -86,6 +88,38 @@ describe('resuming enrich runs that a restart interrupted', () => {
     await (await boot()).resumeEnrichRuns()
 
     expect(vi.mocked(runEnrich).mock.calls[0]![0]).toMatchObject({ doneSince: STARTED })
+    expect(stored().runs).toEqual([])
+  })
+
+  it('starts the follow-ups of a country run only after it, and resumes the unfinished ones', async () => {
+    const { runReprocessTask } = await import('~/server/tasks/reprocess')
+    const { runExternalEnrichmentTask } = await import('~/server/tasks/external-enrichment')
+    vi.mocked(runReprocessTask).mockReturnValueOnce(new Promise(() => {}))
+    const options = { country: 'de', trigger: 'manual' as const, followUps: { runExtraction: true, forceExtraction: true } }
+
+    await (await boot()).runEnrichTask(options)
+
+    await vi.waitFor(() => expect(stored().runs).toMatchObject([{ followUp: 'extraction' }]))
+    expect(runReprocessTask).toHaveBeenCalledWith({ country: 'de', force: true, trigger: 'manual' }, { queue: true })
+    expect(runExternalEnrichmentTask).toHaveBeenCalledWith({ country: 'de', trigger: 'manual' }, { queue: true })
+
+    vi.clearAllMocks()
+    await (await boot()).resumeEnrichRuns()
+
+    const resumed = await import('~/server/tasks/reprocess')
+    expect(resumed.runReprocessTask).toHaveBeenCalledWith({ country: 'de', force: true, trigger: 'manual' }, { queue: true })
+    expect(runEnrich).not.toHaveBeenCalled()
+    expect(stored().runs).toEqual([])
+  })
+
+  it('starts no follow-ups after a failed run', async () => {
+    const { runReprocessTask } = await import('~/server/tasks/reprocess')
+    vi.mocked(runEnrich).mockRejectedValue(new Error('crawl failed'))
+    const { runEnrichTask } = await boot()
+
+    await expect(runEnrichTask({ country: 'de', trigger: 'manual', followUps: { runExtraction: true, forceExtraction: false } })).rejects.toThrow('crawl failed')
+
+    expect(runReprocessTask).not.toHaveBeenCalled()
     expect(stored().runs).toEqual([])
   })
 

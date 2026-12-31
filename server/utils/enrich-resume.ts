@@ -1,7 +1,8 @@
-// Every enrich run, scheduled or manual, stays in app_settings until it ends. A
-// restart (mostly a deploy) kills the run without ending it, so what outlives
-// its process is unfinished work: the boot plugin queues it again. What a run
-// already stored per auction is not repeated (enrich-work-selection.ts).
+// Every enrich run, scheduled or manual, and each follow-up of a country run
+// stays in app_settings until it ends. A restart (mostly a deploy) kills it
+// without ending it, so what outlives its process is unfinished work: the boot
+// plugin queues it again. What a run already stored per auction is not repeated
+// (enrich-work-selection.ts).
 
 import { randomUUID } from 'node:crypto'
 import { readSetting, writeSetting } from './app-settings-store'
@@ -23,6 +24,8 @@ export interface PendingRun {
   /** When the run was first requested; survives every restart. */
   startedAt: string
   options: EnrichOptions
+  /** Set for a follow-up of a finished country enrich (enrich-follow-ups.ts). */
+  followUp?: 'extraction' | 'location'
 }
 
 interface Stored {
@@ -57,8 +60,8 @@ function update(change: (stored: Stored) => Stored): Promise<void> {
 
 /** Stores a new run. There is one scheduled/boot run at a time and it covers
  *  every country, so a new one replaces an interrupted one. */
-export async function addPendingRun(options: EnrichOptions): Promise<PendingRun> {
-  const run = { id: randomUUID(), startedAt: new Date().toISOString(), options }
+export async function addPendingRun(options: EnrichOptions, followUp?: PendingRun['followUp']): Promise<PendingRun> {
+  const run: PendingRun = { id: randomUUID(), startedAt: new Date().toISOString(), options, followUp }
   owned.add(run.id)
   await update(({ attempts, runs }) => ({
     attempts,

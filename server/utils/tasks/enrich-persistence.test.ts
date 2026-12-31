@@ -127,6 +127,14 @@ describe('finalizeEnrichPersistence', () => {
     expect(recordObservations).toHaveBeenCalledOnce()
   })
 
+  it('records the fetch state only for auctions whose details are stored', async () => {
+    vi.mocked(writeAuctionDetails).mockRejectedValueOnce(new Error('duplicate key'))
+
+    await finalize(undefined, 2)
+
+    expect(vi.mocked(writeAuctionCrawlFetchState).mock.calls[0]![0].map((a) => a.externalId)).toEqual(['2'])
+  })
+
   it('lets an abort end the run instead of reporting it as a failed step', async () => {
     const controller = new AbortController()
     vi.mocked(recordObservations).mockImplementation(async () => {
