@@ -9,6 +9,8 @@
 import { sql } from 'drizzle-orm'
 import type { Auction, AuctionExtraction, CuratedPhoto, PhotoCategory } from '~/types/auction'
 import { getDb } from './db'
+import { deriveMarketValuesEur } from './exchange-rate'
+import { awaitsEurConversion } from './list-price-market-value'
 import { readAuctionRecord } from './auction-record'
 import { upsertCurrentAuctions } from './current-auctions'
 import {
@@ -155,6 +157,8 @@ export async function writeAuctionDetails(
   const db = getDb()
   if (!db) return null
   const { platform, externalId } = auction
+  // The one place every extraction passes on its way into the database.
+  if (awaitsEurConversion(auction)) await deriveMarketValuesEur([auction])
   const values = auctionDetailsValues(auction, extraction)
   let photos = normalizedPhotos(extraction)
   values.artifact_version_id = options.artifactVersionId ?? null

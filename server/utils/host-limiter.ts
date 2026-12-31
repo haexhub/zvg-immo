@@ -41,6 +41,8 @@ export const HOST_LIMITS: Record<string, HostLimit> = {
   'notar.sk': { concurrency: 1, gapMs: 12_000, refusalNotice: 'povolený počet vyhľadávaní' },
   // Its refusal behaviour is unknown, and a first crawl asks for hundreds of pages.
   'justice.gov.sk': { concurrency: 1, gapMs: 2_000 },
+  // A crawl reads the whole register twice, 16 entries a page.
+  'executori.ro': { concurrency: 1, gapMs: 500 },
   // Answers 429 under load.
   'astegiudiziarie.it': { concurrency: 2, gapMs: 1_000 },
 }

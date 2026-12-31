@@ -119,7 +119,7 @@ Der Feed von island.is nennt weder Preis noch Fläche oder Fotos. `is-syslumenn`
 
 ## Marktwert bei Startpreis-Plattformen
 
-`agi`, `bg-bcpea`, `bg-zapori`, `dga-ag`, `ee-oksjonikeskus`, `fi-huutokaupat`, `fr-avoventes`, `fr-licitor`, `gr-eauction24`, `lt-eaukcionai` und `sk-notar` (`LIST_PRICE_ONLY_PLATFORMS`) veröffentlichen nur den Startpreis (`sk-notar` nur im gescannten PDF, gelesen von `enrichOne`): der Crawler setzt `startingBid`, nie einen Marktwert. Der Marktwert kommt allein aus dem Gutachten (LLM, `list-price-market-value.ts`); ohne Verkehrswert bleibt er leer. Ältere Zeilen mit Startpreis als Marktwert werden beim Lesen bereinigt; die direkten SQL-Lesepfade (Suche, Liste der Daten-API) zeigen sie korrekt erst nach dem nächsten Crawl.
+`agi`, `bg-bcpea`, `bg-zapori`, `dga-ag`, `ee-oksjonikeskus`, `fi-huutokaupat`, `fr-avoventes`, `fr-licitor`, `gr-eauction24`, `lt-eaukcionai` und `sk-notar` (`LIST_PRICE_ONLY_PLATFORMS`) veröffentlichen nur den Startpreis (`sk-notar` nur im gescannten PDF, gelesen von `enrichOne`): der Crawler setzt `startingBid`, nie einen Marktwert. Der Marktwert kommt allein aus dem Gutachten (LLM, `list-price-market-value.ts`); ohne Verkehrswert bleibt er leer. `ro-repes` verkauft auch in RON und sein Gutachtenwert darf dem Startpreis entsprechen; es steht deshalb nicht in der Liste, sondern in `LOCAL_CURRENCY_PLATFORMS` (Wert in Angebotswährung, Euro beim Speichern). Ältere Zeilen mit Startpreis als Marktwert werden beim Lesen bereinigt; die direkten SQL-Lesepfade (Suche, Liste der Daten-API) zeigen sie korrekt erst nach dem nächsten Crawl.
 
 ## Gescannte Gutachten (kein Textlayer)
 

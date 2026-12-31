@@ -23,7 +23,7 @@ const PEGGED_RATES: Record<string, number> = {
 // cache for 24 h, so it is rejected and getRates() falls back to stale rates.
 // ponytail: hard-coded list; if ECB ever stops publishing one of these (euro
 // adoption), drop it here together with the crawler's currency.
-const REQUIRED_ECB_CURRENCIES = ['CZK', 'DKK', 'GBP', 'HUF', 'PLN', 'SEK', 'USD']
+const REQUIRED_ECB_CURRENCIES = ['RON', 'CZK', 'DKK', 'GBP', 'HUF', 'PLN', 'SEK', 'USD']
 
 interface RateCache {
   fetchedAt: string
