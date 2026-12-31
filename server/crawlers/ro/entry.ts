@@ -22,7 +22,17 @@ const CATEGORIES: Record<string, string> = { APT: 'Apartament', HOU: 'Casă', LN
 
 /** Titles are free text and some repeat the announcement, debtor included. */
 const NAMES_PEOPLE = /debitor|proprietar|\bCNP\b|\d{13}|domicili/i
-const SHARE = /\bcot[aăe]\b|\d+\/\d+ din/i
+/** A share of the property; a flat's share of the land it stands on is not one. */
+const SHARE = /(?<!\p{L})cot[aăe](?!\p{L})(?!\s+indiviz)|(?<![\d/])\d{1,3}\/\d{1,4}\s+(?:din|de|teren|apartament|casa|casă|imobil)|^\d{1,3}\/\d{1,4}(?!\d)/iu
+
+/** Smaller land surfaces are mostly thousands typed as "1.8" or hectares. */
+const MIN_LAND_SQM = 100
+
+/** "1.046" is a Romanian thousand, not a decimal. */
+function landSurface(raw: string | undefined): string | undefined {
+  const sqm = Number(/^\d{1,3}\.\d{3}$/.test(raw ?? '') ? raw!.replace('.', '') : raw)
+  return sqm >= MIN_LAND_SQM ? String(sqm) : undefined
+}
 
 const PROPERTY_LABELS: Record<string, [string, string]> = {
   LTY: ['Tip teren', ''],
@@ -43,6 +53,9 @@ function coordinates(value: string | null | undefined): { lat: number | null; ln
 export function toAuction(entry: RepesEntry): Auction {
   const { asset, caseId, id } = entry
   const properties = new Map(asset.properties.flatMap((p) => (p.value ? [[p.propertyType, p.value.trim()] as const] : [])))
+  const surface = landSurface(properties.get('SUR'))
+  if (surface) properties.set('SUR', surface)
+  else properties.delete('SUR')
   const name = asset.name?.replace(/\s+/g, ' ').trim() ?? ''
   const share = SHARE.test(name)
   const number = (key: string) => (share ? null : Number(properties.get(key)) || null)

@@ -33,6 +33,27 @@ describe('toAuction', () => {
     expect(a).toMatchObject({ sourceLandAreaSqm: 3000, sourceLivingAreaSqm: null, description: 'Tip teren: URBAN. Suprafața: 3000 m².' })
   })
 
+  it.each([
+    ['1.046', 1046],
+    ['3000', 3000],
+    ['1.8', null],
+    ['25', null],
+    ['-3', null],
+  ])('reads a land surface of "%s" as %s', (raw, sqm) => {
+    const a = toAuction(repesEntry({ category: 'LND', properties: [['SUR', raw]] }))
+    expect(a.sourceLandAreaSqm).toBe(sqm)
+    expect(a.description).toBe(sqm == null ? null : `Suprafața: ${sqm} m².`)
+  })
+
+  it.each(['cotă de 1/2 teren', '1/2 teren arabil', 'vand 1/6 teren', 'cota parte din teren'])('gives no area for "%s"', (name) => {
+    expect(toAuction(repesEntry({ category: 'LND', name, properties: [['SUR', '800']] })).sourceLandAreaSqm).toBeNull()
+  })
+
+  it('keeps the area of a flat sold with its share of the land', () => {
+    const a = toAuction(repesEntry({ name: 'apartament si cotă indiviză de teren' }))
+    expect(a.sourceLivingAreaSqm).toBe(48.5)
+  })
+
   it('gives no area for a share', () => {
     const a = toAuction(repesEntry({ category: 'LND', name: 'cota de 1/12 din teren', properties: [['SUR', '28800']] }))
     expect(a.sourceLandAreaSqm).toBeNull()

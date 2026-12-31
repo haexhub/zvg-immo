@@ -50,6 +50,14 @@ function isLevaAmount(value: number, text: string): boolean {
   return [...amounts, sum].some((amount) => Math.abs(amount - value) < 1)
 }
 
+/** True when the quoted amount is clearly in another currency than the offer:
+ *  read as the offer's, it would be off about fivefold. */
+function namesOtherCurrency(text: string | null, currency: string | null | undefined): boolean {
+  const lei = /\b(?:RON|lei)\b/i.test(text ?? '')
+  const euro = /€|\bEUR|\beuro/i.test(text ?? '')
+  return lei !== euro && currency != null && currency !== (lei ? 'RON' : 'EUR')
+}
+
 /** Removes a starting price that older rows stored as market value. Mutates
  *  the auction and extraction freshly read from the database, and hands the
  *  stored appraisal value back to the extraction so a later write without an
@@ -60,6 +68,11 @@ export function awaitsEurConversion(auction: Auction): boolean {
 }
 
 export function sanitizeStoredMarketValue(auction: Auction, extraction: AuctionExtraction | null): void {
+  if (LOCAL_CURRENCY_PLATFORMS.has(auction.platform)) {
+    // The next write without a model pass needs the amount in the offer's currency.
+    if (extraction?.llmAnalyzedAt) extraction.marketValueEur = auction.marketValue
+    return
+  }
   if (!LIST_PRICE_ONLY_PLATFORMS.has(auction.platform)) return
   const startingBid = auction.startingBid
   if (isStartingPrice(auction.marketValueEur, startingBid)) {
@@ -79,11 +92,14 @@ export function sanitizeStoredMarketValue(auction: Auction, extraction: AuctionE
 export function applyAppraisalValue(auction: Auction, extraction: AuctionExtraction): boolean {
   if (LOCAL_CURRENCY_PLATFORMS.has(auction.platform)) {
     // Despite its name, the extraction states the amount in the listing's currency.
-    const value = extraction.marketValueEur
+    let value = extraction.marketValueEur
     if (value === undefined) return true
+    const text = extraction.marketValueText ?? null
+    if (namesOtherCurrency(text, auction.currency)) value = null
+    const unchanged = auction.marketValue === value
     auction.marketValue = value
-    auction.marketValueEur = auction.currency === 'EUR' ? value : null
-    auction.marketValueText = extraction.marketValueText ?? null
+    auction.marketValueEur = auction.currency === 'EUR' ? value : unchanged ? auction.marketValueEur : null
+    auction.marketValueText = text
     return true
   }
   if (!LIST_PRICE_ONLY_PLATFORMS.has(auction.platform)) return false
