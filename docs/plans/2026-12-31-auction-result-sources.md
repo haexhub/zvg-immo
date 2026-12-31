@@ -27,6 +27,7 @@ freischalten würden: Ontario (Beträge) und, als Zweitquelle für Frankreich, v
 ## Teilweise
 
 - `gb-auctionhouse`: gelesen werden nur die Online-Lose (Liste der Filiale, Zuordnung über die Losnummer). Die Saalauktionen stehen nur in einem eingebetteten Rahmen von `auctioneertemplates.eigroup.co.uk`, dessen robots.txt alles sperrt.
+- `dga-ag`: gelesen werden nur die Online-Lose (Auktionsliste auf diia.de, Zuordnung über Auktionstag, Losnummer und Postleitzahl; diia.de führt nur die letzten beendeten Auktionen auf). Die Lose der übrigen Häuser haben keinen gespeicherten Termin und kommen deshalb nie zur Ergebnisprüfung, obwohl die Ergebnisliste auf dga-ag.de die verkauften mit Erlös nennt.
 - `ca-ontariotaxsales`: Ausgang öffentlich, Beträge meist Bezahlfunktion (59,95 CAD/Monat).
 - `bg-zapori`: nur Zahl der Anmeldungen (0 = vermutlich kein Bieter); Endpreis hinter Login.
 
