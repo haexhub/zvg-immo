@@ -125,4 +125,21 @@ describe('mergeLocationContextWithPrevious', () => {
     expect(merged.environment.reportedNoise?.find((o) => o.source === 'road')?.checkedAt).toBe('2026-08-13T00:00:00.000Z')
     expect(merged.environment.reportedNoise?.find((o) => o.source === 'rail')?.checkedAt).toBe('2026-07-01T00:00:00.000Z')
   })
+
+  it('re-derives the air quality risk signal and attribution from a carried-over value', () => {
+    const previous = baseContext({
+      airQuality: { index: 70, level: 'poor', particulateMatter10: 9, particulateMatter25: 9, nitrogenDioxide: 9, ozone: 9, observedAt: null, sourceLabel: 'CAMS', sourceUrl: 'x', checkedAt: '2026-08-01T00:00:00.000Z' },
+    })
+    const merged = mergeLocationContextWithPrevious(baseContext(), previous)
+    expect(merged.environment.riskSignals).toContain('air_quality_poor')
+    expect(merged.source.label).toContain('CAMS')
+  })
+
+  it('restores the attribution of carried-over climate normals', () => {
+    const previous = baseContext({
+      climateNormals: { periodStartYear: 1991, periodEndYear: 2020, months: [], sourceLabel: 'Open-Meteo', sourceUrl: 'x', checkedAt: '2026-07-01T00:00:00.000Z' },
+    })
+    const merged = mergeLocationContextWithPrevious(baseContext(), previous)
+    expect(merged.source.label).toContain('Open-Meteo')
+  })
 })

@@ -56,7 +56,11 @@ export interface LocationContextEnhancer {
   id: string
   sourceVersion: string
   supports(auction: Auction, context: LocationContext): boolean
-  enhance(auction: Auction, context: LocationContext): Promise<LocationContext>
+  enhance(
+    auction: Auction,
+    context: LocationContext,
+    previous?: LocationContext | null,
+  ): Promise<LocationContext>
 }
 
 export interface ExternalEnrichmentOptions {
