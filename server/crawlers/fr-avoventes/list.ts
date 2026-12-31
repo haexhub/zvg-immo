@@ -32,7 +32,7 @@ function clean(text: string): string {
 
 /** French amounts are formatted like "210 000,00 €" (space thousands
  *  separator, comma decimals). */
-function parseEurAmount(text: string | null | undefined): number | null {
+export function parseEurAmount(text: string | null | undefined): number | null {
   if (!text) return null
   const m = text.match(/([\d\s.,]+)\s*€/)
   if (!m) return null
@@ -61,7 +61,7 @@ const FR_MONTHS: Record<string, number> = {
 /** Parses "mardi 07 juillet 2026 à 14h00" (list) or "07 juillet 2026 à
  *  10h30" (detail) into a naive local ISO string — same convention as
  *  licitor's own `<time datetime>` (no UTC offset attached). */
-function parseFrDateTime(text: string | null | undefined): string | null {
+export function parseFrDateTime(text: string | null | undefined): string | null {
   if (!text) return null
   const m = text.match(/(\d{1,2})(?:er)?\s+([a-zûéèêîôç]+)\s+(\d{4})(?:\s*[àa]\s*(\d{1,2})h(\d{2})?)?/i)
   if (!m) return null
