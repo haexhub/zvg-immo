@@ -23,9 +23,12 @@ export function buildLicitatorAuction(listed: HrLicitatorListed, html: string): 
     if ($('table[id$="DetaljiTablica"]').length > 0) return null
     throw new Error(`ponip.fina.hr detail: not a lot page (${listed.uuid})`)
   }
-  const field = (label: string) => $('strong')
-    .filter((_, el) => $(el).text().trim() === label)
-    .first().closest('.row').children('div').eq(1).text().replace(/\s+/g, ' ').trim()
+  // A value may be empty; a missing label means the markup changed.
+  const field = (label: string) => {
+    const heading = $('strong').filter((_, el) => $(el).text().trim() === label).first()
+    if (heading.length === 0) throw new Error(`ponip.fina.hr detail: no field "${label}" (${listed.uuid})`)
+    return heading.closest('.row').children('div').eq(1).text().replace(/\s+/g, ' ').trim()
+  }
   return mapRow({
     'Nadležno tijelo': listed.nazIzd,
     'Poslovni broj spisa': listed.poslBrSpisa,

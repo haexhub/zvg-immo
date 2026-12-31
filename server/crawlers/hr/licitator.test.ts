@@ -37,7 +37,12 @@ describe('buildLicitatorAuction', () => {
     expect(() => buildLicitatorAuction(listed, '<p>Greška</p>')).toThrow(/not a lot page/)
   })
 
-  it('reads the page of a lot without a value', () => {
-    expect(buildLicitatorAuction(listed, hrDetailPage())).toMatchObject({ marketValue: null, description: null })
+  it('leaves an empty value empty', () => {
+    const html = hrLicitatorPage().replace('55.000,00 EUR', '')
+    expect(buildLicitatorAuction(listed, html)).toMatchObject({ marketValue: null })
+  })
+
+  it('refuses a property page without the labelled fields', () => {
+    expect(() => buildLicitatorAuction(listed, hrDetailPage())).toThrow(/no field/)
   })
 })
