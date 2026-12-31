@@ -2,6 +2,7 @@ import type { CrawlResult } from '~/types/auction'
 import { createCrawlResult, type CrawlOptions, type PlatformCrawler } from '../types'
 import { PLATFORM_ID, AV_BASE, COUNTRY, AV_REGIONS } from './constants'
 import { fetchAllListings } from './list'
+import { fetchResult } from './result'
 
 async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
   const { auctions, total, complete } = await fetchAllListings(PLATFORM_ID)
@@ -23,4 +24,5 @@ export const avoventesCrawler: PlatformCrawler = {
   country: COUNTRY,
   regions: AV_REGIONS,
   crawl,
+  fetchResult,
 }
