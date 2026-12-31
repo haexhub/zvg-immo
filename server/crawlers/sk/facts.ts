@@ -11,10 +11,13 @@ const NAME = String.raw`${WORD}(?:(?:[^\S\n]*[-–—]\s*|${GAP}(?:(?:nad|pod|pr
 const MUNICIPALITY_FIRST = new RegExp(String.raw`[Oo]bec\s*:?\s+(?<municipality>${NAME})\s*,\s*[Oo]kres\s*:?\s+(?<district>${NAME})`, 'u')
 const DISTRICT_FIRST = new RegExp(String.raw`[Oo]krese?\s*:?\s+(?<district>${NAME})\s*,\s*[Oo]bec\s*:?\s+(?<municipality>${NAME})`, 'u')
 
-const AMOUNT = String.raw`(\d{1,3}(?:[ .,]\d{3})+|\d+)(?:,(\d{2}|-))?\s*(?:,-)?\s*(?:€|EUR|Eur)`
+/** Thousands may be parted by several spaces in a scan. */
+const AMOUNT = String.raw`(\d{1,3}(?:(?: {1,3}|[.,])\d{3})+|\d+)(?:[.,](\d{2}|-))?\s*(?:,-)?\s*(?:€|EUR|Eur)`
 const LOWEST_BID = new RegExp(String.raw`[Nn]ajni[žŽzZ][šŠsS]ie podanie\s*:?[^\p{L}\d]{0,4}${AMOUNT}`, 'u')
-/** Not the sentences about thresholds ("ak cena … je vyššia ako 6 640 Eur"). */
-const PRICE = new RegExp(String.raw`[Cc]en[ay] dosiahnut[áa] vydra[žz]en[íi]m(?:(?!vyššia|nižšia|presah| ako )[^\n])*?${AMOUNT}`, 'g')
+/** Only punctuation or "… vo výške" may stand before the amount: anything else
+ *  is a sentence about thresholds or a number the scan broke apart. */
+const BEFORE_PRICE = String.raw`(?:[^\p{L}\d\n]*|(?:(?!vyššia|presiah|presah)[^\n])*?vo výške[^\p{L}\d\n]*)`
+const PRICE = new RegExp(String.raw`[Cc]en[ay] dosiahnut[áa] vydra[žz]en[íi]m${BEFORE_PRICE}${AMOUNT}`, 'gu')
 /** Alone on its line: inside a sentence or before ": bolo" it says nothing. */
 const NO_BID = /^\W*nebolo urobené ani najni[žz][šs]ie podanie\W*$/im
 

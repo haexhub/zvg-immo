@@ -1,5 +1,6 @@
 // Per-auction checks of the enrich worker.
 
+import type { PlatformCrawler } from '~/server/crawlers/types'
 import type { Auction } from '~/types/auction'
 import { hostLimiter } from '~/server/utils/host-limiter'
 
@@ -21,4 +22,14 @@ export function downloadsPaused(a: Auction): boolean {
   // The portal's own URL stands in for attachments behind a local proxy path.
   const urls = [a.detailUrlUpstream, a.detailUrl, ...a.attachments.map((x) => x.proxyUrl), ...(a.photoUrls ?? [])]
   return urls.some((url) => url != null && hostLimiter.isPaused(url))
+}
+
+/** Parallel workers behind a portal that allows one request every few seconds
+ *  would queue until their own download timeouts fire. */
+export function enrichWorkers(
+  todo: readonly { platform: string }[],
+  byPlatform: ReadonlyMap<string, PlatformCrawler>,
+  max: number,
+): number {
+  return todo.every((a) => byPlatform.get(a.platform)?.enrichSerially) ? 1 : max
 }

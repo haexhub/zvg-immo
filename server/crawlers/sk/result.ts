@@ -19,5 +19,8 @@ export async function fetchResult({ detailUrl }: { externalId: string; detailUrl
     return { state: 'final', outcome: 'cancelled', price: null, currency: 'EUR', rental: false }
   }
   const url = followUps.find((n) => RESULT.test(n.type))?.documents[0]?.url
-  return url ? parseSkResult(await readSkDocument(url)) : { state: 'pending' }
+  if (!url) return { state: 'pending' }
+  const text = await readSkDocument(url)
+  if (text == null) throw new Error(`notar.sk result: unreadable document ${url}`)
+  return parseSkResult(text)
 }

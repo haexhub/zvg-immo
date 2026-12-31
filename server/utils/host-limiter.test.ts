@@ -19,6 +19,23 @@ describe('host limiter', () => {
     expect(impl).toHaveBeenCalledTimes(2)
   })
 
+  it('turns a refusal served as a page into a 429, so no caller reads it as content', async () => {
+    const page = (body: string, type: string) => new Response(body, { headers: { 'content-type': type } })
+    const answers = [page('<html>Too many</html>', 'text/html; charset=UTF-8'), page('%PDF-1.4 Too many', 'application/pdf')]
+    const limiter = createHostLimiter({ 'example.org': { concurrency: 1, gapMs: 0, refusalNotice: 'Too many' } })
+    const limited = limiter.wrap(async () => answers.shift()!)
+
+    const refused = await limited(URL_A)
+    expect(refused.status).toBe(429)
+    expect(await refused.text()).toContain('Too many')
+
+    const next = limited(URL_A)
+    await vi.advanceTimersByTimeAsync(10_000)
+    const document = await next
+    expect(document.status).toBe(200)
+    expect(await document.text()).toBe('%PDF-1.4 Too many')
+  })
+
   it('caps parallel requests and spaces their starts', async () => {
     const starts: number[] = []
     let active = 0

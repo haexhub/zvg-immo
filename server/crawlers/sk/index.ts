@@ -26,5 +26,6 @@ export const notarSkCrawler: PlatformCrawler = {
   regions: SK_REGIONS,
   crawl,
   enrichOne,
+  enrichSerially: true,
   fetchResult,
 }

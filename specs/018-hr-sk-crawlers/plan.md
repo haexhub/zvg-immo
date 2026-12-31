@@ -39,7 +39,7 @@ notarielle Register und überlässt Objektdaten der vorhandenen PDF-Extraktion m
 - `HOST_LIMITS` (`server/utils/host-limiter.ts`): `ponip.fina.hr`, `notar.sk`
 - `DETAIL_TITLE_PLATFORMS` (`server/utils/auction-merge.ts`): `hr-fina`, die Liste nennt keine Objektart
 - Nur Slowakei: `COUNTRY_LANGUAGES` (`pdf-ocr.ts`) mit `sk: ['slk']`, `Dockerfile` mit
-  `tesseract-ocr-data-slk`, slowakische Objektarten in `lib/property-type.ts`
+  `tesseract-ocr-data-slk`
 
 **New**
 
@@ -109,7 +109,7 @@ Auktion entfällt.
 
 **Grenze des Portals**: nach rund zehn Seiten (alle Seitenarten) kommt eine Sperrseite mit
 Status 200. Die genaue Regel ist unbekannt; 12 s Abstand allein reichen nicht. Die Sperrseite
-gilt nie als Inhalt, der Crawler wartet (90 s, 90 s, 180 s) und fragt erneut. Der erste Crawl
+gilt nie als Inhalt (der Host-Limiter macht daraus eine 429, auch für die Extraktion), der Crawler wartet (90 s, 90 s, 180 s) und fragt erneut. Der erste Crawl
 nach einem Neustart dauert deshalb deutlich über zehn Minuten.
 
 **Detail**: Die KI-Extraktion liefert keine Adresse. `enrichOne` liest deshalb das gescannte

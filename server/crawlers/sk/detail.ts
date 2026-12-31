@@ -4,10 +4,9 @@ import { COUNTRY } from './constants'
 import { parseSkAnnouncement } from './facts'
 import { fetchSkPdf } from './fetch'
 
-export async function readSkDocument(url: string): Promise<string> {
-  const text = await ocrPdfText(await fetchSkPdf(url), { country: COUNTRY })
-  if (text == null) throw new Error(`notar.sk: unreadable document ${url}`)
-  return text
+/** Null when the scan cannot be read. */
+export async function readSkDocument(url: string): Promise<string | null> {
+  return ocrPdfText(await fetchSkPdf(url), { country: COUNTRY })
 }
 
 export function applySkDocument(auction: Auction, text: string): void {
@@ -18,5 +17,10 @@ export function applySkDocument(auction: Auction, text: string): void {
 
 export async function enrichOne(auction: Auction): Promise<void> {
   const url = auction.attachments[0]?.proxyUrl
-  if (url) applySkDocument(auction, await readSkDocument(url))
+  if (!url) return
+  const text = await readSkDocument(url)
+  // Not an error: a failed detail fetch would keep the document from the
+  // extraction, and a model that reads images can still use it.
+  if (text == null) console.warn(`[sk] unreadable document ${url}`)
+  else applySkDocument(auction, text)
 }

@@ -48,6 +48,11 @@ describe('parseSkResult', () => {
     expect(parseSkResult(text)).toEqual({ state: 'final', currency: 'EUR', rental: false, outcome: 'awarded', price })
   })
 
+  it.each(['105  500,00 EUR', '105 500.50 EUR'])('reads all of "%s", not its tail', (written) => {
+    expect(parseSkResult(`Cena dosiahnutá vydražením: ${written}`))
+      .toMatchObject({ outcome: 'awarded', price: written.includes('.50') ? 105500.5 : 105500 })
+  })
+
   it('reports no bid only for the sentence that says so', () => {
     expect(parseSkResult('Výska ceny dosiahnutá vydražením:\nNebolo urobené ani najnižšie podanie\nV Bratislave'))
       .toEqual({ state: 'final', currency: 'EUR', rental: false, outcome: 'no_bid', price: null })
@@ -55,6 +60,8 @@ describe('parseSkResult', () => {
 
   it.each([
     ['an empty price', 'Výška ceny dosiahnutá vydražením: o,00 Eur\nK. Najnižšie podanie o,00 Eur'],
+    ['another threshold sentence', 'Ak cena dosiahnutá vydražením presiahne 6 640 EUR, vydražiteľ zaplatí'],
+    ['a letter inside the number', 'Cena dosiahnutá vydražením: 1O5 500,00 EUR'],
     ['a threshold sentence', 'ak cena dosiahnutá vydražením je vyššia ako 6 640 Eur'],
     ['a form label', 'Údaj, že nebolo urobené ani najnižšie podanie: bolo'],
     ['a condition', 'Ak nebolo urobené ani najnižšie podanie, licitátor dražbu skončí.'],
