@@ -176,7 +176,7 @@ onMounted(async () => {
         <ShadcnCardContent class="space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <nav :aria-label="$t('settings.country.states')" class="flex flex-wrap gap-2">
-              <ShadcnButton v-for="bucket in stageBuckets(selection.stage)" :key="bucket" as-child size="sm" :variant="selection.bucket === bucket ? 'secondary' : 'outline'">
+              <ShadcnButton v-for="bucket in stageBuckets(selection.stage)" :key="bucket" as-child size="sm" :variant="selection.bucket === bucket ? 'default' : 'outline'">
                 <NuxtLink :to="{ query: countrySelectionQuery({ ...selection, bucket }) }" :aria-current="selection.bucket === bucket ? 'true' : undefined">
                   {{ $t(`settings.buckets.${bucket}`) }}
                   <span class="tabular-nums">{{ counts[bucket].toLocaleString(locale) }}</span>
