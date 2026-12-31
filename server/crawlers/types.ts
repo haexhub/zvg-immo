@@ -93,6 +93,8 @@ export interface PlatformCrawler {
   /** Outcome of an ended auction, read from its stored detail page or found
    *  by what is stored about the auction. */
   fetchResult?(ref: ResultRef): Promise<FetchedResult>
+  /** Fewer result fetches per run, for a portal that blocks on many requests. */
+  resultsPerRun?: number
   /** Why this source can never tell an outcome. Set instead of fetchResult. */
   resultsUnavailable?: string
 }

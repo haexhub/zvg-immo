@@ -1,4 +1,4 @@
-export type AuctionOutcome = 'sold' | 'awarded' | 'bid_not_sold' | 'not_sold' | 'no_bid' | 'no_bid_hearing' | 'cancelled' | 'unknown'
+export type AuctionOutcome = 'sold' | 'awarded' | 'highest_bid' | 'bid_not_sold' | 'not_sold' | 'no_bid' | 'no_bid_hearing' | 'cancelled' | 'unknown'
 
 export type FetchedResult =
   | { state: 'pending' }
