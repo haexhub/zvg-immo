@@ -35,12 +35,13 @@ freischalten würden: Ontario (Ergebnisse der Nur-Mitglieder-Inserate) und, als 
 
 ## Offen
 
-- `biddit`: nicht umgesetzt, Entscheidung offen. Die Nutzungsbedingungen (I.3) untersagen
-  „de reproduire, copier, vendre ou exploiter de quelque manière que ce soit la Plateforme BIDDIT,
-  les Services ou les Annonces“. Laut Datenschutzerklärung stehen Ergebnisse 1 Monat auf der Seite;
-  das Frontend kennt die Stände `ENDED`/`SOLD` und das Feld `sellingPrice`. An echten Losen
-  ungeprüft: die Firewall wies die Suche nach verkauften Losen ab (HTTP 200, „The requested URL
-  was rejected“). robots.txt sperrt die API nicht.
+- `biddit`: freigegeben (31.12.2026) trotz Nutzungsbedingungen I.3 („de reproduire, copier,
+  vendre ou exploiter de quelque manière que ce soit la Plateforme BIDDIT, les Services ou les
+  Annonces“), ohne technische Sperren zu umgehen; noch nicht umgesetzt. An echten Losen
+  ungeprüft: die Firewall wies vom Prüfrechner aus auch die Listenabfrage des bestehenden
+  Crawlers ab (HTTP 200, „The requested URL was rejected“). Laut Datenschutzerklärung stehen
+  Ergebnisse 1 Monat auf der Seite; das Frontend kennt die Stände `ENDED`/`SOLD` und das Feld
+  `sellingPrice`. robots.txt sperrt die API nicht.
 - `pl-komornik`: Ergebnisse nicht lesbar. Die öffentliche Losseite (`/licytacje/{id}/{slug}`)
   rendert erst im Browser und lädt ihre Daten von `/services/item-back/rest/item/{id}`; dort steht
   laut Seitencode ein `auctionStatus` (u. a. `KNOCKED`, `NOT_EVENTUATED`, `REMIT_TO_COURT`,
