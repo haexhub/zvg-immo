@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { resultLabelKey, surchargePercent } from './auction-result'
+import de from '~/i18n/locales/de.json'
+import en from '~/i18n/locales/en.json'
 
 describe('resultLabelKey', () => {
   it('names the outcome', () => {
     expect(resultLabelKey('no_bid', false)).toBe('objektDetail.result.no_bid')
+    expect(resultLabelKey('not_sold', false)).toBe('objektDetail.result.not_sold')
+    expect(de.objektDetail.result.not_sold).toBe('Nicht verkauft')
+    expect(en.objektDetail.result.not_sold).toBe('Not sold')
   })
 
   it('says rent where the amount is a rent', () => {

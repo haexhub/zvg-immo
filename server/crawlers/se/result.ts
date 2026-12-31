@@ -12,8 +12,8 @@ export function parseSeResult(html: string): FetchedResult {
 
   const final = { state: 'final', currency: 'SEK', rental: false } as const
   if (/^Utg(år|ått)$/.test(status)) return { ...final, outcome: 'cancelled', price: null }
-  // Unsold says nothing about bids: there may have been none, or too low ones.
-  if (status === 'Osåld') return { state: 'pending' }
+  // Says nothing about bids: there may have been none, or too low ones.
+  if (status === 'Osåld') return { ...final, outcome: 'not_sold', price: null }
   if (status !== 'Såld') throw new Error(`kronofogden.se result: unknown status "${status}"`)
 
   const price = Number(extractFact(html, 'Slutpris')?.replace(/\s|:-$/g, ''))

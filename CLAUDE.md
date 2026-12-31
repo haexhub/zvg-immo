@@ -138,7 +138,7 @@ Die App loggt `[memory] … rss= heapUsed= heapTotal= external= arrayBuffers= ru
 Jede versteigerte Auktion zeigt am Ende den erzielten Preis, „Niemand hat geboten“ oder, wenn die
 Quelle nichts nennt, „Ergebnis nicht veröffentlicht“ (`unknown`, nur nach gelesenen Seiten).
 `awarded` ist ein Zuschlag, noch kein bestätigter Verkauf; `sold` nur, wenn die Quelle den Verkauf
-bestätigt; eine Miete ist nie `sold`. `no_bid` nur mit Beleg der Quelle, nie aus einem leeren Feld.
+bestätigt; eine Miete ist nie `sold`; `not_sold` („Nicht verkauft“) sagt nichts über Gebote. `no_bid` nur mit Beleg der Quelle, nie aus einem leeren Feld.
 Jeder Crawler hat `fetchResult` oder begründet mit `resultsUnavailable`, warum die Quelle nichts
 hergibt (Test `server/crawlers/result-coverage.test.ts`; seine Liste ungeprüfter Plattformen wird
 nur kürzer).
@@ -149,7 +149,8 @@ die Auktion rückt 24 h nach hinten, ab 14 Fehlern in Folge 30 Tage (nie aufgebe
 bei einem Portalausfall Ergebnisse verloren). Bei 429 (oder 503 mit `Retry-After`) wirft es `SourceRateLimitedError`
 (`throwIfRateLimited`): nichts wird geschrieben, die Plattform ruht bis zum nächsten Lauf.
 Zeilen ohne `outcome` werden nie angezeigt.
-Weiß die Quelle erst später mehr (Österreich: 'Zuschlag mit Überbot'), liefert `fetchResult`
+Weiß die Quelle erst später mehr (offene Frist für ein höheres
+Gebot oder schriftliche Anbote), liefert `fetchResult`
 `pending` mit `recheckAt`. Veröffentlicht sie Ergebnisse als eigene Meldung (`at-edikte`), sucht der
 Crawler sie über die Angaben in `ResultRef`; ist die Zuordnung nicht eindeutig, bleibt es `pending`.
 

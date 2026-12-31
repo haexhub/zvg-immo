@@ -13,6 +13,7 @@ Gibt die Quelle das nicht her, steht „Ergebnis nicht veröffentlicht“.
 | `sold` | Portal bestätigt den Verkauf | „Verkauft für …“ |
 | `awarded` | Zuschlag, Verkauf noch nicht bestätigt | „Zuschlag: …“ |
 | `bid_not_sold` | geboten, nicht verkauft | „Höchstgebot …, nicht verkauft“ |
+| `not_sold` | nicht verkauft, über Gebote sagt die Quelle nichts | „Nicht verkauft“ |
 | `no_bid` | belegt ohne Gebot | „Niemand hat geboten“ |
 | `cancelled` | abgebrochen oder abgesagt | „Auktion abgebrochen“ |
 | `unknown` | Quelle nennt nach allen Versuchen nichts | „Ergebnis nicht veröffentlicht“ |

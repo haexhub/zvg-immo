@@ -1,4 +1,4 @@
-export type AuctionOutcome = 'sold' | 'awarded' | 'bid_not_sold' | 'no_bid' | 'cancelled' | 'unknown'
+export type AuctionOutcome = 'sold' | 'awarded' | 'bid_not_sold' | 'not_sold' | 'no_bid' | 'cancelled' | 'unknown'
 
 export type FetchedResult =
   /** recheckAt: the source says when it will know more. */

@@ -23,8 +23,8 @@ describe('parseSeResult', () => {
     expect(parseSeResult(page(status))).toEqual(final('cancelled', null))
   })
 
-  it('does not say whether an unsold lot had a bid', () => {
-    expect(parseSeResult(page('Osåld'))).toEqual({ state: 'pending' })
+  it('reports an unsold lot without saying anything about bids', () => {
+    expect(parseSeResult(page('Osåld'))).toEqual(final('not_sold', null))
   })
 
   it('waits while the page states no status', () => {

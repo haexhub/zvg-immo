@@ -1171,6 +1171,7 @@
       "sold": "Sold",
       "awarded": "Winning bid",
       "bid_not_sold": "Highest bid, not sold",
+      "not_sold": "Not sold",
       "no_bid": "No bids",
       "cancelled": "Auction cancelled",
       "unknown": "Result not published",
