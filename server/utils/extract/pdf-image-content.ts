@@ -26,8 +26,18 @@ const SAMPLES = 20_000
  * photographic unless grey tones carry them.
  */
 export function isPhotographic(pnm: Buffer): boolean {
+  const shares = lightAndDarkShares(pnm)
+  return shares != null && shares.white <= MAX_WHITE_SHARE && shares.black <= MAX_BLACK_SHARE
+}
+
+/** Also tells a mostly transparent soft mask, whose clear pixels are black. */
+export function isMostlyBlack(pnm: Buffer): boolean {
+  return (lightAndDarkShares(pnm)?.black ?? 0) > MAX_BLACK_SHARE
+}
+
+function lightAndDarkShares(pnm: Buffer): { white: number; black: number } | null {
   const header = /^P([56])\s+(\d+)\s+(\d+)\s+255\s/.exec(pnm.subarray(0, 64).toString('latin1'))
-  if (!header) return false
+  if (!header) return null
   const channels = header[1] === '6' ? 3 : 1
   const pixels = Number(header[2]) * Number(header[3])
   const step = Math.max(1, Math.floor(pixels / SAMPLES))
@@ -42,5 +52,5 @@ export function isPhotographic(pnm: Buffer): boolean {
     if (px.every((v) => v >= 235)) white++
     if (px.every((v) => v <= 25)) black++
   }
-  return total > 0 && white / total <= MAX_WHITE_SHARE && black / total <= MAX_BLACK_SHARE
+  return total > 0 ? { white: white / total, black: black / total } : null
 }
