@@ -143,6 +143,13 @@ describe('extractPdfPhotos with photographed document pages', () => {
     expect(await widths([[photo], [plan], [text], [text]])).toEqual([800, 900])
   })
 
+  it('checks no more than 60 pictures of one PDF, also with room left in the gallery', async () => {
+    const pages = Array.from({ length: 62 }, (_, i) => [i < 58 ? text : photo])
+
+    expect(await widths(pages)).toEqual([900, 900])
+    expect(countImageWords).toHaveBeenCalledTimes(60)
+  }, 30_000)
+
   it('reads no further once the gallery is full', async () => {
     expect(await widths([[photo], [plan], [picture(700, true)]], 1)).toEqual([900])
     expect(countImageWords).toHaveBeenCalledTimes(1)
