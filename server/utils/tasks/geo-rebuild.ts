@@ -1,4 +1,7 @@
+import type { Pool } from 'pg'
+import { drizzle } from 'drizzle-orm/node-postgres'
 import { isTaskActive } from '../exclusive-task'
+import { newestOsmImport, osmImportRunning, readCoveredOsmImport } from '../geo-build-progress'
 
 // Nitro loads a task's module before the task registers as active, and there is
 // the same gap between the two steps.
@@ -25,4 +28,23 @@ export function startGeoRebuild({ resume = false } = {}): boolean {
       chainRunning = false
     })
   return true
+}
+
+// The import job loads one country after another, the big ones for hours.
+const IMPORT_QUIET_MS = 2 * 60 * 60 * 1000
+
+/** Starts a rebuild for OSM data no build has covered yet, once the import job
+ *  is done. A build covers it when it starts, so a failing one does not repeat
+ *  every hour. */
+export async function rebuildAfterOsmImport(pool: Pool, now = Date.now()): Promise<boolean> {
+  const db = drizzle(pool)
+  const newest = await newestOsmImport(db)
+  if (newest === null || newest <= await readCoveredOsmImport(db)) return false
+  if (now - newest < IMPORT_QUIET_MS) return false
+  if (await osmImportRunning(db)) {
+    // A killed import job can leave its table behind, so say what is in the way.
+    console.log('[geo-rebuild-check] waiting: an osm_local_elements_staging_* table exists')
+    return false
+  }
+  return startGeoRebuild()
 }

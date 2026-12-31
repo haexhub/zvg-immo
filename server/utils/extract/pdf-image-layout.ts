@@ -29,6 +29,8 @@ export interface PdfImagePlacement {
   top: number
   width: number
   height: number
+  /** The page shows the raster turned or mirrored. */
+  turned?: boolean
 }
 
 export interface PdfImagePageLayout {
@@ -48,6 +50,8 @@ export interface PdfImageCluster {
   imageKeys: string[]
   /** Kept only because it is a stack of strips, so its content is unverified. */
   sliced: boolean
+  /** Render resolution, where it differs from the layout's. */
+  dpi?: number
 }
 
 /**
@@ -102,7 +106,8 @@ function finiteNumber(raw: string | undefined): number | null {
 export function parseImageLayoutXml(xml: string, imageList: readonly PdfImageInfo[] = []): PdfImagePageLayout[] {
   const imageNumsByPage = new Map<number, number[]>()
   for (const info of imageList) {
-    if (info.type !== 'image') continue
+    // pdftohtml places stencils too; masks have no placement of their own.
+    if (info.type !== 'image' && info.type !== 'stencil') continue
     const nums = imageNumsByPage.get(info.page) ?? []
     nums.push(info.num)
     imageNumsByPage.set(info.page, nums)
@@ -126,13 +131,16 @@ export function parseImageLayoutXml(xml: string, imageList: readonly PdfImageInf
       const imageWidth = finiteNumber(imageAttrs.width)
       const imageHeight = finiteNumber(imageAttrs.height)
       if (left == null || top == null || imageWidth == null || imageHeight == null) continue
+      // Poppler gives a raster that is turned or mirrored a negative extent.
+      const turned = imageWidth < 0 || imageHeight < 0
       images.push({
         page,
         num: nums[imageIndex] ?? null,
-        left,
-        top,
-        width: imageWidth,
-        height: imageHeight,
+        left: Math.min(left, left + imageWidth),
+        top: Math.min(top, top + imageHeight),
+        width: Math.abs(imageWidth),
+        height: Math.abs(imageHeight),
+        ...(turned ? { turned } : {}),
       })
       imageIndex += 1
     }

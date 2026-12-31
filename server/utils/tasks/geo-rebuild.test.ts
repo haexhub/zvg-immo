@@ -2,13 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const active = vi.hoisted(() => new Set<string>())
 vi.mock('../exclusive-task', () => ({ isTaskActive: (task: string) => active.has(task) }))
+const store = vi.hoisted(() => ({ newest: null as number | null, covered: 0, importing: false }))
+vi.mock('../geo-build-progress', () => ({
+  newestOsmImport: async () => store.newest,
+  readCoveredOsmImport: async () => store.covered,
+  osmImportRunning: async () => store.importing,
+}))
 
 let startGeoRebuild: typeof import('./geo-rebuild').startGeoRebuild
+let rebuildAfterOsmImport: typeof import('./geo-rebuild').rebuildAfterOsmImport
 const runTask = vi.fn()
 
 beforeEach(async () => {
   vi.resetModules()
-  ;({ startGeoRebuild } = await import('./geo-rebuild'))
+  ;({ startGeoRebuild, rebuildAfterOsmImport } = await import('./geo-rebuild'))
   active.clear()
   runTask.mockReset().mockResolvedValue({ result: {} })
   vi.stubGlobal('runTask', runTask)
@@ -50,5 +57,29 @@ describe('startGeoRebuild', () => {
     await vi.waitFor(() => expect(error).toHaveBeenCalledWith('[geo-rebuild] failed:', 'boom'))
     expect(runTask).toHaveBeenCalledTimes(1)
     error.mockRestore()
+  })
+})
+
+describe('rebuildAfterOsmImport', () => {
+  const now = Date.parse('2026-12-31T12:00:00Z')
+  const hours = (n: number) => now - n * 60 * 60 * 1000
+  const check = () => rebuildAfterOsmImport({} as never, now)
+
+  beforeEach(() => Object.assign(store, { newest: hours(3), covered: hours(20), importing: false }))
+
+  it('builds for an import no build has covered', async () => {
+    expect(await check()).toBe(true)
+    expect(runTask).toHaveBeenCalledWith('build-geo-features')
+  })
+
+  it.each([
+    ['a build covered the import already', { covered: hours(3) }],
+    ['the last country arrived just now', { newest: hours(1) }],
+    ['a country is still loading', { importing: true }],
+    ['there is no OSM data', { newest: null }],
+  ])('does nothing while %s', async (_case, state) => {
+    Object.assign(store, state)
+    expect(await check()).toBe(false)
+    expect(runTask).not.toHaveBeenCalled()
   })
 })

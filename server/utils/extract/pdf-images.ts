@@ -156,18 +156,20 @@ async function renderImageCluster(
 ): Promise<Buffer> {
   const outputPrefix = join(workDir, `cluster-${cluster.page}-${cluster.num}-${idx}`)
   const outputPath = `${outputPrefix}.${format}`
+  const dpi = cluster.dpi ?? Number(PDF_LAYOUT_RENDER_DPI)
+  const scale = dpi / Number(PDF_LAYOUT_RENDER_DPI)
   try {
     await exec(
       'pdftoppm',
       [
         ...(format === 'jpg' ? ['-jpeg', '-jpegopt', 'quality=85'] : []),
-        '-r', PDF_LAYOUT_RENDER_DPI,
+        '-r', String(dpi),
         '-f', String(cluster.page), '-l', String(cluster.page),
         '-singlefile',
-        '-x', String(Math.floor(cluster.left)),
-        '-y', String(Math.floor(cluster.top)),
-        '-W', String(Math.ceil(cluster.width)),
-        '-H', String(Math.ceil(cluster.height)),
+        '-x', String(Math.floor(cluster.left * scale)),
+        '-y', String(Math.floor(cluster.top * scale)),
+        '-W', String(Math.round(cluster.width * scale)),
+        '-H', String(Math.round(cluster.height * scale)),
         inputPath, outputPrefix,
       ],
       { timeout: 30_000, maxBuffer: 20 * 1024 * 1024 },
@@ -176,6 +178,38 @@ async function renderImageCluster(
   } catch (err) {
     throw new Error(`PDF image cluster render failed: ${execErrorMessage(err)}`)
   }
+}
+
+/** A large raster placed very small would otherwise render a huge page. */
+const MAX_TURNED_DPI = 600
+
+const isSameShape = (a: number, b: number) => Math.abs(a / b - 1) < 0.05
+
+/** The crop that shows each turned raster the way its page does, at the raster's
+ *  own resolution: the stored raster lies on its side or stands on its head. */
+function turnedCrops(
+  layout: readonly PdfImagePageLayout[],
+  images: readonly PdfImageInfo[],
+): Map<string, PdfImageCluster> {
+  const placed = new Map(layout.flatMap((page) => page.images)
+    .filter((i) => i.num != null)
+    .map((i) => [imageKey(i.page, i.num!), i]))
+  const crops = new Map<string, PdfImageCluster>()
+  for (const { page, num, width, height } of images) {
+    const key = imageKey(page, num)
+    const at = placed.get(key)
+    if (!at) continue
+    // Turned and mirrored in one shows with positive extents, only swapped.
+    const swapped = isSameShape(at.width / at.height, height / width) && !isSameShape(width / height, 1)
+    if (!at.turned && !swapped) continue
+    // Any other shape is not this raster's placement.
+    if (!swapped && !isSameShape(at.width / at.height, width / height) && !isSameShape(at.width / at.height, height / width)) continue
+    const native = Number(PDF_LAYOUT_RENDER_DPI) * Math.max(width, height) / Math.max(at.width, at.height)
+    const dpi = Math.round(Math.min(native, MAX_TURNED_DPI))
+    const { left, top } = at
+    crops.set(key, { page, num, left, top, width: at.width, height: at.height, imageKeys: [key], sliced: false, dpi })
+  }
+  return crops
 }
 
 /** Share of the page from which a raster counts as the page itself. */
@@ -321,6 +355,7 @@ export async function extractPdfPhotos(
       fileByPageNum.set(`${Number(m[1])}:${Number(m[2])}`, f)
     }
 
+    const turned = turnedCrops(layout, individualWanted)
     // Landscape first: camera-shot property photos are almost always
     // landscape, while portrait images in Gutachten are usually data sheets,
     // floor plans, or geoport maps. This puts the most photo-like image at
@@ -334,14 +369,12 @@ export async function extractPdfPhotos(
         width: cluster.width,
         height: cluster.height,
       })),
-      ...individualWanted.filter((i) => !rejects.has(imageKey(i.page, i.num))).map((info) => ({
-        kind: 'image' as const,
-        info,
-        page: info.page,
-        num: info.num,
-        width: info.width,
-        height: info.height,
-      })),
+      ...individualWanted.filter((i) => !rejects.has(imageKey(i.page, i.num))).map((info) => {
+        const crop = turned.get(imageKey(info.page, info.num))
+        const { page, num } = info
+        const { width, height } = crop ?? info
+        return { kind: 'image' as const, crop, page, num, width, height }
+      }),
     ].sort((a, b) => {
       const aLandscape = a.width >= a.height ? 0 : 1
       const bLandscape = b.width >= b.height ? 0 : 1
@@ -357,12 +390,15 @@ export async function extractPdfPhotos(
     const textPages = new Set<string>()
     const seenHashes = new Set<string>()
     let clusterIndex = 0
+    // Renders of one raster differ by rounding, so repeats are told by it.
+    const turnedRasters = new Set<string>()
     for (const entry of sorted) {
       // Stop reading/rendering once enough distinct photos are buffered, or
       // enough pictures have been looked at.
       if (seenHashes.size >= maxPhotos || checked.size >= MAX_CHECKED_PICTURES) break
       let file = `cluster-${entry.page}-${entry.num}.jpg`
       let bytes: Buffer
+      let rendered = entry.kind === 'cluster' ? entry.cluster : undefined
       if (entry.kind === 'cluster') {
         bytes = await renderImageCluster(inputPath, workDir, entry.cluster, clusterIndex++)
       } else {
@@ -370,11 +406,24 @@ export async function extractPdfPhotos(
         if (!extracted) continue
         file = extracted
         bytes = await readFile(join(workDir, file))
+        if (entry.crop) {
+          const stored = imageContentHash(bytes)
+          if (turnedRasters.has(stored)) continue
+          turnedRasters.add(stored)
+          // A picture that cannot be rendered is kept as stored.
+          const upright = await renderImageCluster(inputPath, workDir, entry.crop, clusterIndex++)
+            .catch((err) => { console.warn(`[extract/pdf-images] ${execErrorMessage(err).slice(0, 200)}`) })
+          if (upright) {
+            bytes = upright
+            file = `cluster-${entry.page}-${entry.num}.jpg`
+            rendered = entry.crop
+          }
+        }
       }
       const hash = imageContentHash(bytes)
       // Rendered clusters lie in the work dir under another name.
       const path = join(workDir, file)
-      if (entry.kind === 'cluster') await writeFile(path, bytes)
+      if (rendered) await writeFile(path, bytes)
       // A repeat adds nothing, and one whose recognition failed would run it again.
       if (checked.has(hash)) continue
       checked.add(hash)
@@ -389,7 +438,7 @@ export async function extractPdfPhotos(
         file, bytes, hash,
         page: entry.page,
         num: entry.num,
-        cluster: entry.kind === 'cluster' ? entry.cluster : undefined,
+        cluster: rendered,
       })
     }
     if (checked.size >= MAX_CHECKED_PICTURES && seenHashes.size < maxPhotos) {

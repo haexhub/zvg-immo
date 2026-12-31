@@ -350,11 +350,13 @@ export default defineNuxtConfig({
       // against the current, complete geo_features epoch.  The task's
       // candidate query is incremental; keeping the epoch stable means a
       // normal run touches only newly changed auctions, never every listing.
-      // A full geo_features rebuild is deliberately *not* scheduled: it scans
-      // tens of millions of OSM rows and invalidates every metrics row. Run
-      // the explicit /settings geo-metrics rebuild chain only after an OSM
-      // import has actually changed the source data.
+      // A full geo_features rebuild scans tens of millions of OSM rows and
+      // invalidates every metrics row, so it has no schedule of its own: see
+      // geo-rebuild-check below.
       '0 5 * * *': ['build-auction-geo-metrics'],
+      // Hourly: start the /settings geo-metrics rebuild chain once an OSM
+      // import has changed the source data.
+      '40 * * * *': ['geo-rebuild-check'],
       // Daily, offset 30 min from build-auction-geo-metrics: rebuild the
       // search-map tourism-intensity grid (server/tasks/build-tourism-grid.ts)
       // from geo_features. Cheap enough to run unconditionally every day

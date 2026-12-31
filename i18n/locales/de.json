@@ -448,7 +448,7 @@
     },
     "geoMetrics": {
       "title": "Umgebungsfilter-Berechnung",
-      "description": "Berechnet pro Auktion die Entfernungen zu Meer, See, Fluss, Berg, Flughafen und Ski. Die Umgebungsfilter der Suche lesen nur diese Werte. Neue und verschobene Auktionen werden täglich ergänzt. Der vollständige Aufbau startet nur hier und ist nach einem OSM-Reimport nötig.",
+      "description": "Berechnet pro Auktion die Entfernungen zu Meer, See, Fluss, Berg, Flughafen und Ski. Die Umgebungsfilter der Suche lesen nur diese Werte. Neue und verschobene Auktionen werden täglich ergänzt. Der vollständige Aufbau startet nach einem OSM-Import von selbst, hier lässt er sich auch von Hand starten.",
       "loadError": "Status konnte nicht geladen werden.",
       "rebuildError": "Neuberechnung fehlgeschlagen.",
       "refresh": "Status aktualisieren",
