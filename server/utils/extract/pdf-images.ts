@@ -125,7 +125,9 @@ async function readImageLayout(
 ): Promise<PdfImagePageLayout[]> {
   const outputPrefix = join(workDir, 'layout')
   try {
-    await exec('pdftohtml', ['-xml', '-hidden', '-noroundcoord', '-zoom', String(PDF_LAYOUT_ZOOM), inputPath, outputPrefix], {
+    // -nodrm: a copy restriction would leave the layout empty, and turned or
+    // page-sized pictures would go unrecognised. pdfimages reads them anyway.
+    await exec('pdftohtml', ['-nodrm', '-xml', '-hidden', '-noroundcoord', '-zoom', String(PDF_LAYOUT_ZOOM), inputPath, outputPrefix], {
       timeout: 30_000,
       maxBuffer: 10 * 1024 * 1024,
     })

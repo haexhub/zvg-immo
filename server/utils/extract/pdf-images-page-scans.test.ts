@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,12 +34,50 @@ function pixels({ width, height, sheet, colour }: Picture, seed: number): Buffer
   return out
 }
 
+const PASSWORD_PAD = Buffer.from('28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a', 'hex')
+const md5 = (...parts: Buffer[]) => createHash('md5').update(Buffer.concat(parts)).digest()
+
+/** RC4, written out because current OpenSSL no longer offers it. */
+function rc4(key: Buffer, data: Buffer): Buffer {
+  const s = Array.from({ length: 256 }, (_, i) => i)
+  for (let i = 0, j = 0; i < 256; i++) {
+    j = (j + s[i]! + key[i % key.length]!) & 255
+    ;[s[i], s[j]] = [s[j]!, s[i]!]
+  }
+  const out = Buffer.from(data)
+  for (let n = 0, i = 0, j = 0; n < out.length; n++) {
+    i = (i + 1) & 255
+    j = (j + s[i]!) & 255
+    ;[s[i], s[j]] = [s[j]!, s[i]!]
+    out[n]! ^= s[(s[i]! + s[j]!) & 255]!
+  }
+  return out
+}
+
+/** The standard handler's oldest form, with an empty password: opens for
+ *  anyone, but forbids copying. */
+function noCopyEncryption() {
+  const owner = Buffer.alloc(32, 1)
+  const permissions = Buffer.alloc(4)
+  permissions.writeInt32LE(-60)
+  const fileId = Buffer.alloc(16, 2)
+  const key = md5(PASSWORD_PAD, owner, permissions, fileId).subarray(0, 5)
+  return {
+    stream: (object: number, data: Buffer) =>
+      rc4(md5(key, Buffer.from([object & 255, object >> 8, 0, 0, 0])).subarray(0, 10), data),
+    dictionary: `<< /Filter /Standard /V 1 /R 2 /P -60 /O <${owner.toString('hex')}> /U <${rc4(key, PASSWORD_PAD).toString('hex')}> >>`,
+    fileId: `[<${fileId.toString('hex')}> <${fileId.toString('hex')}>]`,
+  }
+}
+
 /** A PDF with one 600 x 800 pt page per entry, each placing its pictures. */
-function pdfWith(pages: Picture[][], cropBox?: string): Buffer {
+function pdfWith(pages: Picture[][], cropBox?: string, noCopy = false): Buffer {
+  const encryption = noCopy ? noCopyEncryption() : undefined
   const objects: Buffer[] = []
   const add = (body: string, stream?: Buffer) => {
     const parts = [Buffer.from(`${objects.length + 1} 0 obj\n${body}\n`)]
-    if (stream) parts.push(Buffer.from('stream\n'), stream, Buffer.from('\nendstream\n'))
+    const stored = stream && (encryption ? encryption.stream(objects.length + 1, stream) : stream)
+    if (stored) parts.push(Buffer.from('stream\n'), stored, Buffer.from('\nendstream\n'))
     parts.push(Buffer.from('endobj\n'))
     objects.push(Buffer.concat(parts))
     return objects.length
@@ -86,6 +125,7 @@ function pdfWith(pages: Picture[][], cropBox?: string): Buffer {
   objects[1] = Buffer.from(
     `2 0 obj\n<< /Type /Pages /Count ${kids.length} /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] >>\nendobj\n`,
   )
+  const encrypt = encryption ? add(encryption.dictionary) : undefined
   const chunks = [Buffer.from('%PDF-1.4\n')]
   const offsets: number[] = []
   let offset = chunks[0]!.length
@@ -97,7 +137,7 @@ function pdfWith(pages: Picture[][], cropBox?: string): Buffer {
   const xref = offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')
   chunks.push(Buffer.from(
     `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${xref}` +
-    `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${offset}\n%%EOF`,
+    `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R ${encrypt ? `/Encrypt ${encrypt} 0 R /ID ${encryption!.fileId} ` : ''}>>\nstartxref\n${offset}\n%%EOF`,
   ))
   return Buffer.concat(chunks)
 }
@@ -137,10 +177,10 @@ describe('extractPdfPhotos with pictures the page turns', () => {
   }
 
   // A landscape raster of 900 x 600, shown on a page other than the first.
-  async function shown(matrix: string, cropBox?: string): Promise<{ name: string; size: [number, number] }> {
+  async function shown(matrix: string, cropBox?: string, noCopy = false): Promise<{ name: string; size: [number, number] }> {
     const cover: Picture = { width: 800, height: 600, sheet: false, box: [100, 100, 400, 300] }
     const turned: Picture = { width: 900, height: 600, sheet: false, box: [0, 0, 0, 0], matrix }
-    vi.mocked(fetchPdfBuffer).mockResolvedValue(pdfWith([[cover], [turned]], cropBox))
+    vi.mocked(fetchPdfBuffer).mockResolvedValue(pdfWith([[cover], [turned]], cropBox, noCopy))
     destDir = await mkdtemp(join(tmpdir(), 'zvg-turned-'))
     const names = await extractPdfPhotos('/test.pdf', { destDir })
     const name = names.find((n) => n.endsWith('.jpg'))!
@@ -152,6 +192,12 @@ describe('extractPdfPhotos with pictures the page turns', () => {
 
     expect(Math.abs(width - 600)).toBeLessThanOrEqual(2)
     expect(Math.abs(height - 900)).toBeLessThanOrEqual(2)
+  })
+
+  it('turns the pictures of a document that forbids copying', async () => {
+    const { size: [width, height] } = await shown('0 450 -300 0 450 100', undefined, true)
+
+    expect(height).toBeGreaterThan(width)
   })
 
   it('cuts the same picture from a page with a crop box', async () => {
