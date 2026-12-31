@@ -35,23 +35,35 @@ export function parseZaporiResult(
   announcement: Announcement | undefined,
   entries: PastAuction[],
   now = new Date(),
+  /** The announcement list leaves withdrawn ones out; asked singly, they say so. */
+  withdrawn = false,
 ): FetchedResult {
   const fail = (reason: string) => new Error(`zapori.mjs.bg result: ${reason}`)
   const final = (outcome: 'awarded' | 'no_bid' | 'cancelled', price: number | null = null) =>
     ({ state: 'final', outcome, price, currency: 'EUR', rental: false }) as const
   const running = (end: string) => Date.parse(end) > now.getTime()
 
-  if (!announcement) throw fail('announcement not listed')
+  // Thrown rather than 'pending': looks during the bidding, which takes about a
+  // week from the stored start date, must not use up the tries.
+  const stillRunning = () => fail('bidding still running')
+
+  if (!announcement) {
+    // A withdrawn announcement can still have an auction that ran to a price.
+    if (withdrawn && !entries.some((e) => typeof e.endPrice === 'number')) return final('cancelled')
+    throw fail('announcement not listed')
+  }
   if (announcement.cancelled) return final('cancelled')
   const [entry] = entries
   if (!entry) {
-    if (running(announcement.auctionEndDate)) return { state: 'pending' }
+    if (running(announcement.auctionEndDate)) throw stillRunning()
     throw fail('not among the past auctions')
   }
   if (entries.length > 1) throw fail(`${entries.length} auctions for one announcement`)
   if (entry.cancelled) return final('cancelled')
   if (entry.techProblem) throw fail('stopped by a technical problem')
-  if (running(entry.endDate)) return { state: 'pending' }
+  if (running(entry.endDate)) throw stillRunning()
+  // Bidding can only be extended, so an earlier end belongs to an earlier date.
+  if (Date.parse(entry.endDate) < Date.parse(announcement.auctionEndDate)) throw fail('auction of an earlier date')
   if (!entry.completed) throw fail('past but not completed')
   if (entry.currency !== 'EUR') throw fail(`unexpected currency ${entry.currency}`)
 
@@ -109,5 +121,9 @@ export async function fetchResult({ externalId }: Pick<ResultRef, 'externalId'>)
   if (!cached || Date.now() - cached.at >= LISTS_TTL_MS) cached = { at: Date.now(), lists: loadLists() }
   const { announcements, past } = await cached.lists
   const id = Number(externalId)
-  return parseZaporiResult(announcements.get(id), past.get(id) ?? [])
+  const announcement = announcements.get(id)
+  // Only the flag is read: the single answer counts no registrations.
+  const withdrawn = !announcement
+    && ((await getJson(`${ANNOUNCEMENTS_URL}/${id}`)) as { cancelled?: unknown }).cancelled === true
+  return parseZaporiResult(announcement, past.get(id) ?? [], new Date(), withdrawn)
 }

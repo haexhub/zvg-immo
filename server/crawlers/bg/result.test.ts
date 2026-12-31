@@ -30,14 +30,21 @@ describe('parseZaporiResult', () => {
     expect(parse(announcement({ registrationsCount: 2 }), [entry(unpriced)])).toEqual({ state: 'pending' })
   })
 
-  it('reports a withdrawn announcement as cancelled', () => {
-    expect(parse(announcement({ cancelled: true }), [])).toEqual(final('cancelled', null))
+  it('reports a withdrawn announcement that is no longer listed as cancelled', () => {
+    expect(parseZaporiResult(undefined, [], NOW, true)).toEqual(final('cancelled', null))
+    expect(parseZaporiResult(undefined, [entry(unpriced)], NOW, true)).toEqual(final('cancelled', null))
+    // Withdrawn later, but the auction had ended with a price.
+    expect(() => parseZaporiResult(undefined, [entry()], NOW, true)).toThrow('not listed')
   })
 
-  it('waits while bidding is not over', () => {
+  it('does not count a look while bidding is not over', () => {
     const end = '2027-01-02T15:00:00Z'
-    expect(parse(announcement({ auctionEndDate: end }), [])).toEqual({ state: 'pending' })
-    expect(parse(announcement(), [entry({ ...unpriced, endDate: end })])).toEqual({ state: 'pending' })
+    expect(() => parse(announcement({ auctionEndDate: end }), [])).toThrow('still running')
+    expect(() => parse(announcement(), [entry({ ...unpriced, endDate: end })])).toThrow('still running')
+  })
+
+  it('rejects the auction of an earlier date', () => {
+    expect(() => parse(announcement({ auctionEndDate: '2027-02-01T15:00:00Z' }), [entry()])).toThrow('earlier date')
   })
 
   it('throws on anything it does not understand', () => {
@@ -77,6 +84,14 @@ describe('fetchResult', () => {
     await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 700))
     await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 700))
     expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks an unlisted announcement singly whether it was withdrawn', async () => {
+    const fetch = vi.fn((url: string) => Promise.resolve(Response.json(
+      url.includes('/auctions/list') ? { totalCount: 0, items: [] } : url.endsWith('/3626') ? { cancelled: true } : [],
+    )))
+    vi.stubGlobal('fetch', fetch)
+    await expect(fetchResult(ref)).resolves.toEqual(final('cancelled', null))
   })
 
   it('throws on a cut-off list', async () => {
