@@ -52,23 +52,25 @@ afterEach(() => {
 describe('nextStep', () => {
   it.each([[1, 6], [2, 24], [3, 72], [4, 168], [5, 336]])('rechecks pending try %i after %i h', (attempts, hours) => {
     expect(nextStep(pending, attempts, NOW)).toEqual({
-      outcome: null, price: null, currency: null, rental: false, inclExtras: false,
+      outcome: null, price: null, currency: null, rental: false, inclExtras: false, provisional: false,
       nextCheckAt: new Date(NOW.getTime() + hours * 3_600_000),
     })
   })
 
-  it('waits as long as the source says, however many tries it took', () => {
+  it('shows a provisional result now and looks again when the source says', () => {
     const recheckAt = new Date('2027-01-27T00:00:00.000Z')
-    expect(nextStep({ state: 'pending', recheckAt }, 9, NOW)).toMatchObject({ outcome: null, nextCheckAt: recheckAt })
+    expect(nextStep({ ...sold, recheckAt } as FetchedResult, 9, NOW))
+      .toMatchObject({ outcome: 'sold', price: 2340.5, provisional: true, nextCheckAt: recheckAt })
+    expect(nextStep(sold, 1, NOW)).toMatchObject({ provisional: false, nextCheckAt: null })
   })
 
   it('gives up as unknown on the sixth pending try', () => {
-    expect(nextStep(pending, 6, NOW)).toEqual({ outcome: 'unknown', price: null, currency: null, rental: false, inclExtras: false, nextCheckAt: null })
+    expect(nextStep(pending, 6, NOW)).toEqual({ outcome: 'unknown', price: null, currency: null, rental: false, inclExtras: false, provisional: false, nextCheckAt: null })
   })
 
   it('keeps a final result and schedules nothing', () => {
     expect(nextStep({ ...sold, rental: true }, 1, NOW))
-      .toEqual({ outcome: 'sold', price: 2340.5, currency: 'EUR', rental: true, inclExtras: false, nextCheckAt: null })
+      .toEqual({ outcome: 'sold', price: 2340.5, currency: 'EUR', rental: true, inclExtras: false, provisional: false, nextCheckAt: null })
   })
 })
 
@@ -84,7 +86,7 @@ describe('runResults', () => {
     expect(writes).toHaveLength(1)
     // The trailing literal resets the consecutive failures.
     expect(writes[0]!.sql).toContain('failures = 0')
-    expect(writes[0]!.params).toEqual(['lt-x', '1', 'sold', 2340.5, 'EUR', false, false, 3, NOW, null])
+    expect(writes[0]!.params).toEqual(['lt-x', '1', 'sold', 2340.5, 'EUR', false, false, 3, NOW, null, false])
   })
 
   it('counts a pending try and schedules the next one', async () => {
@@ -93,7 +95,7 @@ describe('runResults', () => {
 
     await run()
 
-    expect(writes[0]!.params).toEqual(['lt-x', '1', null, null, null, false, false, 1, NOW, new Date('2026-12-30T18:00:00.000Z')])
+    expect(writes[0]!.params).toEqual(['lt-x', '1', null, null, null, false, false, 1, NOW, new Date('2026-12-30T18:00:00.000Z'), false])
   })
 
   it('pushes a failed fetch back a day without a try or an outcome, and goes on', async () => {
@@ -126,7 +128,7 @@ describe('runResults', () => {
 
     await run()
 
-    expect(writes[0]!.sql).not.toContain('outcome')
+    expect(writes[0]!.sql).not.toContain('outcome = ')
     expect(writes[0]!.params).toEqual(['lt-x', 'gone', failures + 1, NOW, nextCheckAt])
   })
 
@@ -198,6 +200,59 @@ describe('runResults', () => {
   it('does nothing without a database', async () => {
     vi.mocked(getPool).mockReturnValue(null)
     await expect(run()).resolves.toEqual({ result: { checked: 0, failed: 0 } })
+  })
+})
+
+describe('runResults on a provisional row', () => {
+  const provisional = { ...candidate('p', 1), provisional: true }
+
+  it('keeps the shown result when the source states nothing new, and only reschedules', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => pending })
+    rows['lt-x'] = [provisional]
+
+    await run()
+
+    expect(writes).toHaveLength(1)
+    expect(writes[0]!.sql).not.toMatch(/outcome|price|provisional|checked_at/)
+    expect(writes[0]!.params).toEqual(['lt-x', 'p', 2, new Date(NOW.getTime() + 24 * 3_600_000)])
+  })
+
+  it('stops asking after the last try, still without touching the result', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => pending })
+    rows['lt-x'] = [{ ...provisional, attempts: 5 }]
+
+    await run()
+
+    expect(writes[0]!.sql).not.toContain('outcome')
+    expect(writes[0]!.params).toEqual(['lt-x', 'p', 6, null])
+  })
+
+  it('replaces it with a new result', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => sold })
+    rows['lt-x'] = [provisional]
+
+    await run()
+
+    expect(writes[0]!.sql).toContain('provisional = EXCLUDED.provisional')
+    expect(writes[0]!.params).toContain('sold')
+  })
+
+  it('keeps the date of the result when a fetch fails, so it is neither lost nor made newer', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => { throw new Error('HTTP 410') } })
+    rows['lt-x'] = [provisional]
+
+    await run()
+
+    expect(writes[0]!.sql).not.toMatch(/(outcome|price|provisional) = /)
+    expect(writes[0]!.sql).toContain('checked_at = CASE WHEN auction_results.outcome IS NULL THEN EXCLUDED.checked_at ELSE auction_results.checked_at END')
+  })
+
+  it('does not count a result from before a new date as one to keep', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => pending })
+
+    await run()
+
+    expect(query.mock.calls[0]![0]).toContain('WHEN a.auction_date_iso > r.checked_at THEN false ELSE r.provisional')
   })
 })
 

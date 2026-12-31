@@ -6,6 +6,11 @@ export function resultLabelKey(outcome: AuctionOutcome, rental: boolean): string
   return `objektDetail.result.${outcome}${suffix}`
 }
 
+/** What may still change about a provisional result. */
+export function provisionalNoteKey(outcome: AuctionOutcome): string {
+  return `objektDetail.result.${outcome === 'no_bid_hearing' ? 'provisionalOffers' : 'provisionalBid'}`
+}
+
 // Crawlers drop the cents of starting prices: below this, one euro is more
 // than a percent.
 const MIN_COMPARABLE_START = 100

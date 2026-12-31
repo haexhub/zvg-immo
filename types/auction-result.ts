@@ -1,9 +1,10 @@
-export type AuctionOutcome = 'sold' | 'awarded' | 'bid_not_sold' | 'not_sold' | 'no_bid' | 'cancelled' | 'unknown'
+export type AuctionOutcome = 'sold' | 'awarded' | 'bid_not_sold' | 'not_sold' | 'no_bid' | 'no_bid_hearing' | 'cancelled' | 'unknown'
 
 export type FetchedResult =
-  /** recheckAt: the source says when it will know more. */
-  | { state: 'pending'; recheckAt?: Date }
-  | { state: 'final'; outcome: Exclude<AuctionOutcome, 'unknown'>; price: number | null; currency: string; rental: boolean; inclExtras?: boolean }
+  | { state: 'pending' }
+  | { state: 'final'; outcome: Exclude<AuctionOutcome, 'unknown'>; price: number | null; currency: string; rental: boolean; inclExtras?: boolean
+    /** Provisional: shown now, but the source says it may still change until then. */
+    recheckAt?: Date }
 
 export interface AuctionResult {
   outcome: AuctionOutcome
@@ -14,4 +15,6 @@ export interface AuctionResult {
   /** The price includes VAT or extra charges, the starting price does not. */
   inclExtras: boolean
   checkedAt: string
+  /** May still change: a higher offer or written offers were possible at checkedAt. */
+  provisional: boolean
 }

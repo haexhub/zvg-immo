@@ -23,22 +23,23 @@ describe('parseAtNotice', () => {
     expect(parseAtNotice(notice('Zuschlag nach Überbot - Top 1', meistbot('51.252,00')), NOW).result).toEqual(final('awarded', 51_252))
   })
 
-  it('waits while a higher offer can still be made', () => {
+  it('gives the amount as provisional while a higher offer can still be made', () => {
     const open = notice('Zuschlag mit Überbot - Top 1', meistbot('170.000,00'), { published: '10.12.2026' })
-    expect(parseAtNotice(open, NOW).result).toEqual({ state: 'pending', recheckAt: new Date('2027-01-01T00:00:00Z') })
+    expect(parseAtNotice(open, NOW).result).toEqual({ ...final('awarded', 170_000), recheckAt: new Date('2027-01-01T00:00:00Z') })
     expect(parseAtNotice(open, new Date('2027-01-01T00:00:00Z')).result).toEqual(final('awarded', 170_000))
   })
 
   const offers = (body: string) => notice('Schriftliche Anbote - Haus', `wurde beim Versteigerungstermin kein Bietanbot abgegeben. ${body}`)
   const round = offers('Eine Frist, die am 15.1.2027 endet. Die Kuverts werden in einer Tagsatzung am 3.03.2027 09:30 geöffnet.')
 
-  it('is not final while written offers can still win the lot', () => {
-    expect(parseAtNotice(round, NOW).result).toEqual({ state: 'pending', recheckAt: new Date('2027-03-17T00:00:00Z') })
+  it('says at once that nobody bid at the hearing, provisionally while written offers can come', () => {
+    expect(parseAtNotice(round, NOW).result).toEqual({ ...final('no_bid_hearing', null), recheckAt: new Date('2027-03-17T00:00:00Z') })
   })
 
-  it('never reads "no bid" from it: the round after may end with or without an offer', () => {
-    expect(parseAtNotice(round, new Date('2027-03-17T00:00:00Z')).result).toEqual({ state: 'pending' })
+  it('keeps it to the hearing once the round is over: it may have ended with or without an offer', () => {
+    expect(parseAtNotice(round, new Date('2027-03-17T00:00:00Z')).result).toEqual(final('no_bid_hearing', null))
     expect(() => parseAtNotice(offers(''), NOW)).toThrow('no date')
+    expect(() => parseAtNotice(notice('Schriftliche Anbote - Haus', 'Frist, die am 1.10.2026 endet.'), NOW)).toThrow('no bid')
   })
 
   it('reports a dropped date as cancelled and an announced one as open', () => {
@@ -65,6 +66,7 @@ describe('fetchResult', () => {
     day: '2026-12-09', region: 'Wien', authority: 'BG Test', caseNumber: '001 4 E 9/26h',
     title: 'Top 1', address: 'Teststraße 1, 1130 Wien', description: 'Grundbuch: 01215 Testdorf, EZ 230',
   }
+  const pastRound = 'wurde beim Versteigerungstermin kein Bietanbot abgegeben. Frist, die am 01.10.2026 endet.'
   const row = (id: string, status: string, title = 'Top 1', plz = '1130') => `<tr><td></td>
     <td data-sort=""><a href="alldoc/${id}!OpenDocument">${status}</a></td><td>${plz} Wien Teststraße 1<br>Wohnung</td><td>${title}</td></tr>`
   const list = (...rows: string[]) => `<p id="treffer">${rows.length}</p><table class="table"><tbody>${rows.join('')}</tbody></table>`
@@ -103,11 +105,22 @@ describe('fetchResult', () => {
 
   it('takes the award that followed written offers', async () => {
     portal({
-      orig: notice('Schriftliche Anbote - Top 1', 'Frist, die am 01.10.2026 endet.'),
+      orig: notice('Schriftliche Anbote - Top 1', pastRound),
       search: list(row('aaa1', 'Zuschlag ohne Überbot')),
       aaa1: without,
     })
     await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 330_000.5))
+  })
+
+  it('settles on "no bid at the hearing" when no award followed the round', async () => {
+    portal({ orig: notice('Schriftliche Anbote - Top 1', pastRound), search: list() })
+    await expect(fetchResult(ref)).resolves.toEqual(final('no_bid_hearing', null))
+  })
+
+  it('does not search for an award while the round is open', async () => {
+    const fetch = portal({ orig: notice('Schriftliche Anbote - Top 1', 'wurde beim Versteigerungstermin kein Bietanbot abgegeben. Frist, die am 1.10.2099 endet.') })
+    await expect(fetchResult(ref)).resolves.toMatchObject({ outcome: 'no_bid_hearing', recheckAt: expect.any(Date) })
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('prefers the award after a higher offer', async () => {

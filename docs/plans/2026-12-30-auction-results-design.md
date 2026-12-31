@@ -14,12 +14,17 @@ Gibt die Quelle das nicht her, steht „Ergebnis nicht veröffentlicht“.
 | `awarded` | Zuschlag, Verkauf noch nicht bestätigt | „Zuschlag: …“ |
 | `bid_not_sold` | geboten, nicht verkauft | „Höchstgebot …, nicht verkauft“ |
 | `not_sold` | nicht verkauft, über Gebote sagt die Quelle nichts | „Nicht verkauft“ |
+| `no_bid_hearing` | im Termin kein Gebot; über schriftliche Angebote danach sagt die Quelle nichts | „Im Termin kein Gebot“ |
 | `no_bid` | belegt ohne Gebot | „Niemand hat geboten“ |
 | `cancelled` | abgebrochen oder abgesagt | „Auktion abgebrochen“ |
 | `unknown` | Quelle nennt nach allen Versuchen nichts | „Ergebnis nicht veröffentlicht“ |
 
 Ein leeres Feld ist nie `no_bid`. Ein Zuschlag kann nachträglich entfallen (Käufer zahlt
 nicht; in Frankreich Nachgebot binnen 10 Tagen), deshalb die Trennung `awarded`/`sold`.
+
+Kann sich ein Ergebnis nach Angabe der Quelle noch ändern (Überbot, schriftliche Anbote),
+wird es sofort als vorläufig gezeigt und später erneut geprüft. Schlägt diese Prüfung fehl
+oder nennt die Quelle nichts Neues, bleibt das gezeigte Ergebnis mit seinem Stand.
 
 ## Vermietungen
 

@@ -12,10 +12,10 @@ const stored = (rows: unknown[]) => {
 
 describe('readAuctionResult', () => {
   it('returns the stored outcome with a numeric price', async () => {
-    const query = stored([{ outcome: 'sold', price: '2340.50', currency: 'EUR', rental: false, incl_extras: true, checked_at: new Date('2026-12-30T12:00:00Z') }])
+    const query = stored([{ outcome: 'sold', price: '2340.50', currency: 'EUR', rental: false, incl_extras: true, provisional: true, checked_at: new Date('2026-12-30T12:00:00Z') }])
 
     await expect(readAuctionResult('lt-x', '1')).resolves.toEqual({
-      outcome: 'sold', price: 2340.5, currency: 'EUR', rental: false, inclExtras: true, checkedAt: '2026-12-30T12:00:00.000Z',
+      outcome: 'sold', price: 2340.5, currency: 'EUR', rental: false, inclExtras: true, provisional: true, checkedAt: '2026-12-30T12:00:00.000Z',
     })
     // Rows still open, or only postponed after a failed fetch, are no result.
     expect(query.mock.calls[0]![0]).toContain('outcome IS NOT NULL')

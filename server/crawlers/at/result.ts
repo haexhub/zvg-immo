@@ -50,12 +50,16 @@ export function parseAtNotice(html: string, now = new Date()): Notice {
   if (heading.startsWith('Schriftliche Anbote')) {
     // Nobody bid at the auction, but written offers may still win the lot, and
     // the notice stays as it is whether or not one comes in. So never 'no_bid'.
+    // Said at once: the notice can be gone by the time the round is over.
+    if (!/beim Versteigerungstermin kein Bietanbot abgegeben/.test(text)) {
+      throw new Error('edikte.justiz.gv.at result: written offers without the statement that there was no bid')
+    }
     const DATE = String.raw`(\d{1,2}\.\d{1,2}\.\d{4})`
     const opening = text.match(new RegExp(`Tagsatzung am ${DATE}`))?.[1]
       ?? text.match(new RegExp(`die am ${DATE} endet`))?.[1]
     const recheckAt = daysAfter(opening, OFFER_DECISION_DAYS)
     if (!recheckAt) throw new Error('edikte.justiz.gv.at result: written offers with no date')
-    return notice(now < recheckAt ? { state: 'pending', recheckAt } : { state: 'pending' })
+    return notice({ ...final, outcome: 'no_bid_hearing', price: null, ...(now < recheckAt && { recheckAt }) })
   }
   if (!heading.startsWith('Zuschlag')) return notice({ state: 'pending' })
 
@@ -66,7 +70,7 @@ export function parseAtNotice(html: string, now = new Date()): Notice {
     const published = text.match(/Bekannt gemacht am:? ?(\d{2}\.\d{2}\.\d{4})/)?.[1]
     const recheckAt = daysAfter(published, OVERBID_DAYS)
     if (!recheckAt) throw new Error('edikte.justiz.gv.at result: no publication date')
-    if (now < recheckAt) return notice({ state: 'pending', recheckAt })
+    return notice({ ...final, outcome: 'awarded', price, ...(now < recheckAt && { recheckAt }) })
   }
   return notice({ ...final, outcome: 'awarded', price })
 }
@@ -122,9 +126,9 @@ async function findNotice({ externalId, detailUrl, day, region, authority, caseN
 
 export async function fetchResult(ref: ResultRef): Promise<FetchedResult> {
   const stored = await fetchPage(ref.detailUrl)
-  if (stored != null) {
-    const { result } = parseAtNotice(stored)
-    if (result.state === 'final' || result.recheckAt) return result
-  }
-  return (await findNotice(ref))?.result ?? { state: 'pending' }
+  const own = stored == null ? null : parseAtNotice(stored).result
+  // Once the round for written offers is over, an award may have followed.
+  const awardMayFollow = own?.state === 'final' && own.outcome === 'no_bid_hearing' && !own.recheckAt
+  if (own?.state === 'final' && !awardMayFollow) return own
+  return (await findNotice(ref))?.result ?? own ?? { state: 'pending' }
 }

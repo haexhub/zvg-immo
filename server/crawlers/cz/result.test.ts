@@ -24,9 +24,9 @@ describe('parseCzResult', () => {
 
   const award = { status: 'finished', current_price: 127334, result: { status: 'awarded_overbid' } }
 
-  it('waits while a higher offer (předražek) can still be filed', () => {
+  it('gives the hammer price as provisional while a higher offer (předražek) can still be filed', () => {
     expect(parse({ ...award, overbid_end_at: '2027-01-05T22:59:59.000+00:00' }))
-      .toEqual({ state: 'pending', recheckAt: new Date('2027-01-05T23:59:59.000Z') })
+      .toEqual({ ...final('awarded', 127334), recheckAt: new Date('2027-01-05T23:59:59.000Z') })
     expect(parse({ ...award, overbid_end_at: '2026-12-30T22:59:59.000+00:00' })).toEqual(final('awarded', 127334))
   })
 

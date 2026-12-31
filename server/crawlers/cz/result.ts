@@ -50,9 +50,6 @@ export function parseCzResult(html: string, hash: string, now = new Date()): Fet
   if (result !== 'awarded' && result !== 'awarded_overbid') {
     throw new Error(`portaldrazeb.cz result: unknown result "${result}"`)
   }
-  const overbidEnd = Date.parse(auction.overbid_end_at ?? '')
-  const recheckAt = new Date(overbidEnd + OVERBID_BUFFER_MS)
-  if (now < recheckAt) return { state: 'pending', recheckAt }
   // Never 'sold': an overbid (předražek) is filed with the bailiff, and the
   // portal keeps showing the hammer price. Only the bailiff's decision, filed
   // among the documents, tells that another price applies.
@@ -61,7 +58,8 @@ export function parseCzResult(html: string, hash: string, now = new Date()): Fet
   }
   if (auction.currency && auction.currency !== 'CZK') throw new Error('portaldrazeb.cz result: unexpected currency')
   if (!auction.current_price) throw new Error(`portaldrazeb.cz result: no price for ${hash}`)
-  return { ...final, outcome: 'awarded', price: auction.current_price }
+  const recheckAt = new Date(Date.parse(auction.overbid_end_at ?? '') + OVERBID_BUFFER_MS)
+  return { ...final, outcome: 'awarded', price: auction.current_price, ...(now < recheckAt && { recheckAt }) }
 }
 
 export async function fetchResult({ externalId, detailUrl }: { externalId: string; detailUrl: string }): Promise<FetchedResult> {
