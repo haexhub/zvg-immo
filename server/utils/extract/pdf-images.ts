@@ -125,6 +125,10 @@ export interface ExtractPhotosOptions {
 /** From this many text pages that are also half of all judged pictures, the PDF
  *  is a paper file, and its colourless rest is plans and forms. */
 const MIN_PAPER_FILE_PAGES = 5
+/** Each check is a text recognition of several seconds; appraisals with hundreds
+ *  of pictures held an enrich worker for an hour. Pictures beyond this many are
+ *  not looked at and not taken. */
+const MAX_CHECKED_PICTURES = 60
 
 async function readImageLayout(
   inputPath: string,
@@ -348,13 +352,15 @@ export async function extractPdfPhotos(
     const languages = ocrLanguages(opts.country)
     const withBytes: { file: string; bytes: Buffer; hash: string; page: number; num: number; cluster?: PdfImageCluster }[] = []
     // By hash: a page repeated within the PDF counts once.
+    const checked = new Set<string>()
     const judged = new Set<string>()
     const textPages = new Set<string>()
     const seenHashes = new Set<string>()
     let clusterIndex = 0
     for (const entry of sorted) {
-      // Stop reading/rendering once enough distinct photos are buffered.
-      if (seenHashes.size >= maxPhotos) break
+      // Stop reading/rendering once enough distinct photos are buffered, or
+      // enough pictures have been looked at.
+      if (seenHashes.size >= maxPhotos || checked.size >= MAX_CHECKED_PICTURES) break
       let file = `cluster-${entry.page}-${entry.num}.jpg`
       let bytes: Buffer
       if (entry.kind === 'cluster') {
@@ -369,6 +375,7 @@ export async function extractPdfPhotos(
       // Rendered clusters lie in the work dir under another name.
       const path = join(workDir, file)
       if (entry.kind === 'cluster') await writeFile(path, bytes)
+      checked.add(hash)
       const words = await countImageWords(path, languages, hash)
       if (words != null) judged.add(hash)
       if (words != null && words >= TEXT_PAGE_WORDS) {
