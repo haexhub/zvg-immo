@@ -75,4 +75,21 @@ describe('countImageWords', () => {
       await rm(dir, { recursive: true, force: true })
     }
   })
+
+  it('recognises a picture once when several auctions ask at the same time', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zvg-fake-tesseract-'))
+    const log = join(dir, 'log')
+    const bin = join(dir, 'tesseract')
+    await writeFile(bin, `#!/bin/sh\necho run >> ${log}\nsleep 0.2\n`)
+    await chmod(bin, 0o755)
+    vi.stubEnv('PATH', `${dir}${delimiter}${process.env.PATH}`)
+    try {
+      const found = await Promise.all([1, 2, 3, 4].map(() => countImageWords('x.jpg', 'eng', 'shared')))
+      expect(found).toEqual([0, 0, 0, 0])
+      expect(await readFile(log, 'utf8')).toBe('run\n')
+    } finally {
+      vi.unstubAllEnvs()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 })
