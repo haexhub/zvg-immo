@@ -3,7 +3,6 @@ import type { LocationContextEnhancer } from '~/server/tasks/external-enrichment
 import { maxOf } from '~/lib/array-math'
 import { EXTERNAL_DATA_SOURCES } from './sources'
 import { qualityVerdict } from './osm-location-quality'
-import { mergeNoiseObservations } from './location-context-merge'
 
 export interface EeaNoiseLayerConfig {
   source: LocationNoiseSource
@@ -42,15 +41,16 @@ export function createEeaEnvironmentalNoiseEnhancer(options: EeaEnvironmentalNoi
     sourceVersion: EEA_ENVIRONMENTAL_NOISE_SOURCE_VERSION,
     supports: (auction) => Number.isFinite(auction.lat) && Number.isFinite(auction.lng) && layers.length > 0,
     async enhance(auction, context, previous) {
-      const observations = await readNoiseObservations(
+      const { observations, failedLayers } = await readNoiseLayers(
         { lat: auction.lat!, lng: auction.lng! },
         layers,
         options,
       )
-      return applyEnvironmentalNoise(
-        context,
-        mergeNoiseObservations(observations, previous?.environment.reportedNoise),
-      )
+      const failed = new Set(failedLayers.map(layerKey))
+      const kept = (previous?.environment.reportedNoise ?? []).filter((observation) => failed.has(layerKey(observation)))
+      // Nothing answered and nothing to keep: leave the noise unanswered.
+      if (failedLayers.length === layers.length && kept.length === 0) return context
+      return applyEnvironmentalNoise(context, [...observations, ...kept])
     },
   }
 }
@@ -72,26 +72,43 @@ export async function readNoiseObservations(
   layers: EeaNoiseLayerConfig[],
   options: EeaEnvironmentalNoiseOptions,
 ): Promise<LocationNoiseObservation[]> {
+  return (await readNoiseLayers(point, layers, options)).observations
+}
+
+async function readNoiseLayers(
+  point: { lat: number; lng: number },
+  layers: EeaNoiseLayerConfig[],
+  options: EeaEnvironmentalNoiseOptions,
+): Promise<{ observations: LocationNoiseObservation[]; failedLayers: EeaNoiseLayerConfig[] }> {
   const fetchImpl = options.fetchImpl ?? fetch
   const results = await Promise.allSettled(layers.map(async (layer) => {
     const response = await identifyNoiseValue(point, layer, fetchImpl, options.timeoutMs ?? 10_000)
     return noiseObservation(layer, response, options.checkedAt)
   }))
-  return results.flatMap((result, index) => {
+  const failedLayers: EeaNoiseLayerConfig[] = []
+  const observations = results.flatMap((result, index) => {
     if (result.status === 'rejected') {
-      const layer = layers[index]
-      console.warn(`[eea-environmental-noise] ${layer?.source ?? 'unknown'}/${layer?.indicator ?? 'unknown'} identify failed: ${(result.reason as Error)?.message ?? result.reason}`)
+      const layer = layers[index]!
+      failedLayers.push(layer)
+      console.warn(`[eea-environmental-noise] ${layer.source}/${layer.indicator} identify failed: ${(result.reason as Error)?.message ?? result.reason}`)
       return []
     }
     return result.value ? [result.value] : []
   })
+  return { observations, failedLayers }
+}
+
+function layerKey(layer: { source: LocationNoiseSource; indicator: LocationNoiseIndicator }): string {
+  return `${layer.source}:${layer.indicator}`
 }
 
 export function applyEnvironmentalNoise(
   context: LocationContext,
   observations: LocationNoiseObservation[],
 ): LocationContext {
-  if (observations.length === 0) return context
+  if (observations.length === 0) {
+    return { ...context, environment: { ...context.environment, reportedNoise: context.environment.reportedNoise ?? [] } }
+  }
 
   const environment = { ...context.environment }
   const riskSignals = new Set(environment.riskSignals)
@@ -152,7 +169,10 @@ async function identifyNoiseValue(
       signal: controller.signal,
     })
     if (!res.ok) throw new Error(`EEA noise identify returned ${res.status}`)
-    return await res.json() as ArcGisIdentifyResponse
+    const body = await res.json() as ArcGisIdentifyResponse & { error?: { message?: string } }
+    // ArcGIS reports service errors in a 200 body.
+    if (body.error) throw new Error(`EEA noise identify failed: ${body.error.message ?? 'unknown error'}`)
+    return body
   } finally {
     clearTimeout(timer)
   }

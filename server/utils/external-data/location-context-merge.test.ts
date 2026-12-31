@@ -110,20 +110,20 @@ describe('mergeLocationContextWithPrevious', () => {
     expect(merged.environment.climateNormals).toEqual(previous.environment.climateNormals)
   })
 
-  it('merges noise observations by source+indicator, preferring this run’s value and keeping unrefreshed layers', () => {
-    const context = baseContext({
-      reportedNoise: [noise('road', 'lden', '2026-08-13T00:00:00.000Z')],
-    })
-    const previous = baseContext({
-      reportedNoise: [
-        noise('road', 'lden', '2026-08-01T00:00:00.000Z'),
-        noise('rail', 'lnight', '2026-07-01T00:00:00.000Z'),
-      ],
-    })
-    const merged = mergeLocationContextWithPrevious(context, previous)
-    expect(merged.environment.reportedNoise).toHaveLength(2)
-    expect(merged.environment.reportedNoise?.find((o) => o.source === 'road')?.checkedAt).toBe('2026-08-13T00:00:00.000Z')
-    expect(merged.environment.reportedNoise?.find((o) => o.source === 'rail')?.checkedAt).toBe('2026-07-01T00:00:00.000Z')
+  it('keeps this run’s noise answer, including an empty one', () => {
+    const previous = baseContext({ reportedNoise: [noise('road', 'lden', '2026-08-01T00:00:00.000Z')] })
+    const merged = mergeLocationContextWithPrevious(baseContext({ reportedNoise: [] }), previous)
+    expect(merged.environment.reportedNoise).toEqual([])
+    expect(merged.environment.riskSignals).toEqual([])
+  })
+
+  it('carries over noise with its consequences when the noise enhancer did not run', () => {
+    const previous = baseContext({ reportedNoise: [noise('road', 'lden', '2026-08-01T00:00:00.000Z')] })
+    const merged = mergeLocationContextWithPrevious(baseContext(), previous)
+    expect(merged.environment.reportedNoise).toEqual(previous.environment.reportedNoise)
+    expect(merged.environment.riskSignals).toEqual(['eea_road_noise_medium'])
+    expect(merged.quality.score).toBe(47)
+    expect(merged.source.licenseNote).not.toBe('')
   })
 
   it('re-derives the air quality risk signal and attribution from a carried-over value', () => {
