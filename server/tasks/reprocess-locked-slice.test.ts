@@ -130,7 +130,7 @@ describe('runReprocessTask locked slice', () => {
     await runReprocessTask({ country: 'de' })
 
     expect(runReprocess).toHaveBeenCalledTimes(2)
-    expect(vi.mocked(runReprocess).mock.calls.map(([options]) => options)).toEqual([
+    expect(vi.mocked(runReprocess).mock.calls.map(([options]) => options)).toMatchObject([
       { trigger: 'manual', failedOnly: true, limit: 5 },
       { country: 'de' },
     ])
@@ -229,7 +229,7 @@ describe('reprocess task entry point', () => {
 
     await task.run({ payload: { trigger: 'manual', platform: 'zvg-portal' } })
 
-    expect(vi.mocked(runReprocess).mock.calls.map(([options]) => options)).toEqual([
+    expect(vi.mocked(runReprocess).mock.calls.map(([options]) => options)).toMatchObject([
       { trigger: 'manual', platform: 'zvg-portal' },
     ])
   })

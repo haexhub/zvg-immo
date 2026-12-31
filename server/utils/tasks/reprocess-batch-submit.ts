@@ -17,6 +17,7 @@ export interface BatchSubmitState {
   artifactVersions: Map<string, number | null>
   rulesHints: Map<string, RulesHint | null>
   fetchStates: Map<string, AuctionFetchState>
+  onAttempted?: () => void
 }
 
 /** Returns a user-facing warning when items did not go out, so the run's
@@ -45,6 +46,7 @@ export async function submitReprocessBatch(
       llmFailures: state.fetchStates.get(item.key)?.llmFailures ?? 0,
       llmAttempted: true,
     })
+    state.onAttempted?.()
   }
   console.log(`[reprocess] submitted LLM batch ${submission.jobName} with ${submission.submitted.length} items`)
   if (submission.retryItems.length > 0) {

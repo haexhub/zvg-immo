@@ -90,6 +90,11 @@ export interface ReprocessOptions {
   /** Internal retry-slice option: keep the selector's oldest-first order
    * instead of interleaving candidates by platform. */
   preserveCandidateOrder?: boolean
+  /** Set by trackedOptions (reprocess-resume.ts), never stored: first start of a
+   *  resumed run, auctions it had asked about, and the call for further ones. */
+  attemptedBefore?: string
+  alreadyAttempted?: number
+  onAttempted?: () => void
 }
 
 export interface ReprocessResult {
@@ -223,6 +228,7 @@ export async function findCandidates(opts: ReprocessOptions, countries: readonly
   // Expired listings are hidden the same way, so they get no LLM budget
   // either (same exemption for an explicitly addressed auction).
   if (!targetsSingleAuction(opts)) conditions.push('a.cancelled = false', ...CURRENT_AUCTION_CONDITIONS)
+  if (opts.attemptedBefore) conditions.push(`(s.llm_last_attempted_at IS NULL OR s.llm_last_attempted_at < $${params.push(opts.attemptedBefore)})`)
   const limitClause = opts.limit ? ` LIMIT $${params.push(opts.limit)}` : ''
   // A fixed priority instead of heap order, so the budget reaches the backlog
   // first: never-attempted auctions, then the soonest auction date, then the

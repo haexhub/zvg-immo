@@ -14,11 +14,12 @@ interface Entry {
   start: () => void
 }
 
+/** Whether two runs share a country. */
+export const overlaps = (a: Scope, b: Scope) => a === null || b === null || a.some((country) => b.includes(country))
+
 export function createScopedQueue(task: string, readLimit: () => Promise<number>) {
   /** Running and waiting runs, in the order they arrived. */
   const entries: Entry[] = []
-
-  const overlaps = (a: Scope, b: Scope) => a === null || b === null || a.some((country) => b.includes(country))
 
   async function startNext(): Promise<void> {
     // The limit is stored in the database, so a changed setting applies from
