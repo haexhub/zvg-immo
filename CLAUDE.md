@@ -19,6 +19,7 @@ Jeder Bereich hat eine eigene Seite unter `pages/settings/`; Navigation und Reih
 | `/settings/countries/[country]` | Schritte, Zustände, Auktionen, Aktionen, Verlauf; Auswahl in `?stage=&lang=&status=` (`lib/settings-status.ts`) |
 | `/settings/runs` | SettingsRunsCard (alle verfolgten Läufe, Liste in `lib/settings-runs.ts`; neue Tasks dort eintragen), SettingsEnrichLanesCard (parallele Länderläufe für Enrich und Reprocess), SettingsReprocessCard, SettingsLlmBatchCard |
 | `/settings/ai` | `?view=usage` SettingsLlmAssignmentsCard, `access` SettingsLlmProfilesCard, `limits` SettingsLlmBudgetCard und SettingsLlmConfigCard |
+| `/settings/dashboard` | SettingsDashboardServer (Kacheln, Belegung der Platte, Verlauf) und SettingsDashboardProcessing aus GET `/api/settings/dashboard/{server,processing}`; Größen und Verlauf kommen aus der stündlichen Messung (Task `ops-sample`, Tabelle `ops_samples`), Schwellen aus `lib/ops-thresholds.ts` und erscheinen auch in der Problemliste (`specs/023-ops-dashboard/`) |
 | `/settings/ai-costs`, `/location-data`, `/search`, `/lawyers`, `/messages`, `/archive`, `/system` | je die passenden Cards aus der Tabelle unten |
 
 "detached" = POST antwortet sofort mit `{started:true}`, der eigentliche Task läuft im Hintergrund weiter (Reverse-Proxy-Timeout umgehen); Fortschritt kommt über GET-Status bzw. `useSettingsTaskOverview`/`usePollWhileActive`.
