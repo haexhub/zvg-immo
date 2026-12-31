@@ -29,6 +29,7 @@ import { GEO_FEATURES_DEFINITION, GEOMETRY_PIECE_JOIN, KIND_MAPPINGS, kindWhere,
 import {
   clearUnfinishedGeoBuild,
   readUnfinishedGeoBuild,
+  saveCoveredOsmImport,
   saveUnfinishedGeoBuild,
 } from '../utils/geo-build-progress'
 import { recordTaskRunEnd, recordTaskRunProgress, recordTaskRunStart } from '../utils/task-runs'
@@ -157,6 +158,8 @@ export async function buildGeoFeatures(
     const definition = GEO_FEATURES_DEFINITION
     console.log(`[build-geo-features] ${reused ? 'resume' : 'start'}, epoch=${epoch}, kinds done=${kindsDone.length}`)
     await saveUnfinishedGeoBuild(db, { epoch, startedAt: startedIso, definition, kindsDone, resumes: (unfinished?.resumes ?? -1) + 1 })
+    // Before the first scan, so geo-rebuild-check catches whatever commits later.
+    if (!reused) await saveCoveredOsmImport(db)
     await onProgress?.(kindsDone.length, KIND_MAPPINGS.length)
 
     const perKind: Record<string, { inserted: number; skipped: number }> = {}

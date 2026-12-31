@@ -2,13 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const active = vi.hoisted(() => new Set<string>())
 vi.mock('../exclusive-task', () => ({ isTaskActive: (task: string) => active.has(task) }))
-const store = vi.hoisted(() => ({ lastImport: '', setting: undefined as string | undefined }))
+const store = vi.hoisted(() => ({ newest: null as number | null, covered: 0, importing: false }))
 vi.mock('../geo-build-progress', () => ({
-  osmImportedSince: async (_db: unknown, since: string) => Date.parse(store.lastImport) > Date.parse(since),
-}))
-vi.mock('../app-settings-store', () => ({
-  readSetting: async () => (store.setting ? { value: store.setting } : undefined),
-  writeSetting: async (_db: unknown, _key: string, value: string) => { store.setting = value },
+  newestOsmImport: async () => store.newest,
+  readCoveredOsmImport: async () => store.covered,
+  osmImportRunning: async () => store.importing,
 }))
 
 let startGeoRebuild: typeof import('./geo-rebuild').startGeoRebuild
@@ -64,32 +62,24 @@ describe('startGeoRebuild', () => {
 
 describe('rebuildAfterOsmImport', () => {
   const now = Date.parse('2026-12-31T12:00:00Z')
+  const hours = (n: number) => now - n * 60 * 60 * 1000
   const check = () => rebuildAfterOsmImport({} as never, now)
 
-  beforeEach(() => {
-    store.lastImport = '2026-12-31T09:00:00Z'
-    store.setting = undefined
-  })
+  beforeEach(() => Object.assign(store, { newest: hours(3), covered: hours(20), importing: false }))
 
-  it('builds once for an import', async () => {
+  it('builds for an import no build has covered', async () => {
     expect(await check()).toBe(true)
     expect(runTask).toHaveBeenCalledWith('build-geo-features')
-    await vi.waitFor(() => expect(runTask).toHaveBeenCalledWith('build-auction-geo-metrics'))
-
-    expect(await check()).toBe(false)
-    expect(runTask).toHaveBeenCalledTimes(2)
   })
 
-  it('waits while countries are still being imported', async () => {
-    store.lastImport = '2026-12-31T11:00:00Z'
+  it.each([
+    ['a build covered the import already', { covered: hours(3) }],
+    ['the last country arrived just now', { newest: hours(1) }],
+    ['a country is still loading', { importing: true }],
+    ['there is no OSM data', { newest: null }],
+  ])('does nothing while %s', async (_case, state) => {
+    Object.assign(store, state)
     expect(await check()).toBe(false)
     expect(runTask).not.toHaveBeenCalled()
-    expect(store.setting).toBeUndefined()
-  })
-
-  it('tries again later when a build is in the way', async () => {
-    active.add('build-geo-features')
-    expect(await check()).toBe(false)
-    expect(store.setting).toBeUndefined()
   })
 })

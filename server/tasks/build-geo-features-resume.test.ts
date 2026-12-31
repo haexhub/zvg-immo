@@ -5,7 +5,7 @@ import type { Pool, PoolClient } from 'pg'
 vi.stubGlobal('defineTask', (definition: unknown) => definition)
 
 const { buildGeoFeatures } = await import('./build-geo-features')
-const { readUnfinishedGeoBuild, saveUnfinishedGeoBuild } = await import('../utils/geo-build-progress')
+const { newestOsmImport, osmImportRunning, readCoveredOsmImport, readUnfinishedGeoBuild, saveUnfinishedGeoBuild } = await import('../utils/geo-build-progress')
 const { GEO_FEATURES_DEFINITION: definition, KIND_MAPPINGS } = await import('../utils/geo-feature-kinds')
 
 // Needs a disposable database and no other suite beside it, see the header of
@@ -23,7 +23,7 @@ describeDb('resuming a geo_features build (real Postgres)', () => {
     await pool.query('DELETE FROM geo_features WHERE country = $1', [COUNTRY])
     await pool.query('DELETE FROM osm_local_elements WHERE country = $1', [COUNTRY])
     await pool.query('DELETE FROM geo_features_epochs')
-    await pool.query("DELETE FROM app_settings WHERE key = 'geo_features_unfinished_build'")
+    await pool.query("DELETE FROM app_settings WHERE key IN ('geo_features_unfinished_build', 'geo_features_covered_import')")
   }
 
   beforeAll(async () => {
@@ -80,6 +80,21 @@ describeDb('resuming a geo_features build (real Postgres)', () => {
     expect(progress[0]).toBe(1)
     expect(progress.at(-1)).toBe(KIND_MAPPINGS.length)
     expect(await readUnfinishedGeoBuild(db())).toBeNull()
+  })
+
+  it('notes the newest import a fresh build covers', async () => {
+    expect(await readCoveredOsmImport(db())).toBe(0)
+    await buildGeoFeatures(db(), new AbortController().signal)
+    expect(await readCoveredOsmImport(db())).toBe(await newestOsmImport(db()))
+    expect(await readCoveredOsmImport(db())).toBeGreaterThan(Date.now() - 2 * 60 * 60 * 1000)
+
+    expect(await osmImportRunning(db())).toBe(false)
+    await pool.query('CREATE TABLE osm_local_elements_staging_zz (id int)')
+    try {
+      expect(await osmImportRunning(db())).toBe(true)
+    } finally {
+      await pool.query('DROP TABLE osm_local_elements_staging_zz')
+    }
   })
 
   it('gives up on an old build and on one that never gets further', async () => {

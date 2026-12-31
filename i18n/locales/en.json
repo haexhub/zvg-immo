@@ -448,7 +448,7 @@
     },
     "geoMetrics": {
       "title": "Environment filter calculation",
-      "description": "Calculates each auction's distance to sea, lake, river, mountain, airport and ski. The search's environment filters only read these values. New and moved auctions are added daily. The complete rebuild only starts here and is needed after an OSM reimport.",
+      "description": "Calculates each auction's distance to sea, lake, river, mountain, airport and ski. The search's environment filters only read these values. New and moved auctions are added daily. The complete rebuild starts by itself after an OSM import; it can also be started here by hand.",
       "loadError": "Could not load status.",
       "rebuildError": "Rebuild failed.",
       "refresh": "Refresh status",
