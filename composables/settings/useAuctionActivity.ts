@@ -7,15 +7,13 @@ import { useSettingsError } from './useSettingsError'
  *  endpoint only reads memory. */
 export function useAuctionActivity(country: string, stage: 'crawl' | 'llm', keys: () => string[]) {
   const { normalizeSettingsError } = useSettingsError()
-  const activity = ref<AuctionActivity>({ active: [], states: {} })
-  const now = ref(Date.now())
+  const activity = ref<AuctionActivity | null>(null)
 
   async function load(): Promise<void> {
     try {
       activity.value = await $fetch<AuctionActivity>('/api/settings/auction-activity', {
         query: { country, stage, key: keys() },
       })
-      now.value = Date.now()
     } catch (err) {
       // Ends an expired session; otherwise the next tick simply tries again.
       normalizeSettingsError(err, '')
@@ -28,5 +26,5 @@ export function useAuctionActivity(country: string, stage: 'crawl' | 'llm', keys
     start()
   })
 
-  return { activity, now, load }
+  return { activity, load }
 }

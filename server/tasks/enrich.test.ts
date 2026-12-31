@@ -502,7 +502,7 @@ describe('runEnrich detail-dependent document and photo steps', () => {
     await runEnrich({ country: 'de' })
 
     expect(steps).toEqual(['detail', 'documents', 'photos', 'saving'])
-    expect(readAuctionActivity('de', 'crawl', ['test-platform:42'])).toEqual({ active: [], states: {} })
+    expect(readAuctionActivity('de', 'crawl', ['test-platform:42'])).toMatchObject({ running: false, active: [], states: { 'test-platform:42': 'done' } })
   })
 })
 

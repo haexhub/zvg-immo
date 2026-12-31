@@ -15,9 +15,9 @@ describe('GET /api/settings/auction-activity', () => {
   it('accepts one key or several', () => {
     const run = trackAuctions('llm', [{ platform: 'hr-fina', externalId: '1', country: 'hr' }])
     query.key = 'hr-fina:1'
-    expect(call()).toEqual({ active: [], states: { 'hr-fina:1': 'waiting' } })
+    expect(call()).toMatchObject({ running: true, active: [], states: { 'hr-fina:1': 'waiting' } })
     query.key = ['hr-fina:1', 'hr-fina:2']
-    expect(call()).toEqual({ active: [], states: { 'hr-fina:1': 'waiting' } })
+    expect(call()).toMatchObject({ running: true, active: [], states: { 'hr-fina:1': 'waiting' } })
     run.end()
   })
 

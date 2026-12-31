@@ -4,7 +4,7 @@
 
 Die Läufe melden je Auktion ihren Schritt an ein Register im Arbeitsspeicher. Die Tabelle fragt nur dieses Register alle 3 Sekunden ab. Die teuren Listenabfragen bleiben, wie sie sind.
 
-- `server/utils/auction-activity.ts` (neu): je Lauf die eingeplanten Auktionen, die aktiven mit Stufe, Schritt, Zusatz (Modell, Zahl der Ablehnungen) und Beginn sowie die beendeten mit Ausgang. Endet der Lauf, verfallen seine Einträge.
+- `server/utils/auction-activity.ts` (neu): je Lauf die eingeplanten Auktionen, die aktiven mit Stufe, Schritt, Zusatz (Modell, Zahl der Ablehnungen) und Beginn sowie die beendeten mit Ausgang. Endet der Lauf, bleiben nur seine Ausgänge noch zehn Minuten stehen.
 - `server/api/settings/auction-activity.get.ts` (neu): `country`, `stage` (`crawl` oder `llm`) und die Schlüssel der sichtbaren Zeilen; liefert alle aktiven Auktionen des Landes (mit Titel und Plattform) und je angefragtem Schlüssel `waiting`, `done`, `failed` oder `unplanned`.
 - Block „Gerade in Arbeit“ über der Liste: Er kommt aus diesem Register und ist damit unabhängig von Filter, Seite und Sortierung. Aktive Auktionen wechseln während eines Laufs zwischen „Offen“ und „In Arbeit“; eine Sortierung innerhalb der gefilterten Liste würde sie deshalb verlieren. Zeilen, die oben stehen, werden in der Liste darunter ausgeblendet.
 - Reprocess: `reprocess-run.ts` meldet Kandidaten und Ausgang; `reprocess-single.ts` und `reprocess-input.ts` melden die Schritte über einen Callback `onStep`.

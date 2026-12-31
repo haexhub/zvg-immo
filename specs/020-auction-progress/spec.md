@@ -11,8 +11,8 @@ Als Admin sehe ich in der Liste eines Landes bei jeder Auktion, was gerade mit i
 3. **Given** die offene Liste, **When** eine Auktion den Schritt wechselt, **Then** ändert sich die Anzeige innerhalb weniger Sekunden ohne Neuladen.
 4. **Given** bearbeitete Auktionen, **Then** stehen sie in einem Block „Gerade in Arbeit“ über der Liste, unabhängig von Filter, Seite und Sortierung.
 5. **Given** eine Auktion, die ein laufender Lauf noch vor sich hat, **Then** steht dort „wartet“.
-6. **Given** eine offene Auktion, die kein laufender Lauf eingeplant hat (z. B. Budget erschöpft), **Then** steht dort „nicht eingeplant“.
-7. **Given** eine Auktion, deren Bearbeitung endet, **Then** steht dort „fertig“ oder der Fehler, bis die Liste neu geladen wird.
+6. **Given** ein laufender Lauf und eine offene Auktion, die er nicht (mehr) bearbeitet (z. B. Budget erschöpft), **Then** steht dort „nicht eingeplant“. Läuft kein Lauf oder sammelt er seine Auktionen noch (Listen-Crawl, Warteschlange), steht dort nichts.
+7. **Given** eine Auktion, deren Bearbeitung endet, **Then** steht dort „fertig“ oder „fehlgeschlagen“, bis die Liste neu geladen wird, höchstens aber zehn Minuten nach Ende des Laufs.
 8. **Given** ein abgelehnter KI-Aufruf und ein hinterlegtes Fallback-Modell, **Then** nennt der Schritt das Modell, das jetzt gefragt wird, und die Zahl der Ablehnungen davor.
 9. **Given** die Liste „Fehler“, **Then** steht bei jeder Auktion, wann der angezeigte Fehler auftrat (Datum und Uhrzeit), damit ich erkenne, ob er noch aktuell ist. Nach dieser Spalte kann ich sortieren, außer dort, wo auch die Fehlermeldung nicht sortierbar ist (KI-Extraktion).
 10. **Given** die Zustandsfilter „Fehler“, „Offen“, „In Arbeit“ und „Fertig“, **Then** ist der gewählte in der Primärfarbe gefüllt.
