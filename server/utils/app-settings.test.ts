@@ -65,7 +65,9 @@ function makeFakePool() {
     if (n.startsWith('insert into "app_settings"')) {
       // writeSetting()/the transactional upserts: [key, value, updatedAt, value, updatedAt] —
       // value arrives JSON-stringified (Drizzle's jsonb mapToDriverValue).
-      const [key, value] = params as [string, string]
+      const [key, value] = params as [string, string | null]
+      // The real column is NOT NULL, and Drizzle sends a JS null as SQL NULL.
+      if (value === null) throw new Error(`null value in column "value" (${key})`)
       rows.set(key, JSON.parse(value))
       return { rows: [], rowCount: 1 }
     }

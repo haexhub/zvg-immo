@@ -1,5 +1,7 @@
 import type { Pool } from 'pg'
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
+import { appSettings } from '../db/schema'
 import { readSetting, upsertSetting, writeSetting } from './app-settings-store'
 
 const HIDE_RULES_ONLY_KEY = 'hide_rules_only_auctions'
@@ -101,7 +103,8 @@ export async function getEnrichLanes(db: Pool): Promise<number | null> {
 /** Writes the automation preferences in one transaction, so a failure on a
  * later upsert cannot leave one preference changed while the caller's error
  * handling assumes none of the writes took effect. The numbers are left
- * untouched when undefined and cleared (back to the env default) when null. */
+ * untouched when undefined and cleared (back to the env default) when null:
+ * their row is deleted, as app_settings.value is NOT NULL. */
 export async function setAutomationSettings(
   db: Pool,
   value: { crawlersEnabled: boolean; llmEnabled: boolean; llmMaxPerRun?: number | null; llmConcurrency?: number | null; enrichLanes?: number | null },
@@ -109,8 +112,13 @@ export async function setAutomationSettings(
   await drizzle(db).transaction(async (tx) => {
     await upsertSetting(tx, AUTOMATIC_CRAWLING_ENABLED_KEY, value.crawlersEnabled)
     await upsertSetting(tx, AUTOMATIC_LLM_ENABLED_KEY, value.llmEnabled)
-    if (value.llmMaxPerRun !== undefined) await upsertSetting(tx, LLM_MAX_PER_RUN_KEY, value.llmMaxPerRun)
-    if (value.llmConcurrency !== undefined) await upsertSetting(tx, LLM_CONCURRENCY_KEY, value.llmConcurrency)
-    if (value.enrichLanes !== undefined) await upsertSetting(tx, ENRICH_LANES_KEY, value.enrichLanes)
+    for (const [key, number] of [
+      [LLM_MAX_PER_RUN_KEY, value.llmMaxPerRun],
+      [LLM_CONCURRENCY_KEY, value.llmConcurrency],
+      [ENRICH_LANES_KEY, value.enrichLanes],
+    ] as const) {
+      if (number === null) await tx.delete(appSettings).where(eq(appSettings.key, key))
+      else if (number !== undefined) await upsertSetting(tx, key, number)
+    }
   })
 }
