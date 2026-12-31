@@ -15,8 +15,8 @@ vi.mock('./pdf-photo-text', async (original) => ({
 }))
 
 interface Picture { width: number; height: number; sheet: boolean; box: [number, number, number, number]; colour?: boolean; matrix?: string
-  /** A see-through layer: black where the page shows nothing of it. */
-  layer?: boolean }
+  /** A soft mask: `clear` also blacks out what it hides, like a watermark. */
+  mask?: 'clear' | 'opaque' }
 
 /** A "sheet" is white with a few dark lines like a text page; the rest is a
  *  mid-tone gradient like a photo. `seed` keeps the rasters distinct. */
@@ -53,9 +53,13 @@ function pdfWith(pages: Picture[][], cropBox?: string): Buffer {
     pictures.forEach((picture, i) => {
       const raster = pixels(picture, ++seed)
       let smask = ''
-      if (picture.layer) {
-        raster.fill(0, 0, Math.floor(raster.length * 0.9))
-        const alpha = deflateSync(Buffer.alloc(picture.width * picture.height, 128))
+      if (picture.mask) {
+        const opacity = Buffer.alloc(picture.width * picture.height, 255)
+        if (picture.mask === 'clear') {
+          raster.fill(0, 0, Math.floor(raster.length * 0.9))
+          opacity.fill(0, 0, Math.floor(opacity.length * 0.9))
+        }
+        const alpha = deflateSync(opacity)
         smask = `/SMask ${add(
           `<< /Type /XObject /Subtype /Image /Width ${picture.width} /Height ${picture.height} ` +
           `/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${alpha.length} >>`,
@@ -182,8 +186,19 @@ describe('extractPdfPhotos with see-through layers', () => {
 
   it('drops a watermark layer, which is black without its transparency', async () => {
     const photo: Picture = { width: 800, height: 600, sheet: false, box: [100, 100, 400, 300] }
-    const watermark: Picture = { width: 900, height: 700, sheet: false, box: [50, 400, 300, 233], layer: true }
+    const watermark: Picture = { width: 900, height: 700, sheet: false, box: [50, 400, 300, 233], mask: 'clear' }
     vi.mocked(fetchPdfBuffer).mockResolvedValue(pdfWith([[photo], [photo, watermark]]))
+    destDir = await mkdtemp(join(tmpdir(), 'zvg-layers-'))
+
+    const files = await extractPdfPhotos('/test.pdf', { destDir })
+
+    expect(files).toHaveLength(2)
+  })
+
+  it('keeps a mostly white plan and a dark photo whose masks hide nothing', async () => {
+    const plan: Picture = { width: 900, height: 700, sheet: true, box: [50, 400, 300, 233], mask: 'opaque' }
+    const cellar: Picture = { width: 800, height: 600, sheet: false, box: [100, 100, 400, 300], mask: 'opaque' }
+    vi.mocked(fetchPdfBuffer).mockResolvedValue(pdfWith([[cellar], [plan]]))
     destDir = await mkdtemp(join(tmpdir(), 'zvg-layers-'))
 
     const files = await extractPdfPhotos('/test.pdf', { destDir })

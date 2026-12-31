@@ -15,6 +15,7 @@ import { promisify } from 'node:util'
 import { fetchPdfBuffer } from './pdf-text'
 import { imageContentHash } from './image-bytes'
 import { isPhotographic, isScanForeground } from './pdf-image-content'
+import { execErrorMessage, forEachRawImage, transparentLayers } from './pdf-image-raw'
 import { countImageWords, isNearGrey, TEXT_PAGE_WORDS } from './pdf-photo-text'
 import { ocrLanguages } from './pdf-ocr'
 import {
@@ -28,25 +29,12 @@ import {
 } from './pdf-image-layout'
 
 export * from './pdf-image-layout'
+export { execErrorMessage }
 
 const exec = promisify(execFile)
 
 const PDF_LAYOUT_ZOOM = 1.5
 const PDF_LAYOUT_RENDER_DPI = String(Math.round(72 * PDF_LAYOUT_ZOOM))
-
-// A malformed PDF can make poppler's CLI tools repeat one stderr line per
-// corrupt object (seen: a single file producing >1MB of "Unknown compression
-// method in flate stream" lines) — execFile's rejection captures that stderr
-// verbatim into err.message, which would otherwise ride along unbounded into
-// task_run_errors / the /settings status overview on every enrich failure.
-const MAX_EXEC_ERROR_MESSAGE_LENGTH = 1000
-
-export function execErrorMessage(err: unknown): string {
-  const message = (err as Error).message
-  if (message.length <= MAX_EXEC_ERROR_MESSAGE_LENGTH) return message
-  const suffix = `… (${message.length} chars total, truncated)`
-  return message.slice(0, MAX_EXEC_ERROR_MESSAGE_LENGTH - suffix.length) + suffix
-}
 
 export const DEFAULT_FILTER = {
   minWidth: 400,
@@ -228,27 +216,19 @@ function pageSizedKeys(layout: readonly PdfImagePageLayout[]): Set<string> {
   return keys
 }
 
-/** Pictures with a soft mask. Without it, as they are extracted, a watermark or
- *  other see-through layer is mostly black. */
-function seeThroughKeys(imageList: readonly PdfImageInfo[]): Set<string> {
-  return new Set(imageList
-    .filter((image, i) => imageList[i + 1]?.type === 'smask' && imageList[i + 1]?.page === image.page)
-    .map((image) => imageKey(image.page, image.num)))
-}
-
-/** Keys of cover-page, page-sized and see-through candidates and strip stacks
- *  that are a logo, letterhead or text sheet rather than a picture. Judged on
- *  raw pixels. */
+/** Keys of cover-page and page-sized candidates, strip stacks and see-through
+ *  layers that are a logo, letterhead or text sheet rather than a picture.
+ *  Judged on raw pixels. */
 async function nonPhotoImages(
   inputPath: string,
   workDir: string,
   imageList: readonly PdfImageInfo[],
   images: readonly PdfImageInfo[],
   clusters: readonly PdfImageCluster[],
-  suspects: ReadonlySet<string>,
+  pageSized: ReadonlySet<string>,
 ): Promise<Set<string>> {
   const rejected = new Set<string>()
-  const judged = images.filter((i) => i.page === 1 || suspects.has(imageKey(i.page, i.num)))
+  const judged = images.filter((i) => i.page === 1 || pageSized.has(imageKey(i.page, i.num)))
   await forEachRawImage(inputPath, workDir, imageList, judged, (key, bytes) => {
     if (!bytes || !isPhotographic(bytes)) rejected.add(key)
   })
@@ -257,39 +237,8 @@ async function nonPhotoImages(
     const bytes = await renderImageCluster(inputPath, workDir, cluster, idx, 'ppm').catch(() => null)
     if (!bytes || !isPhotographic(bytes)) rejected.add(imageKey(cluster.page, cluster.num))
   }
+  for (const key of await transparentLayers(inputPath, workDir, imageList, images)) rejected.add(key)
   return rejected
-}
-
-/** Hands over the raw pixels of each image, which poppler writes without
- *  `-png`, one page at a time to bound the disk space a long scanned appraisal
- *  needs. */
-async function forEachRawImage(
-  inputPath: string,
-  workDir: string,
-  imageList: readonly PdfImageInfo[],
-  images: readonly { page: number; num: number }[],
-  visit: (key: string, bytes: Buffer | null) => void,
-): Promise<void> {
-  for (const page of new Set(images.map((i) => i.page))) {
-    const pageDir = await mkdtemp(join(workDir, 'raw-'))
-    await exec('pdfimages', ['-f', String(page), '-l', String(page), '-p', inputPath, join(pageDir, 'raw')], {
-      timeout: 60_000,
-      maxBuffer: 10 * 1024 * 1024,
-    }).catch((err) => {
-      // Not a verdict on the pictures: without their pixels they stay unjudged.
-      throw new Error(`pdfimages failed on page ${page}: ${execErrorMessage(err)}`)
-    })
-    // A run over one page numbers its files from 0, in the order of the list.
-    const onPage = imageList.filter((i) => i.page === page)
-    const files = await readdir(pageDir)
-    for (const info of images.filter((i) => i.page === page)) {
-      const index = onPage.findIndex((i) => i.num === info.num)
-      const file = files.find((f) => new RegExp(`^raw-0*${page}-0*${index}\\.p[pb]m$`).test(f))
-      const bytes = file ? await readFile(join(pageDir, file)).catch(() => null) : null
-      visit(imageKey(info.page, info.num), bytes)
-    }
-    await rm(pageDir, { recursive: true, force: true })
-  }
 }
 
 /**
@@ -354,7 +303,7 @@ export async function extractPdfPhotos(
     }
     const rejects = await nonPhotoImages(
       inputPath, workDir, imageList, individualWanted, clusters,
-      new Set([...pageSizedKeys(layout), ...seeThroughKeys(imageList)]),
+      pageSizedKeys(layout),
     )
 
     const files = await readdir(workDir)
