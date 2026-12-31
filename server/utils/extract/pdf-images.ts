@@ -128,7 +128,7 @@ const MIN_PAPER_FILE_PAGES = 5
 /** Each check is a text recognition of several seconds; appraisals with hundreds
  *  of pictures held an enrich worker for an hour. Pictures beyond this many are
  *  not looked at and not taken. */
-const MAX_CHECKED_PICTURES = 60
+const MAX_CHECKED_PICTURES = 150
 
 async function readImageLayout(
   inputPath: string,
