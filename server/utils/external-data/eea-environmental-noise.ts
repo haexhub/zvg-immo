@@ -3,6 +3,7 @@ import type { LocationContextEnhancer } from '~/server/tasks/external-enrichment
 import { maxOf } from '~/lib/array-math'
 import { EXTERNAL_DATA_SOURCES } from './sources'
 import { qualityVerdict } from './osm-location-quality'
+import { mergeNoiseObservations } from './location-context-merge'
 
 export interface EeaNoiseLayerConfig {
   source: LocationNoiseSource
@@ -40,13 +41,16 @@ export function createEeaEnvironmentalNoiseEnhancer(options: EeaEnvironmentalNoi
     id: 'eea-environmental-noise',
     sourceVersion: EEA_ENVIRONMENTAL_NOISE_SOURCE_VERSION,
     supports: (auction) => Number.isFinite(auction.lat) && Number.isFinite(auction.lng) && layers.length > 0,
-    async enhance(auction, context) {
+    async enhance(auction, context, previous) {
       const observations = await readNoiseObservations(
         { lat: auction.lat!, lng: auction.lng! },
         layers,
         options,
       )
-      return applyEnvironmentalNoise(context, observations)
+      return applyEnvironmentalNoise(
+        context,
+        mergeNoiseObservations(observations, previous?.environment.reportedNoise),
+      )
     },
   }
 }
