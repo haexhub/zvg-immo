@@ -23,13 +23,14 @@ freischalten würden: Ontario (Beträge) und, als Zweitquelle für Frankreich, v
 | `dga-ag` | nur verkaufte Lose; Online-Lose (diia.de) auch „Ohne Gebot“ | seit 2020 / letzte Termine | |
 | `agi` | Ausgang und Zuschlagspreis in der genutzten API | Jahre | AGB verbieten automatisierten Massenabruf |
 | `boe` | Höchstgebot oder „Sin puja“ | seit 2015/16 | robots.txt `Disallow: /` |
+| `bg-zapori` | Endpreis im öffentlichen Reiter „vergangene Auktionen“; ohne Anmeldung kein Bieter. Die Zahl der Anmeldungen stimmt nur in der Bekanntmachungsliste, der Einzelabruf liefert 0 | seit 2023 | keine gefunden; robots.txt erlaubt alles |
 
 ## Teilweise
 
 - `gb-auctionhouse`: gelesen werden nur die Online-Lose (Liste der Filiale, Zuordnung über die Losnummer). Die Saalauktionen stehen nur in einem eingebetteten Rahmen von `auctioneertemplates.eigroup.co.uk`, dessen robots.txt alles sperrt.
 - `dga-ag`: gelesen werden nur die Online-Lose (Auktionsliste auf diia.de, Zuordnung über Auktionstag, Losnummer und Postleitzahl; diia.de führt nur die letzten beendeten Auktionen auf). Die Lose der übrigen Häuser haben keinen gespeicherten Termin und kommen deshalb nie zur Ergebnisprüfung, obwohl die Ergebnisliste auf dga-ag.de die verkauften mit Erlös nennt.
 - `ca-ontariotaxsales`: Ausgang öffentlich, Beträge meist Bezahlfunktion (59,95 CAD/Monat).
-- `bg-zapori`: nur Zahl der Anmeldungen (0 = vermutlich kein Bieter); Endpreis hinter Login.
+- `bg-zapori`: ohne Preis und mit Anmeldungen bleibt offen, ob geboten wurde; solche Auktionen enden als „Ergebnis nicht veröffentlicht“.
 
 ## Offen
 
