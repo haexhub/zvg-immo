@@ -3,13 +3,12 @@
 // That job runs osm2pgsql outside this app's own container (needs host
 // disk/curl/apt-get that the app container doesn't have), so there's no
 // in-process task to call like enrich/reprocess use. Postgres is the only
-// thing both sides already share: the daily job now only (re)loads a
-// country automatically when osm_local_elements has zero rows for it
-// (first-time bootstrap); an admin click here is what makes it reload an
-// already-populated country. Reuses the generic app_settings KV table
-// (server/utils/app-settings.ts's pattern) rather than a dedicated table —
-// one row per country requested, cleared by import.sh once it starts
-// honoring the request.
+// thing both sides already share: on its own the daily job loads enabled
+// countries without data and refreshes old data, one country per run; an
+// admin click here is what makes it reload a country right away (on its next
+// run). Reuses the generic app_settings KV table (server/utils/app-settings.ts's
+// pattern) rather than a dedicated table — one entry per country requested,
+// cleared by import.sh once it starts honoring the request.
 
 import type { Pool, PoolClient } from 'pg'
 
