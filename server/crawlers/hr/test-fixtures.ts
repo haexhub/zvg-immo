@@ -13,7 +13,7 @@ interface SaleRow {
   longitude?: string
 }
 
-export function hrDetailPage(opts: { objects?: readonly SaleRow[] } = {}): string {
+export function hrDetailPage(opts: { objects?: readonly SaleRow[]; extra?: string } = {}): string {
   const objects = opts.objects ?? [
     { kind: 'dvor', area: '1.121,50 m2', share: 'Ne' },
     { kind: 'kuća', area: '199,00 m2', share: 'Ne' },
@@ -25,5 +25,19 @@ export function hrDetailPage(opts: { objects?: readonly SaleRow[] } = {}): strin
 <table id="nekretnineDetaljiTablica"><tbody>
 ${objects.map((o) => `<tr>${cells(o)}</tr>`).join('\n')}
 </tbody></table>
+${opts.extra ?? ''}
 </body></html>`
+}
+
+export function hrLicitatorPage(): string {
+  const field = (label: string, value: string) =>
+    `<div class="row"><div><p><strong>${label}</strong></p></div><div><span>${value}</span></div></div>`
+  return hrDetailPage({
+    extra: [
+      field('Opis', 'Dvosobni stan'),
+      field('Utvrđena vrijednost', '55.000,00 EUR'),
+      field('Iznos jamčevine', '3.000,00 EUR'),
+      '<a class="open_fancybox" href="slika/769"><img src="data:image/jpeg;base64,AAAA"></a>',
+    ].join(''),
+  })
 }

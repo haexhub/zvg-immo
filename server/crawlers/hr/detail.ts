@@ -1,7 +1,7 @@
 import { load } from 'cheerio'
 import type { Auction } from '~/types/auction'
 import { COUNTRY_BOUNDS } from '~/lib/country-bounds'
-import { COUNTRY } from './constants'
+import { COUNTRY, HR_BASE } from './constants'
 import { fetchHr } from './fetch'
 
 interface SaleObject {
@@ -49,6 +49,12 @@ function address({ street, settlement, municipality, county }: SaleObject): stri
   return [...new Set(place.filter(Boolean))].join(', ') || null
 }
 
+/** Only Fina Licitator lots come with a gallery. */
+function photos(html: string): string[] {
+  const $ = load(html)
+  return $('a.open_fancybox[href^="slika/"]').toArray().map((a) => `${HR_BASE}/predmet_prodaje/${$(a).attr('href')}`)
+}
+
 function parseObjects(html: string): SaleObject[] {
   const $ = load(html)
   return $('#nekretnineDetaljiTablica tbody tr').toArray().map((tr) => {
@@ -83,6 +89,8 @@ export function applyHrDetail(auction: Auction, html: string): void {
   const whole = !objects.some((o) => o.share)
   auction.sourceLandAreaSqm = whole ? sum(objects.filter((o) => !NOT_LAND.test(o.kind))) : null
   auction.sourceLivingAreaSqm = whole ? sum(objects.filter((o) => DWELLING.test(o.kind))) : null
+  const gallery = photos(html)
+  if (gallery.length > 0) auction.photoUrls = gallery
 }
 
 export async function enrichOne(auction: Auction): Promise<void> {

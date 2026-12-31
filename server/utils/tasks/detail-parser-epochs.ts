@@ -15,6 +15,8 @@ export const DETAIL_PARSER_EPOCHS: Readonly<Record<string, string>> = {
   'ca-ontariotaxsales': PARSER_OVERHAUL,
   'dga-ag': PARSER_OVERHAUL,
   'gb-auctionhouse': PARSER_OVERHAUL,
+  // Picture galleries of the Fina Licitator lots.
+  'hr-fina': '2026-12-31T10:15:00Z',
   'hu-mnv': PARSER_OVERHAUL,
   kip: PARSER_OVERHAUL,
   'lt-eaukcionai': PARSER_OVERHAUL,
