@@ -59,7 +59,6 @@ export function environmentContext(
     nearestHelipadDistanceMeters: nearestHelipad,
     nearestAirportName: nearestAirportElement ? nameOf(nearestAirportElement) || null : null,
     nearestAirportKind: airportKind(nearestAirportElement),
-    reportedNoise: [],
     airQuality: null,
     riskSignals,
   }
