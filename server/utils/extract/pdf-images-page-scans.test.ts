@@ -14,7 +14,9 @@ vi.mock('./pdf-photo-text', async (original) => ({
   countImageWords: vi.fn(async () => null),
 }))
 
-interface Picture { width: number; height: number; sheet: boolean; box: [number, number, number, number]; colour?: boolean; matrix?: string }
+interface Picture { width: number; height: number; sheet: boolean; box: [number, number, number, number]; colour?: boolean; matrix?: string
+  /** A see-through layer: black where the page shows nothing of it. */
+  layer?: boolean }
 
 /** A "sheet" is white with a few dark lines like a text page; the rest is a
  *  mid-tone gradient like a photo. `seed` keeps the rasters distinct. */
@@ -49,9 +51,20 @@ function pdfWith(pages: Picture[][], cropBox?: string): Buffer {
     const names: string[] = []
     const draw: string[] = []
     pictures.forEach((picture, i) => {
-      const data = deflateSync(pixels(picture, ++seed))
+      const raster = pixels(picture, ++seed)
+      let smask = ''
+      if (picture.layer) {
+        raster.fill(0, 0, Math.floor(raster.length * 0.9))
+        const alpha = deflateSync(Buffer.alloc(picture.width * picture.height, 128))
+        smask = `/SMask ${add(
+          `<< /Type /XObject /Subtype /Image /Width ${picture.width} /Height ${picture.height} ` +
+          `/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${alpha.length} >>`,
+          alpha,
+        )} 0 R `
+      }
+      const data = deflateSync(raster)
       const id = add(
-        `<< /Type /XObject /Subtype /Image /Width ${picture.width} /Height ${picture.height} ` +
+        `<< /Type /XObject /Subtype /Image /Width ${picture.width} /Height ${picture.height} ${smask}` +
         `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${data.length} >>`,
         data,
       )
@@ -158,6 +171,24 @@ describe('extractPdfPhotos with pictures the page turns', () => {
     expect(name).toBeDefined()
     expect(Math.abs(width - 900)).toBeLessThanOrEqual(2)
     expect(Math.abs(height - 600)).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('extractPdfPhotos with see-through layers', () => {
+  let destDir = ''
+  afterEach(async () => {
+    await rm(destDir, { recursive: true, force: true })
+  })
+
+  it('drops a watermark layer, which is black without its transparency', async () => {
+    const photo: Picture = { width: 800, height: 600, sheet: false, box: [100, 100, 400, 300] }
+    const watermark: Picture = { width: 900, height: 700, sheet: false, box: [50, 400, 300, 233], layer: true }
+    vi.mocked(fetchPdfBuffer).mockResolvedValue(pdfWith([[photo], [photo, watermark]]))
+    destDir = await mkdtemp(join(tmpdir(), 'zvg-layers-'))
+
+    const files = await extractPdfPhotos('/test.pdf', { destDir })
+
+    expect(files).toHaveLength(2)
   })
 })
 
