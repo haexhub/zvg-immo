@@ -6,7 +6,8 @@ import { fetchResult, parseCzResult } from './result'
  *  real one also names bidders and bank accounts. */
 const page = (auction: object) => `<div data-auction="${JSON.stringify({ hash: 'Ab1cD', currency: null, ...auction })
   .replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></div>`
-const parse = (auction: object) => parseCzResult(page(auction), 'Ab1cD')
+const NOW = new Date('2026-12-31T12:00:00Z')
+const parse = (auction: object) => parseCzResult(page(auction), 'Ab1cD', NOW)
 
 const final = (outcome: string, price: number | null) => ({ state: 'final', outcome, price, currency: 'CZK', rental: false })
 
@@ -19,6 +20,19 @@ describe('parseCzResult', () => {
 
   it('does not claim a sale once the price is paid: an overbid may have replaced it', () => {
     expect(parse({ status: 'paid', current_price: 127334, result: { status: 'awarded' } })).toEqual(final('awarded', 127334))
+  })
+
+  const award = { status: 'finished', current_price: 127334, result: { status: 'awarded_overbid' } }
+
+  it('waits while a higher offer (předražek) can still be filed', () => {
+    expect(parse({ ...award, overbid_end_at: '2027-01-05T22:59:59.000+00:00' }))
+      .toEqual({ state: 'pending', recheckAt: new Date('2027-01-05T23:59:59.000Z') })
+    expect(parse({ ...award, overbid_end_at: '2026-12-30T22:59:59.000+00:00' })).toEqual(final('awarded', 127334))
+  })
+
+  it('names no price once a decision on a higher offer is published', () => {
+    const decided = { ...award, overbid_end_at: '2026-12-30T22:59:59.000+00:00', documents: { a1: { document_type: 'resolution_overbid' } } }
+    expect(parse(decided)).toEqual(final('awarded', null))
   })
 
   it('reports no bid only when the register says so', () => {

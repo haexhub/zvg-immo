@@ -8,6 +8,10 @@ const CALLED_OFF = new Set(['cancelled', 'abandoned', 'annulment'])
 const OPEN = new Set(['draft', 'upcoming', 'bidding', 'objections', 'drawn', 'deferred', 'deleted'])
 const ENDED = new Set(['finished', 'paid'])
 
+/** After the overbid window. Short: the portal drops an ended lot about when
+ *  the window closes. */
+const OVERBID_BUFFER_MS = 60 * 60_000
+
 /** Only these fields are read: the same JSON carries bidders' names and bank
  *  account numbers, which must never be stored or logged. */
 interface CzAuctionState {
@@ -16,6 +20,9 @@ interface CzAuctionState {
   current_price?: number | null
   currency?: string | null
   result?: { status?: string } | null
+  overbid_end_at?: string | null
+  /** An object keyed by id, or [] when there are none. */
+  documents?: Record<string, { document_type?: string | null }> | null
 }
 
 function readState(html: string): CzAuctionState | null {
@@ -27,7 +34,7 @@ function readState(html: string): CzAuctionState | null {
   }
 }
 
-export function parseCzResult(html: string, hash: string): FetchedResult {
+export function parseCzResult(html: string, hash: string, now = new Date()): FetchedResult {
   const auction = readState(html)
   if (auction?.hash !== hash || !auction.status) throw new Error(`portaldrazeb.cz result: not an auction page for ${hash}`)
 
@@ -43,10 +50,17 @@ export function parseCzResult(html: string, hash: string): FetchedResult {
   if (result !== 'awarded' && result !== 'awarded_overbid') {
     throw new Error(`portaldrazeb.cz result: unknown result "${result}"`)
   }
+  const overbidEnd = Date.parse(auction.overbid_end_at ?? '')
+  const recheckAt = new Date(overbidEnd + OVERBID_BUFFER_MS)
+  if (now < recheckAt) return { state: 'pending', recheckAt }
+  // Never 'sold': an overbid (předražek) is filed with the bailiff, and the
+  // portal keeps showing the hammer price. Only the bailiff's decision, filed
+  // among the documents, tells that another price applies.
+  if (Object.values(auction.documents ?? {}).some((doc) => doc.document_type === 'resolution_overbid')) {
+    return { ...final, outcome: 'awarded', price: null }
+  }
   if (auction.currency && auction.currency !== 'CZK') throw new Error('portaldrazeb.cz result: unexpected currency')
   if (!auction.current_price) throw new Error(`portaldrazeb.cz result: no price for ${hash}`)
-  // Never 'sold': an overbid (předražek) filed with the bailiff can still
-  // replace the winner and the price.
   return { ...final, outcome: 'awarded', price: auction.current_price }
 }
 
