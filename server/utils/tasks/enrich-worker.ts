@@ -353,7 +353,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
           const priorEntry = priorRecord?.auction.extraction ?? undefined
 
           // Photo pipeline — see enrich-photos.ts.
-          activity.step(a, 'photos')
+          if (nativePhotoUrls(a).length > 0 || (hasDetailData && needsPhotoBackfill(a))) activity.step(a, 'photos')
           const photoOutcome = await processEnrichPhotos(a, priorEntry, prevState, documentIdentity, {
             at,
             scopedForce,

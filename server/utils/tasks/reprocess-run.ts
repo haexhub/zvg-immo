@@ -226,6 +226,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
         const base = await buildReprocessInput(platform, externalId, priorEntry, llmConfig, {
           nativeDocuments: supportsNativeBatchDocuments(llmConfig),
           artifactState,
+          onStep: (step) => activity.step(candidate, step, { title: record.auction.title }),
         })
         if (!base || !base.input) {
           bump(country, 'skipped')
@@ -244,6 +245,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
           bump(country, 'llmCalls')
           llmCallsByPlatform.set(platform, (llmCallsByPlatform.get(platform) ?? 0) + 1)
           batchItems.push({ key, input: base.input })
+          outcome = 'deferred'
           batchArtifactVersions.set(key, base.artifactVersionId)
           batchRulesHints.set(key, base.input.rulesHint ?? null)
           // Keep the currently visible extraction intact while the replacement
@@ -374,7 +376,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
         persistCtx, record, result.entry, result.artifactVersionId, result.llmFailures, result.auction, result.llmCalled || result.llmInputEmpty,
         result.llmConfigUsed, result.llmDurationMs, result.llmUsage,
       ).catch((persistErr) => { throw markPersistFailure(persistErr) })
-      if (result.llmCalled) outcome = result.entry.source === 'llm' ? 'done' : 'failed'
+      if (result.llmCalled) outcome = /* a failed call raises the counter */ result.llmFailures > priorLlmFailures ? 'failed' : 'done'
     } catch (err) {
       outcome = 'failed'
       // Also where a rate limit/quota error (see llm.ts's isRateLimitError())
@@ -445,8 +447,8 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
       }
     } finally {
       releaseReservation(reservedCalls)
-      // A deferred candidate is still ahead of this run.
-      if (outcome !== 'deferred') activity.finish(candidate, outcome)
+      if (outcome === 'deferred') activity.defer(candidate) // or batch-queued: still ahead
+      else activity.finish(candidate, outcome)
       void report(
         { candidatesTotal: candidates.length, ...totals, rulesFalsified },
         { lastLlmError, progressByCountry: Object.fromEntries(progressByCountry) },

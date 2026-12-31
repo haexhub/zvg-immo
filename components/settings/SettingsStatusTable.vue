@@ -42,15 +42,20 @@ const canRetry = computed(() => props.retryable && props.selection.bucket !== 'p
 // The parent remounts per selection, so the stage cannot change underneath.
 const activityStage = props.selection.stage === 'crawl' || props.selection.stage === 'llm' ? props.selection.stage : null
 const keyOf = (item: { platform: string; externalId: string }) => `${item.platform}:${item.externalId}`
-const { activity, now, load: loadActivity } = activityStage
+const { activity, load: loadActivity } = activityStage
   ? useAuctionActivity(props.country, activityStage, () => list.value.items.map(keyOf))
-  : { activity: ref<AuctionActivity>({ active: [], states: {} }), now: ref(0), load: async () => {} }
+  : { activity: ref<AuctionActivity | null>(null), load: async () => {} }
+const active = computed(() => activity.value?.active ?? [])
+const now = computed(() => activity.value ? Date.parse(activity.value.now) : 0)
 // Listed above the table, whatever filter and page show: an auction moves from
 // "open" to "in progress" while a run works on it.
-const activeKeys = computed(() => new Set(activity.value.active.map(keyOf)))
+const activeKeys = computed(() => new Set(active.value.map(keyOf)))
 const rows = computed(() => list.value.items.filter((item) => !activeKeys.value.has(keyOf(item))))
 function stateOf(item: StatusListItem) {
-  return activity.value.states[keyOf(item)] ?? (props.selection.bucket === 'open' ? 'unplanned' as const : undefined)
+  // "Not scheduled" only says something while a run is under way; before one
+  // has its candidates, or before the first answer, nothing is known.
+  return activity.value?.states[keyOf(item)]
+    ?? (activity.value?.running && props.selection.bucket === 'open' ? 'unplanned' as const : undefined)
 }
 function errorTime(item: StatusListItem): string {
   const at = item.lastErrorAt ?? item.startedAt
@@ -147,10 +152,10 @@ defineExpose({ reload: load })
       <Search class="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
       <ShadcnInput v-model="search" :aria-label="$t('settings.countryOverview.filterHint')" :placeholder="$t('settings.countryOverview.filterPlaceholder')" class="pl-8" />
     </div>
-    <section v-if="activityStage && activity.active.length > 0" class="rounded-md border" :aria-label="$t('settings.progress.active', { count: activity.active.length })">
-      <h3 class="border-b px-3 py-2 text-sm font-semibold">{{ $t('settings.progress.active', { count: activity.active.length }) }}</h3>
+    <section v-if="activityStage && active.length > 0" class="rounded-md border" :aria-label="$t('settings.progress.active', { count: active.length })">
+      <h3 class="border-b px-3 py-2 text-sm font-semibold">{{ $t('settings.progress.active', { count: active.length }) }}</h3>
       <ul>
-        <li v-for="item in activity.active" :key="keyOf(item)" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
+        <li v-for="item in active" :key="keyOf(item)" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
           <NuxtLink :to="`/admin/auktion/${item.platform}/${item.externalId}`" class="max-w-xs truncate text-sm font-medium hover:underline">{{ item.title || item.externalId }}</NuxtLink>
           <span class="text-xs text-muted-foreground">{{ item.platform }}</span>
           <SettingsAuctionProgress :stage="activityStage" :item="item" :now="now" />
