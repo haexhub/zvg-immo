@@ -20,6 +20,11 @@ const LIST_PRICE_ONLY_PLATFORMS = new Set([
 ])
 const BGN_PER_EUR = 1.95583
 
+/** Start-price platforms that sell in a local currency too. The appraisal is in
+ *  the listing's currency and may equal the opening price, which in Romania is
+ *  the appraised value at a first auction. */
+const LOCAL_CURRENCY_PLATFORMS = new Set(['ro-repes'])
+
 /** True for a stored number that is just the starting price. A real appraisal
  *  never equals it: Bulgarian sales open below the appraised value. */
 function isStartingPrice(value: number | null | undefined, startingBid: number | null | undefined): boolean {
@@ -49,6 +54,11 @@ function isLevaAmount(value: number, text: string): boolean {
  *  the auction and extraction freshly read from the database, and hands the
  *  stored appraisal value back to the extraction so a later write without an
  *  LLM pass does not lose it. */
+/** True while such an appraisal still lacks its euro amount. */
+export function awaitsEurConversion(auction: Auction): boolean {
+  return LOCAL_CURRENCY_PLATFORMS.has(auction.platform) && auction.marketValue != null && auction.marketValueEur == null
+}
+
 export function sanitizeStoredMarketValue(auction: Auction, extraction: AuctionExtraction | null): void {
   if (!LIST_PRICE_ONLY_PLATFORMS.has(auction.platform)) return
   const startingBid = auction.startingBid
@@ -67,6 +77,15 @@ export function sanitizeStoredMarketValue(auction: Auction, extraction: AuctionE
 /** Makes the appraisal value of an extraction the auction's market value,
  *  including "none". Returns false for platforms that publish their own. */
 export function applyAppraisalValue(auction: Auction, extraction: AuctionExtraction): boolean {
+  if (LOCAL_CURRENCY_PLATFORMS.has(auction.platform)) {
+    // Despite its name, the extraction states the amount in the listing's currency.
+    const value = extraction.marketValueEur
+    if (value === undefined) return true
+    auction.marketValue = value
+    auction.marketValueEur = auction.currency === 'EUR' ? value : null
+    auction.marketValueText = extraction.marketValueText ?? null
+    return true
+  }
   if (!LIST_PRICE_ONLY_PLATFORMS.has(auction.platform)) return false
   if (extraction.marketValueEur === undefined) return true
   let value = extraction.marketValueEur

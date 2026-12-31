@@ -45,6 +45,7 @@ import { aloCrawler } from './alo'
 import { bcpeaCrawler } from './bcpea'
 import { finaCrawler } from './hr'
 import { notarSkCrawler } from './sk'
+import { repesCrawler } from './ro'
 import { exekutorSkCrawler } from './sk/exekutor'
 
 /**
@@ -91,6 +92,7 @@ export const platforms: readonly PlatformCrawler[] = [
   bcpeaCrawler,
   finaCrawler,
   notarSkCrawler,
+  repesCrawler,
   exekutorSkCrawler,
 ] as const
 

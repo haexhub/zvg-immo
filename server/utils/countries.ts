@@ -30,6 +30,7 @@ export const COUNTRY_NAMES: Record<string, string> = {
   us: 'USA',
   bg: 'Bulgarien',
   hr: 'Kroatien',
+  ro: 'Rumänien',
 }
 
 /** German display name for an ISO alpha-2 code, falling back to the

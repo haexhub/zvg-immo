@@ -30,6 +30,7 @@ RUN apk add --no-cache poppler-utils wget tesseract-ocr \
     tesseract-ocr-data-hun tesseract-ocr-data-bul tesseract-ocr-data-est \
     tesseract-ocr-data-lav tesseract-ocr-data-lit tesseract-ocr-data-slv \
     tesseract-ocr-data-isl tesseract-ocr-data-hrv tesseract-ocr-data-slk \
+    tesseract-ocr-data-ron \
     tesseract-ocr-data-osd
 
 ENV NODE_ENV=production \
