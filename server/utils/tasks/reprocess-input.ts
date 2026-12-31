@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Auction, AuctionExtraction, CuratedPhoto } from '~/types/auction'
 import type { LlmConfig, LlmInput } from '~/server/utils/extract/llm'
+import type { ActivityStep } from '~/server/utils/auction-activity'
 import type { PhotoCuration } from '~/server/utils/extract/llm-clamp'
 import { prepareArchivedLlmDocuments, type PreparedAttachmentDocument } from '~/server/utils/extract/llm-documents'
 import type { DocumentSummaryInput } from '~/server/utils/extract/pdf-documents'
@@ -340,6 +341,7 @@ export async function buildReprocessInput(
      *  reprocess-run.ts never does, so it keeps getting the combined
      *  pdfText/pdfPageImages/pdfBytes input unconditionally. */
     allowMapReduce?: boolean
+    onStep?: (step: ActivityStep) => void
   } = {},
 ): Promise<
   {
@@ -364,6 +366,7 @@ export async function buildReprocessInput(
     auction: Auction
   } | null
 > {
+  opts.onStep?.('documents')
   // Newest snapshot, with the detail data (description, ...) it lacks filled
   // in from the last enriched one — see archived-auction.ts.
   const auction = await readArchivedAuctionSnapshot(platform, externalId)
@@ -388,6 +391,7 @@ export async function buildReprocessInput(
       ? await buildCandidateImages(platform, externalId, priorEntry?.photos?.map(normalizePhoto))
       : undefined
     photoSourceIndices = candidates?.sourceIndices
+    opts.onStep?.('reading')
     const documentParts = await prepareArchivedLlmDocuments(auction, {
       nativeDocuments: usingNativeDoc,
       artifactVersionId: artifactState.latest?.id ?? null,

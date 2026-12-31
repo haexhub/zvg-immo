@@ -10,9 +10,8 @@ import { readLatestArtifactVersions } from '~/server/utils/artifact-version-stat
 import { readAuctionFetchStates, writeAuctionCrawlFetchState, writeAuctionEnrichClaim, writeAuctionPhotoPipelineState } from '~/server/utils/auction-fetch-state'
 import { deriveMarketValueEur, getRates } from '~/server/utils/exchange-rate'
 import { matchAlerts } from '~/server/utils/alert-matching'
-import { prepareLiveLlmDocuments } from '~/server/utils/extract/llm-documents-live'
 import { interleaveByPlatform } from '~/server/utils/interleave-by-platform'
-import { archiveAuction, archiveDocumentSet } from '~/server/utils/raw-archive'
+import { archiveAuction } from '~/server/utils/raw-archive'
 import { cacheKey, readVerkehrswertCache } from '~/server/utils/verkehrswert-cache'
 import { recordObservations } from '~/server/utils/history'
 import { recordCrawlScope } from '~/server/utils/crawl-state'
@@ -31,6 +30,8 @@ import { finalizeEnrichPersistence } from './enrich-persistence'
 import { noteEnrichItemStored } from '~/server/utils/enrich-resume'
 import { processEnrichPhotos } from './enrich-photos'
 import { downloadsPaused, enrichWorkers, hasDetailFields } from './enrich-item'
+import { archiveEnrichDocuments } from './enrich-documents'
+import { trackAuctions } from '~/server/utils/auction-activity'
 
 const ENRICH_CONCURRENCY = 8
 // How many of this run's errors go into the single-line lastWarning preview
@@ -224,6 +225,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
       )
     }
     let cursor = 0
+    const activity = trackAuctions('crawl', todo)
     async function worker() {
       while (cursor < todo.length) {
         throwIfTaskAborted(signal)
@@ -236,6 +238,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
         // their document/photo steps from the stored payload, unless the host
         // those would download from is paused (downloadsPaused below).
         if (rateLimitedPlatforms.has(a.platform) && needsEnrich(a)) {
+          activity.finish(a, 'unplanned')
           deferred++
           reportItemDone(a)
           continue
@@ -247,6 +250,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
         try {
           // Fresh timestamp, not the shared `at` below (fixed at run start).
           await writeAuctionEnrichClaim(a.platform, a.externalId, new Date().toISOString())
+          activity.step(a, 'detail')
           const crawler = byPlatform.get(a.platform)
           const key = cacheKey(a.platform, a.externalId)
 
@@ -277,6 +281,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
           // in flight when the rate limit surfaced. The finally below still
           // releases the claim.
           if (!fetchDone && rateLimitedPlatforms.has(a.platform) && needsEnrich(a)) {
+            activity.finish(a, 'unplanned')
             deferred++
             reportItemDone(a)
             continue
@@ -320,6 +325,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
           }
 
           if (downloadsPaused(a)) {
+            activity.finish(a, 'unplanned')
             deferred++
             reportItemDone(a)
             continue
@@ -334,24 +340,9 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
             authority: a.authority,
           }
 
-          // Document archiving: download every candidate attachment and store
-          // its bytes (artifact_versions/artifact_version_items + artifact_blobs).
-          // Only the archived bytes matter here — reprocess.ts re-reads and
-          // parses them independently, so this task never needs to keep the
-          // parsed text/pages around.
           if (hasDetailData && needsDocumentSetCheck(a)) {
-            const preparedDocuments = await prepareLiveLlmDocuments(a.attachments, documentIdentity, at)
-            if (!preparedDocuments.documentSetComplete) {
-              if (a.attachments.length > 0) {
-                const detail = preparedDocuments.errors?.length ? `: ${preparedDocuments.errors.join('; ')}` : ''
-                pushRunError('document_archive_incomplete', `Dokumentarchiv ${a.platform}:${a.externalId} ist unvollständig${detail}`, a)
-              }
-            } else {
-              const archivedSet = await archiveDocumentSet(documentIdentity, preparedDocuments.documentSetItems, at)
-              if (!archivedSet && a.attachments.length > 0) {
-                pushRunError('document_manifest_write_failed', `Dokumentmanifest ${a.platform}:${a.externalId} konnte nicht gespeichert werden`, a)
-              }
-            }
+            activity.step(a, 'documents')
+            await archiveEnrichDocuments(a, documentIdentity, at, pushRunError)
           }
 
           // Re-read the live row instead of trusting the run-start summaries in
@@ -362,6 +353,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
           const priorEntry = priorRecord?.auction.extraction ?? undefined
 
           // Photo pipeline — see enrich-photos.ts.
+          activity.step(a, 'photos')
           const photoOutcome = await processEnrichPhotos(a, priorEntry, prevState, documentIdentity, {
             at,
             scopedForce,
@@ -401,6 +393,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
           // Make this auction visible right away instead of waiting for the
           // whole run to finish — otherwise a freshly activated country shows
           // nothing in /search until every listing has been processed.
+          activity.step(a, 'saving')
           try {
             if (a.marketValueEur == null) {
               const vwHit = vwCache[cacheKey(a.platform, a.externalId)]
@@ -442,7 +435,9 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
             pushRunError('enrich_claim', `Enrich-Claim ${a.platform}:${a.externalId}: ${(err as Error).message}`, a)
           }
         }
-        if (!failedAuctions.has(cacheKey(a.platform, a.externalId))) archived++
+        const failed = failedAuctions.has(cacheKey(a.platform, a.externalId))
+        if (!failed) archived++
+        activity.finish(a, failed ? 'failed' : 'done')
         reportItemDone(a)
       }
     }
@@ -450,6 +445,7 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
     // while its siblings still finish their in-flight item (detail fetch,
     // downloads, claim release) and would write alongside the next run.
     const settled = await Promise.allSettled(Array.from({ length: enrichWorkers(todo, byPlatform, ENRICH_CONCURRENCY) }, worker))
+    activity.end()
     const rejected = settled.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected')
     if (rejected) throw rejected.reason
     // The per-country snapshot outlives the run in /settings, so its final

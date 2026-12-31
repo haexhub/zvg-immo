@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readAuctionActivity } from '../utils/auction-activity'
 import type { Attachment, Auction, CrawlResult } from '~/types/auction'
 import type { PlatformCrawler } from '../crawlers/types'
 import type { AuctionFetchState } from '../utils/auction-fetch-state'
@@ -487,6 +488,21 @@ describe('runEnrich detail-dependent document and photo steps', () => {
 
     expect(prepareLiveLlmDocuments).toHaveBeenCalledWith([appraisal], expect.anything(), expect.any(String))
     expect(archiveDocumentSet).toHaveBeenCalled()
+  })
+
+  it('reports each step of an auction and forgets it when the run ends', async () => {
+    const steps: string[] = []
+    const note = () => { steps.push(...readAuctionActivity('de', 'crawl').active.map((item) => item.step)) }
+    testPlatforms.push({ id: 'test-platform', enrichOne: vi.fn(async (a: Auction) => { note(); a.attachments = [appraisal] }) } as never)
+    vi.mocked(crawlAll).mockResolvedValue(crawlResult([{ ...auction(), photoUrls: ['https://example.test/front.jpg'] }]))
+    vi.mocked(archiveDocumentSet).mockImplementationOnce(async () => { note(); return true as never })
+    vi.mocked(downloadNativeImages).mockImplementationOnce(async () => { note(); return [] })
+    vi.mocked(writeAuctionDetails).mockImplementationOnce(async () => { note(); return { version: 1, changed: true } })
+
+    await runEnrich({ country: 'de' })
+
+    expect(steps).toEqual(['detail', 'documents', 'photos', 'saving'])
+    expect(readAuctionActivity('de', 'crawl', ['test-platform:42'])).toEqual({ active: [], states: {} })
   })
 })
 

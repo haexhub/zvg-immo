@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readAuctionActivity } from '../utils/auction-activity'
 import type { Auction, AuctionExtraction } from '~/types/auction'
 import type { ClampedExtraction } from '../utils/extract/llm-clamp'
 import type { ReprocessInput } from '../utils/tasks/reprocess-input'
@@ -1629,8 +1630,10 @@ describe('runReprocess parallel lanes', () => {
     vi.mocked(isRateLimitError).mockImplementation((err) => err === rateLimit)
     vi.mocked(isLlmProviderUnavailable).mockImplementation((err) => err === rateLimit)
     let answered = 0
+    const asked: unknown[] = []
     vi.mocked(extractByLlm).mockImplementation(async (_input, config, opts) => {
       opts?.onProviderAttempt?.()
+      asked.push(...readAuctionActivity('de', 'llm').active.map(({ step, model, rejections }) => ({ step, model, rejections })))
       if (config === primary) throw rateLimit
       answered++
       return null
@@ -1638,6 +1641,10 @@ describe('runReprocess parallel lanes', () => {
 
     const result = await runReprocess({ country: 'de' })
 
+    // Several candidates are in flight at once, so only membership is asserted.
+    expect(asked).toContainEqual({ step: 'llm', model: 'primary', rejections: 0 })
+    expect(asked).toContainEqual({ step: 'llm', model: 'fallback', rejections: 1 })
+    expect(readAuctionActivity('de', 'llm').active).toEqual([])
     expect(answered).toBe(4)
     expect(result.llmCalls).toBe(4)
     expect(result.warning).toBeUndefined()

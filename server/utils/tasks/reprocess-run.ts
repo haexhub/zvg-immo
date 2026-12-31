@@ -22,10 +22,8 @@ import { createReprocessProgress, recordReprocessProgress, withReprocessSlot } f
 import { reprocessAuction } from './reprocess-single'
 import { isReprocessEligible, rulesOnlyRebuildChangesEntry } from './reprocess-eligibility'
 import { submitReprocessBatch } from './reprocess-batch-submit'
-
-/** Transient provider errors (5xx, 408, no response) a run waits out before it
- *  gives up; see transientProviderErrors in runReprocess. */
-const MAX_TRANSIENT_PROVIDER_ERRORS = 3
+import { createTransientRecovery, MAX_TRANSIENT_PROVIDER_ERRORS } from './reprocess-provider-recovery'
+import { trackAuctions } from '~/server/utils/auction-activity'
 
 export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSignal, report: ReportRunProgress = recordReprocessProgress): Promise<ReprocessResult> {
   const startedAt = Date.now()
@@ -107,22 +105,10 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
 
   // Parallel lanes update aggregate and per-country counters together.
   const { totals, bump, progressByCountry } = createReprocessProgress(candidates)
+  const activity = trackAuctions('llm', candidates)
   let rulesFalsified = 0
   let stopRun = false
-  // Bounded run-level recovery for transient claude-proxy errors.
-  let transientRecoveryEpisodes = 0
-  const activeTransientRecovery = new Map<string, Promise<boolean>>()
-  async function waitForTransientRecovery(config: LlmConfig | null): Promise<boolean> {
-    const key = config?.provider === 'claude-proxy' && config.baseUrl ? config.baseUrl : null
-    const existing = key ? activeTransientRecovery.get(key) : undefined
-    if (existing) return existing
-    if (transientRecoveryEpisodes >= MAX_TRANSIENT_PROVIDER_ERRORS) return false
-
-    transientRecoveryEpisodes++
-    const probe = waitForProviderRecovery(config)
-    if (key) activeTransientRecovery.set(key, probe)
-    return probe.finally(() => { if (key && activeTransientRecovery.get(key) === probe) activeTransientRecovery.delete(key) })
-  }
+  const transientRecovery = createTransientRecovery()
   // Reservations keep parallel lanes from overspending the shared LLM budget.
   let llmReserved = 0
   const llmReservedByPlatform = new Map<string, number>()
@@ -181,6 +167,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
     // Hoisted like syncLlmAttempted: whether writeAuctionLlmClaim ran, since
     // syncConfigs itself is scoped inside the try block below.
     let llmClaimed = false
+    let outcome: 'done' | 'failed' | 'unplanned' | 'deferred' = 'unplanned'
     try {
       const key = cacheKey(platform, externalId)
       const record = await records.get(platform, externalId)
@@ -205,6 +192,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
       // candidate waits for the second pass instead of going rules-only now.
       if (llmConfig && !opts.ignoreLlmBudget && !opts.force && budgetLeft && !platformRoom) {
         deferred.add(candidate)
+        outcome = 'deferred'
         return
       }
       const llmReady = !!llmConfig && (opts.ignoreLlmBudget || (budgetLeft && platformRoom))
@@ -309,6 +297,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
       const result = await reprocessAuction(platform, externalId, priorEntry, syncConfigs[0] ?? null, at, {
         artifactState,
         priorLlmFailures,
+        onStep: (step, detail) => activity.step(candidate, step, { title: record.auction.title, ...detail }),
         // Snapshot of what's actually left in this run's budget right now —
         // only meaningful to the map-reduce path (see reprocess-single.ts),
         // which needs to know its own hard ceiling before spending anything,
@@ -366,7 +355,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
         // buildReprocessInput bailed before persistEntry could clear the claim.
         if (llmClaimed) await writeAuctionLlmClaim(platform, externalId, null)
         // Map-reduce needs two calls; a platform share of one never fits it.
-        if (cappedByPlatformShare) deferred.add(candidate)
+        if (cappedByPlatformShare) { deferred.add(candidate); outcome = 'deferred' }
         else bump(country, 'skipped')
         return
       }
@@ -380,11 +369,14 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
       bump(country, 'processed')
 
       // Persist each result immediately so a long run survives a deployment.
+      if (result.llmCalled) activity.step(candidate, 'saving')
       await persistReprocessEntry(
         persistCtx, record, result.entry, result.artifactVersionId, result.llmFailures, result.auction, result.llmCalled || result.llmInputEmpty,
         result.llmConfigUsed, result.llmDurationMs, result.llmUsage,
       ).catch((persistErr) => { throw markPersistFailure(persistErr) })
+      if (result.llmCalled) outcome = result.entry.source === 'llm' ? 'done' : 'failed'
     } catch (err) {
+      outcome = 'failed'
       // Also where a rate limit/quota error (see llm.ts's isRateLimitError())
       // lands: reprocessAuction/extractByLlm deliberately let it propagate
       // here instead of resolving to null, so the stored details stay untouched
@@ -442,8 +434,8 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
         // 404 is transient for provider-local retries, but here may mean a
         // missing model/route and must follow the ordinary 4xx stop path.
         const transient = status !== 404 && isTransientRequestError(providerError)
-        if (transient && await waitForTransientRecovery(lastLlmConfig ?? llmConfig)) {
-          console.warn(`[reprocess] LLM provider error, recovery episode ${transientRecoveryEpisodes}/${MAX_TRANSIENT_PROVIDER_ERRORS} this run, provider answers again — continuing: ${err.message}`)
+        if (transient && await transientRecovery.wait(lastLlmConfig ?? llmConfig)) {
+          console.warn(`[reprocess] LLM provider error, recovery episode ${transientRecovery.episodes()}/${MAX_TRANSIENT_PROVIDER_ERRORS} this run, provider answers again — continuing: ${err.message}`)
           return
         }
         warning = `LLM-Providerfehler: ${err.message}`
@@ -453,6 +445,8 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
       }
     } finally {
       releaseReservation(reservedCalls)
+      // A deferred candidate is still ahead of this run.
+      if (outcome !== 'deferred') activity.finish(candidate, outcome)
       void report(
         { candidatesTotal: candidates.length, ...totals, rulesFalsified },
         { lastLlmError, progressByCountry: Object.fromEntries(progressByCountry) },
@@ -461,14 +455,18 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   }
 
   const inSlot = (candidate: Candidate) => withReprocessSlot(concurrency, async () => { if (!stopRun) await handleCandidate(candidate) })
-  await runPool(candidates, concurrency, inSlot, () => stopRun)
-  // Fair-share pass done: whatever budget the other platforms did not use goes
-  // to the deferred candidates (alo is ~95 % of the bulgarian backlog but only
-  // one platform among ~13). Each candidate is handled exactly once overall.
-  if (deferred.size > 0 && !stopRun) {
-    llmCapPerPlatform = Infinity
-    console.log(`[reprocess] second pass: ${deferred.size} candidates deferred by the per-platform share, ${Math.max(0, maxLlmPerRun - totals.llmCalls)} calls left`)
-    await runPool(candidates.filter((candidate) => deferred.has(candidate)), concurrency, inSlot, () => stopRun)
+  try {
+    await runPool(candidates, concurrency, inSlot, () => stopRun)
+    // Fair-share pass done: whatever budget the other platforms did not use goes
+    // to the deferred candidates (alo is ~95 % of the bulgarian backlog but only
+    // one platform among ~13). Each candidate is handled exactly once overall.
+    if (deferred.size > 0 && !stopRun) {
+      llmCapPerPlatform = Infinity
+      console.log(`[reprocess] second pass: ${deferred.size} candidates deferred by the per-platform share, ${Math.max(0, maxLlmPerRun - totals.llmCalls)} calls left`)
+      await runPool(candidates.filter((candidate) => deferred.has(candidate)), concurrency, inSlot, () => stopRun)
+    }
+  } finally {
+    activity.end()
   }
   // The per-country snapshot outlives the run in /settings, so its final
   // state has to get past the progress throttle — with a fast loop the last

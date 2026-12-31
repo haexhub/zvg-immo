@@ -1,4 +1,5 @@
 import type { Auction, AuctionExtraction, CuratedPhoto } from '~/types/auction'
+import type { ActivityStep, StepDetail } from '~/server/utils/auction-activity'
 import { extractByLlm, type LlmConfig, type LlmUsage } from '~/server/utils/extract/llm'
 import { isDailyQuotaError, isLlmProviderUnavailable } from '~/server/utils/extract/llm-errors'
 import type { PhotoCuration } from '~/server/utils/extract/llm-clamp'
@@ -38,6 +39,8 @@ export async function reprocessAuction(
      *  platform's share, the fallback gets no slot and the primary's error
      *  stops the whole run. */
     onLlmFallback?: () => void
+    /** Progress for /settings: what happens to this auction right now. */
+    onStep?: (step: ActivityStep, detail?: StepDetail) => void
     /** Fires when a config turned out to be over its *daily* quota, which no
      *  amount of waiting fixes within this run. Lets the caller drop it from
      *  the chain for every remaining candidate instead of paying the failed
@@ -95,7 +98,7 @@ export async function reprocessAuction(
 } | null> {
   const artifactState = opts.artifactState ?? await readArtifactProcessingState(platform, externalId)
   let base = opts.prebuiltBase
-    ?? await buildReprocessInput(platform, externalId, priorEntry, llmConfig, { artifactState, allowMapReduce: true })
+    ?? await buildReprocessInput(platform, externalId, priorEntry, llmConfig, { artifactState, allowMapReduce: true, onStep: opts.onStep })
   if (!base) return null
 
   if (!llmConfig) {
@@ -185,6 +188,7 @@ export async function reprocessAuction(
       `[reprocess] map-reduce for ${platform}:${externalId} — ${documentsForMapPhase.length} document group(s) + 1 reduce call`,
     )
     const attemptStartedAt = Date.now()
+    opts.onStep?.('llm', { model: mapReduceConfig.model })
     const mapReduce = await runMapReduceExtraction(documentsForMapPhase, base.input!, mapReduceConfig, {
       onLlmAttempt,
       onLlmError: opts.onLlmError,
@@ -205,6 +209,7 @@ export async function reprocessAuction(
     llmDurationMs = Date.now() - attemptStartedAt
   } else {
     let previousError: unknown
+    let rejections = 0
     for (const [attemptIndex, { config, index: configIndex }] of eligibleConfigs.entries()) {
       if (configIndex > 0) {
         // Each fallback attempt is one more counted call. The caller reserved
@@ -215,7 +220,7 @@ export async function reprocessAuction(
         // raw-PDF path vs. every other provider's rasterized images) depends on
         // which provider is actually being asked, and the fallback's provider
         // can differ from the one buildReprocessInput was first built for.
-        const rebuilt = await buildReprocessInput(platform, externalId, priorEntry, config, { artifactState })
+        const rebuilt = await buildReprocessInput(platform, externalId, priorEntry, config, { artifactState, onStep: opts.onStep })
         if (!rebuilt) {
           if (previousError) throw previousError
           break
@@ -226,6 +231,7 @@ export async function reprocessAuction(
       let providerError: string | null = null
       let attemptUsage: LlmUsage | null = null
       const attemptStartedAt = Date.now()
+      opts.onStep?.('llm', { model: config.model, rejections })
       try {
         // Provenance hangs off onProviderAttempt, not off "extractByLlm
         // returned": it bails out with null *before* attempting when the
@@ -270,6 +276,7 @@ export async function reprocessAuction(
         const isLast = attemptIndex === eligibleConfigs.length - 1
         if (isLast || !isLlmProviderUnavailable(err)) throw err
         previousError = err
+        rejections++
         if (attemptStarted) opts.onLlmFallback?.()
         console.warn(
           `[reprocess] ${config.provider ?? 'openai-compatible'}/${config.model} unavailable for ${platform}:${externalId}, trying next configured model: ${(err as Error).message}`,
