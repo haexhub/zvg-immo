@@ -19,3 +19,7 @@
 - [x] T012 OCR: `sk: ['slk']` in `pdf-ocr.ts`, `tesseract-ocr-data-slk` im `Dockerfile`
 - [x] T013 entfällt: Titel ist neutral, die Objektart liefert die Extraktion
 - [x] T014 Test und Crawler `server/crawlers/sk/` (Liste, Detail, Ergebnis), registrieren
+
+## Phase 3: Slowakische Gerichtsvollzieher-Versteigerungen (eigener PR)
+
+- [x] T015 Test und Crawler `server/crawlers/sk/exekutor/`, registrieren, `HOST_LIMITS`

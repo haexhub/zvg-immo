@@ -39,6 +39,8 @@ export const HOST_LIMITS: Record<string, HostLimit> = {
   ].map((host) => [host, DEFAULT_LIMIT])),
   // Serves a notice instead after about ten pages; the crawler waits that out.
   'notar.sk': { concurrency: 1, gapMs: 12_000, refusalNotice: 'povolený počet vyhľadávaní' },
+  // Its refusal behaviour is unknown, and a first crawl asks for hundreds of pages.
+  'justice.gov.sk': { concurrency: 1, gapMs: 2_000 },
   // Answers 429 under load.
   'astegiudiziarie.it': { concurrency: 2, gapMs: 1_000 },
 }

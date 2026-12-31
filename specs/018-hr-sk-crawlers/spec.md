@@ -80,10 +80,23 @@ ist vor dem Ausrollen zu bestätigen.
 - Produktionsmodule bleiben unter 500 Zeilen; Parser haben Tests gegen gekürzte Fixtures
   ohne Personennamen.
 
+## Nachtrag: Gerichtsvollzieher-Versteigerungen (`sk-exekutor`)
+
+Die robots.txt des Amtsblatts (Obchodný vestník) sperrt die Meldungsseiten. Der Operator hat am
+2026-12-31 entschieden, sie trotzdem abzurufen; die Domain ist auf eine Anfrage je zwei Sekunden
+gedrosselt.
+
+- Quelle sind die „Dražobná vyhláška“-Meldungen der letzten 90 Ausgaben, nur Immobilien.
+- Gutachtenwert ist der Marktwert, das Mindestgebot der Startpreis.
+- Absagen entfernen die Auktion, Terminänderungen verschieben sie (Zuordnung über die
+  Veröffentlichungsnummer, sonst Aktenzeichen und alter Termin).
+- Namen und Anschriften der Eigentümer werden nie gelesen; das Meldungs-PDF wird nur über die
+  Originalseite erreicht und nicht als Anhang geladen.
+- Grundstücksfläche nur, wenn das ganze Objekt versteigert wird und keine Wohnung dabei ist.
+- Keine Ergebnisse: das Amtsblatt veröffentlicht keine Zuschläge.
+
 ## Out of Scope
 
-- Slowakische Gerichtsvollzieher-Versteigerungen: das Amtsblatt (Obchodný vestník) sperrt
-  seine Detailseiten per robots.txt.
 - Anhänge aus FINAs „Javna objava“.
 - Andere Verkaufsgegenstände als Immobilien.
 
