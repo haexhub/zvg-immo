@@ -36,6 +36,11 @@ describe('parseCzResult', () => {
     expect(parse({ ...award, overbid_end_at: '2026-12-17T11:00:00.000+00:00' })).toEqual(final('awarded', 127334))
   })
 
+  it('looks right after a window that closes within a day', () => {
+    expect(parse({ ...award, overbid_end_at: '2026-12-31T14:00:00.000+00:00' }))
+      .toMatchObject({ recheckAt: new Date('2026-12-31T15:00:00.000Z') })
+  })
+
   it('does not take a missing window as a closed one', () => {
     expect(() => parse(award)).toThrow('overbid window')
     expect(() => parse({ ...award, overbid_end_at: 'soon' })).toThrow('overbid window')

@@ -67,7 +67,8 @@ export function parseCzResult(html: string, hash: string, now = new Date()): Fet
     throw new Error(`portaldrazeb.cz result: no end of the overbid window for ${hash}`)
   }
   const open = now.getTime() < windowEnd + DECISION_MS
-  const recheckAt = open ? new Date(Math.max(windowEnd + OVERBID_BUFFER_MS, now.getTime() + DAY_MS)) : null
+  const firstLook = windowEnd + OVERBID_BUFFER_MS
+  const recheckAt = open ? new Date(now.getTime() < firstLook ? firstLook : now.getTime() + DAY_MS) : null
   return { ...final, outcome: 'awarded', price: auction.current_price, ...(recheckAt && { recheckAt }) }
 }
 

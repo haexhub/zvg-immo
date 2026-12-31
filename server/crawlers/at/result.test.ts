@@ -139,6 +139,32 @@ describe('fetchResult', () => {
     await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 10))
   })
 
+  it.each([
+    ['another lot with the same facts is open to a higher offer', {
+      search: list(row('aaa1', 'Zuschlag mit Überbot'), row('aaa2', 'Zuschlag nach Überbot')),
+      aaa1: notice('Zuschlag mit Überbot - Top 1', meistbot('10,00')),
+      aaa2: notice('Zuschlag nach Überbot - Top 1', meistbot('20,00')),
+    }],
+    ['two later awards fit', {
+      search: list(row('aaa1', 'Zuschlag nach Überbot'), row('aaa2', 'Zuschlag nach Überbot')),
+      aaa1: notice('Zuschlag nach Überbot - Top 1', meistbot('20,00')),
+      aaa2: notice('Zuschlag nach Überbot - Top 1', meistbot('30,00')),
+    }],
+  ])('keeps the outbid amount provisional when %s', async (_, pages) => {
+    portal({ orig: outbid, ...pages })
+    await expect(fetchResult(ref)).resolves.toEqual({ ...final('awarded', 10), recheckAt: expect.any(Date) })
+  })
+
+  it('keeps the outbid amount provisional when the notices cannot be searched', async () => {
+    portal({ orig: outbid })
+    await expect(fetchResult({ ...ref, caseNumber: '' })).resolves.toEqual({ ...final('awarded', 10), recheckAt: expect.any(Date) })
+  })
+
+  it('takes no later amount that is less than a quarter higher: it is another lot', async () => {
+    portal({ orig: outbid, search: list(row('aaa2', 'Zuschlag nach Überbot')), aaa2: notice('Zuschlag nach Überbot - Top 1', meistbot('12,00')) })
+    await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 10))
+  })
+
   it('prefers the award after a higher offer', async () => {
     portal({
       search: list(row('aaa1', 'Zuschlag mit Überbot'), row('aaa2', 'Zuschlag nach Überbot')),
