@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Auction } from '~/types/auction'
 import { applyHrDetail } from './detail'
-import { hrDetailPage } from './test-fixtures'
+import { hrDetailPage, hrLicitatorPage } from './test-fixtures'
 
 function applied(html: string): Auction {
   const auction = { title: 'Nekretnina', address: null } as Auction
@@ -80,6 +80,11 @@ describe('applyHrDetail', () => {
   it.each(['podrum', 'spremište', 'skladište'])('does not count a %s as land', (kind) => {
     const html = hrDetailPage({ objects: [{ kind, area: '12,00 m2' }] })
     expect(applied(html).sourceLandAreaSqm).toBeNull()
+  })
+
+  it('links the pictures of the gallery, and none without one', () => {
+    expect(applied(hrLicitatorPage()).photoUrls).toEqual(['https://ponip.fina.hr/ocevidnik-web/predmet_prodaje/slika/769'])
+    expect(applied(hrDetailPage()).photoUrls).toBeUndefined()
   })
 
   it('refuses a page without the object table', () => {
