@@ -24,7 +24,7 @@ describe('readDiskBreakdown', () => {
     })
     vi.mocked(getPool).mockReturnValue({ query } as never)
 
-    const breakdown = await readDiskBreakdown(dir)
+    const breakdown = await readDiskBreakdown(dir, 'images')
 
     expect(breakdown).toMatchObject({ photos: null, database: 500, tables: [{ name: 'osm_local_elements', bytes: 400 }] })
     expect(breakdown.cache).toBeGreaterThanOrEqual(20_000)

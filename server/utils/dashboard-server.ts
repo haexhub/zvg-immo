@@ -3,11 +3,11 @@
 
 import { daysUntilFull } from '~/lib/ops-thresholds'
 import { readHostMetrics, type HostMetrics } from './host-metrics'
-import { getAppRuntimeStatus } from './operations-status'
+import { readRecentStarts } from './operations-status'
 import { readDiskHistory, readLatestOpsSample, type LatestSample } from './ops-samples'
 
 export interface ServerFigures extends HostMetrics {
-  restarts24h: number
+  restarts24h: number | null
   sample: LatestSample | null
   /** Disk bytes used over time, one point per day (its last measurement). */
   history: { day: string; used: number }[]
@@ -19,18 +19,18 @@ export async function readServerFigures(now = Date.now()): Promise<ServerFigures
     console.warn(`[dashboard] ${(err as Error).message}`)
     return fallback
   }
-  const [metrics, app, sample, samples] = await Promise.all([
+  const [metrics, starts, sample, samples] = await Promise.all([
     readHostMetrics(),
-    getAppRuntimeStatus(),
+    readRecentStarts(),
     readLatestOpsSample().catch(unavailable(null)),
     readDiskHistory().catch(unavailable([])),
   ])
   const byDay = new Map(samples.map((point) => [new Date(point.at).toISOString().slice(0, 10), point.used]))
   return {
     ...metrics,
-    restarts24h: app.recentStarts.filter((start) => now - Date.parse(start) < 24 * 60 * 60 * 1000).length,
+    restarts24h: starts?.filter((start) => now - Date.parse(start) < 24 * 60 * 60 * 1000).length ?? null,
     sample,
     history: [...byDay].map(([day, used]) => ({ day, used })),
-    daysUntilFull: metrics.disk ? daysUntilFull(samples, metrics.disk.total) : null,
+    daysUntilFull: metrics.disk ? daysUntilFull(samples, metrics.disk.total, now) : null,
   }
 }

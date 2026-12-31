@@ -17,8 +17,8 @@ describe('backlogFrom', () => {
       reading('2026-12-30', 5), reading('2026-12-31', 9),
       reading('2026-12-31', 3, 'lt'),
       reading('2026-12-30', 0, 'ee'), reading('2026-12-31', 0, 'ee'),
-      // No reading on the newest day: not current any more.
-      reading('2026-12-30', 50, 'sk'),
+      // More than a day without a reading: not current any more.
+      reading('2026-12-29', 50, 'sk'),
     ], 1)
     expect(rows).toEqual([
       { country: 'gr', kind: 'llm', open: 9, change: 4, etaDays: null },
@@ -32,14 +32,14 @@ describe('readProcessingFigures', () => {
     const query = vi.fn(async (sql: string) => {
       if (sql.includes('task_run_errors')) throw new Error('boom')
       if (sql.includes('auction_fetch_state')) return { rows: [{ count: '12' }] }
-      if (sql.includes('llm_usage_events')) return { rows: [{ provider: 'abacus-proxy', model: 'ROUTE_LLM', calls: '10', failed: '4', cost: null }] }
+      if (sql.includes('llm_usage_events')) return { rows: [{ provider: 'abacus-proxy', model: 'ROUTE_LLM', calls: '10', failed: '4', cost: null, unpriced: '6' }] }
       return { rows: [] }
     })
     vi.mocked(getPool).mockReturnValue({ query } as never)
 
     await expect(readProcessingFigures('7d')).resolves.toEqual({
       detailsFetched: 12,
-      models: [{ provider: 'abacus-proxy', model: 'ROUTE_LLM', calls: 10, failed: 4, costUsd: null }],
+      models: [{ provider: 'abacus-proxy', model: 'ROUTE_LLM', calls: 10, failed: 4, costUsd: null, unpricedCalls: 6 }],
       errors: null,
       backlog: [],
     })

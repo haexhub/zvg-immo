@@ -8,20 +8,24 @@ const RETENTION_DAYS = 90
 
 export interface LatestSample {
   sampledAt: string
+  /** Disk bytes used when the breakdown was measured. */
+  diskUsed: number | null
   breakdown: DiskBreakdown
 }
 
-/** Measures and stores this hour's row; a second run within the hour replaces it. */
+/** Measures and stores this hour's row unless there already is one. */
 export async function captureOpsSample(): Promise<boolean> {
   const db = getPool()
   if (!db) return false
-  const [metrics, breakdown] = await Promise.all([readHostMetrics(), readDiskBreakdown()])
+  // Measuring is expensive: at most once per hour, also across boot and cron.
+  const done = await db.query(`SELECT 1 FROM ops_samples WHERE sampled_at = date_trunc('hour', now())`)
+  if (done.rows.length > 0) return false
+  const bucket = (useRuntimeConfig().imagesBucket as string | undefined) || null
+  const [metrics, breakdown] = await Promise.all([readHostMetrics(), readDiskBreakdown(undefined, bucket)])
   await db.query(
     `INSERT INTO ops_samples (sampled_at, disk_total, disk_used, memory_used, swap_used, load15, breakdown)
      VALUES (date_trunc('hour', now()), $1, $2, $3, $4, $5, $6)
-     ON CONFLICT (sampled_at) DO UPDATE SET disk_total = EXCLUDED.disk_total, disk_used = EXCLUDED.disk_used,
-       memory_used = EXCLUDED.memory_used, swap_used = EXCLUDED.swap_used, load15 = EXCLUDED.load15,
-       breakdown = EXCLUDED.breakdown`,
+     ON CONFLICT (sampled_at) DO NOTHING`,
     [metrics.disk?.total ?? null, metrics.disk?.used ?? null, metrics.memory?.used ?? null,
       metrics.swap?.used ?? null, metrics.load?.load15 ?? null, JSON.stringify(breakdown)],
   )
@@ -32,10 +36,13 @@ export async function captureOpsSample(): Promise<boolean> {
 export async function readLatestOpsSample(): Promise<LatestSample | null> {
   const db = getPool()
   if (!db) return null
-  const { rows } = await db.query<{ sampled_at: Date; breakdown: DiskBreakdown }>(
-    'SELECT sampled_at, breakdown FROM ops_samples ORDER BY sampled_at DESC LIMIT 1',
+  const { rows } = await db.query<{ sampled_at: Date; disk_used: string | null; breakdown: DiskBreakdown }>(
+    'SELECT sampled_at, disk_used, breakdown FROM ops_samples ORDER BY sampled_at DESC LIMIT 1',
   )
-  return rows[0] ? { sampledAt: rows[0].sampled_at.toISOString(), breakdown: rows[0].breakdown } : null
+  const row = rows[0]
+  return row
+    ? { sampledAt: row.sampled_at.toISOString(), diskUsed: row.disk_used == null ? null : Number(row.disk_used), breakdown: row.breakdown }
+    : null
 }
 
 export async function readDiskHistory(): Promise<{ at: number; used: number }[]> {

@@ -30,6 +30,9 @@ Ausgangslage am 31.12.2026: 384 von 503 GB belegt; Fotos im Storage 170 GB, Date
 - Die Werte liest die App selbst; an Ansible und Host ändert sich nichts.
 - Teure Größen (Fotos, Tabellen, Cache) werden höchstens einmal je Stunde ermittelt, nie beim Öffnen der Seite. Die Seite zeigt, von wann sie sind.
 - Für Verlauf und Prognose speichert die App stündlich eine Messung und behält sie 90 Tage.
+- Unbekanntes wird nie als Null oder „alles in Ordnung“ gezeigt: Ein nicht lesbarer Wert heißt „nicht verfügbar“, die Problemliste nennt die Serverwerte dann als nicht geprüft, und fehlt bei Aufrufen der Preis, ist die Kostensumme als unvollständig gekennzeichnet.
+- Liegt die letzte Messung mehr als zwei Tage zurück, gibt es keine Prognose.
+- Die Belegung der Platte rechnet mit dem belegten Platz zum Zeitpunkt der Messung.
 - Lässt sich eine Größe nicht lesen, steht dort „nicht verfügbar“, die übrigen bleiben sichtbar.
 - Fehler nach Art reichen höchstens 14 Tage zurück, so lange bewahrt die App sie auf; die Seite sagt das bei 30 Tagen.
 - Der Rückstand umfasst Crawling, KI-Extraktion und OSM-Daten. Übersetzungen entstehen bei Bedarf und zählen nicht.

@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path'
 const APP_RUNTIME_STATUS_PATH = join(process.cwd(), '.cache_zvg', 'operations', 'app-runtime.json')
 const HOST_RESTART_STATE_PATH = join(process.cwd(), '.cache_zvg', 'operations', 'host-restart-state.json')
 const HOST_STATUS_PATH = '/app/.ops/host-status.json'
-const MAX_STARTS = 20
+// Large enough that the dashboard's 24-hour restart count stays exact.
+const MAX_STARTS = 500
 const MAX_ERROR_LENGTH = 1_000
 // systemd's NRestarts (host.app.restartCount below) is a lifetime counter
 // that never resets on its own, so gating "is the host healthy right now" on
@@ -106,6 +107,18 @@ async function writeAppRuntimeStatus(status: AppRuntimeStatus): Promise<void> {
     await rename(temporaryPath, APP_RUNTIME_STATUS_PATH)
   } catch (err) {
     console.warn(`[operations-status] could not write app status: ${(err as Error).message}`)
+  }
+}
+
+/** All recorded process starts; null when the status file cannot be read, which
+ *  is not the same as no start. */
+export async function readRecentStarts(): Promise<string[] | null> {
+  try {
+    return coerceAppRuntimeStatus(JSON.parse(await readFile(APP_RUNTIME_STATUS_PATH, 'utf8'))).recentStarts
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return []
+    console.warn(`[operations-status] could not read app status: ${(err as Error).message}`)
+    return null
   }
 }
 
