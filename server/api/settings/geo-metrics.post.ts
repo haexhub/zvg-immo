@@ -1,5 +1,6 @@
 // Starts the geo_features rebuild from /settings. Nitro's own task-run route
-// isn't exposed in production, and no cron rebuilds geo_features.
+// isn't exposed in production; the cron only rebuilds after an OSM import
+// (geo-rebuild-check).
 //
 // Detached, not awaited: the build scans the full osm_local_elements table and
 // runs far longer than the reverse proxy keeps a request open. Progress and
