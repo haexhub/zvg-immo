@@ -16,6 +16,8 @@ export const auctionResults = pgTable('auction_results', {
   failures: integer('failures').notNull().default(0),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
   nextCheckAt: timestamp('next_check_at', { withTimezone: true }),
+  // The shown outcome may still change; next_check_at says when to look again.
+  provisional: boolean('provisional').notNull().default(false),
 }, (table) => [
   primaryKey({ columns: [table.platform, table.externalId] }),
   index('idx_auction_results_due').on(table.nextCheckAt),

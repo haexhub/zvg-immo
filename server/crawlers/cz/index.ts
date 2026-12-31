@@ -2,6 +2,7 @@ import type { CrawlResult } from '~/types/auction'
 import type { CrawlOptions, PlatformCrawler } from '../types'
 import { CZ_BASE, COUNTRY, PLATFORM_ID, CZ_REGIONS, LIST_ENDPOINTS } from './constants'
 import { fetchEndpoint } from './list'
+import { fetchResult } from './result'
 
 async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
   const settled = await Promise.allSettled(
@@ -47,4 +48,5 @@ export const czPortaldrazebCrawler: PlatformCrawler = {
   country: COUNTRY,
   regions: CZ_REGIONS,
   crawl,
+  fetchResult,
 }

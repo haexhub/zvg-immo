@@ -3,6 +3,7 @@ import type { CrawlOptions, PlatformCrawler } from '../types'
 import { AT_BASE, AT_REGIONS, AT_REGION_NAMES, COUNTRY } from './constants'
 import { buildSearchUrl, fetchListHtml, parseListingHtml } from './list'
 import { enrichInBatches, fetchDetail, type DetailInfo } from './detail'
+import { fetchResult } from './result'
 
 const PLATFORM_ID = 'at-edikte'
 
@@ -116,4 +117,5 @@ export const atEdikteCrawler: PlatformCrawler = {
   regions: AT_REGIONS,
   crawl,
   enrichOne,
+  fetchResult,
 }

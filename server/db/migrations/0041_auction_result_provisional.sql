@@ -1,0 +1,1 @@
+ALTER TABLE "auction_results" ADD COLUMN "provisional" boolean DEFAULT false NOT NULL;

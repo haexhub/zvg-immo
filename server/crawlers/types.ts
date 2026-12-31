@@ -45,6 +45,21 @@ export interface CrawlOptions {
   enrichDetails?: boolean
 }
 
+/** The stored auction a result is asked for. The optional fields serve sources
+ *  that publish outcomes as separate notices. */
+export interface ResultRef {
+  externalId: string
+  detailUrl: string
+  /** Day of the auction, "YYYY-MM-DD". */
+  day?: string | null
+  region?: string
+  authority?: string
+  caseNumber?: string
+  title?: string | null
+  address?: string | null
+  description?: string | null
+}
+
 /**
  * A single auction-source platform. Each crawler is bound to exactly one
  * country; a country may be served by multiple crawlers in the future.
@@ -75,8 +90,9 @@ export interface PlatformCrawler {
    *  not been written yet. Returns one fully mapped listing without crawling
    *  the whole region. */
   findOne?(externalId: string): Promise<Auction | null>
-  /** Outcome of an ended auction, read from its stored detail page. */
-  fetchResult?(ref: { externalId: string; detailUrl: string }): Promise<FetchedResult>
+  /** Outcome of an ended auction, read from its stored detail page or found
+   *  by what is stored about the auction. */
+  fetchResult?(ref: ResultRef): Promise<FetchedResult>
   /** Why this source can never tell an outcome. Set instead of fetchResult. */
   resultsUnavailable?: string
 }

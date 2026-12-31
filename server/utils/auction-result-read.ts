@@ -13,9 +13,10 @@ export async function readAuctionResult(platform: string, externalId: string): P
     rental: boolean
     incl_extras: boolean
     checked_at: Date
+    provisional: boolean
   }>(
     // A date moved past the last look means the auction was set up again.
-    `SELECT r.outcome, r.price, r.currency, r.rental, r.incl_extras, r.checked_at
+    `SELECT r.outcome, r.price, r.currency, r.rental, r.incl_extras, r.checked_at, r.provisional
        FROM auction_results r
        JOIN auctions a ON a.platform = r.platform AND a.external_id = r.external_id
       WHERE r.platform = $1 AND r.external_id = $2 AND r.outcome IS NOT NULL
@@ -31,5 +32,6 @@ export async function readAuctionResult(platform: string, externalId: string): P
     rental: row.rental,
     inclExtras: row.incl_extras,
     checkedAt: row.checked_at.toISOString(),
+    provisional: row.provisional,
   }
 }

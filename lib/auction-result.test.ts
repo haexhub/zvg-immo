@@ -1,9 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { resultLabelKey, surchargePercent } from './auction-result'
+import { provisionalNoteKey, resultLabelKey, surchargePercent } from './auction-result'
+import de from '~/i18n/locales/de.json'
+import en from '~/i18n/locales/en.json'
+
+describe('provisionalNoteKey', () => {
+  it('says what can still change', () => {
+    expect(provisionalNoteKey('awarded')).toBe('objektDetail.result.provisionalBid')
+    expect(provisionalNoteKey('no_bid_hearing')).toBe('objektDetail.result.provisionalOffers')
+    for (const locale of [de, en]) {
+      expect(locale.objektDetail.result.provisionalBid).toBeTruthy()
+      expect(locale.objektDetail.result.provisionalOffers).toBeTruthy()
+    }
+    expect(de.objektDetail.result.no_bid_hearing).toBe('Im Termin kein Gebot')
+    expect(en.objektDetail.result.no_bid_hearing).toBe('No bids at the hearing')
+  })
+})
 
 describe('resultLabelKey', () => {
   it('names the outcome', () => {
     expect(resultLabelKey('no_bid', false)).toBe('objektDetail.result.no_bid')
+    expect(resultLabelKey('not_sold', false)).toBe('objektDetail.result.not_sold')
+    expect(de.objektDetail.result.not_sold).toBe('Nicht verkauft')
+    expect(en.objektDetail.result.not_sold).toBe('Not sold')
   })
 
   it('says rent where the amount is a rent', () => {
