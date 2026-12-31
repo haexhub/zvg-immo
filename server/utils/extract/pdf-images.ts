@@ -156,18 +156,22 @@ async function renderImageCluster(
 ): Promise<Buffer> {
   const outputPrefix = join(workDir, `cluster-${cluster.page}-${cluster.num}-${idx}`)
   const outputPath = `${outputPrefix}.${format}`
+  const dpi = cluster.dpi ?? Number(PDF_LAYOUT_RENDER_DPI)
+  const scale = dpi / Number(PDF_LAYOUT_RENDER_DPI)
   try {
     await exec(
       'pdftoppm',
       [
         ...(format === 'jpg' ? ['-jpeg', '-jpegopt', 'quality=85'] : []),
-        '-r', PDF_LAYOUT_RENDER_DPI,
+        // The layout's coordinates are those of the crop box.
+        '-cropbox',
+        '-r', String(dpi),
         '-f', String(cluster.page), '-l', String(cluster.page),
         '-singlefile',
-        '-x', String(Math.floor(cluster.left)),
-        '-y', String(Math.floor(cluster.top)),
-        '-W', String(Math.ceil(cluster.width)),
-        '-H', String(Math.ceil(cluster.height)),
+        '-x', String(Math.floor(cluster.left * scale)),
+        '-y', String(Math.floor(cluster.top * scale)),
+        '-W', String(Math.round(cluster.width * scale)),
+        '-H', String(Math.round(cluster.height * scale)),
         inputPath, outputPrefix,
       ],
       { timeout: 30_000, maxBuffer: 20 * 1024 * 1024 },
@@ -176,6 +180,27 @@ async function renderImageCluster(
   } catch (err) {
     throw new Error(`PDF image cluster render failed: ${execErrorMessage(err)}`)
   }
+}
+
+/** The crop that shows each turned raster the way its page does, at the raster's
+ *  own resolution: the stored raster lies on its side or stands on its head. */
+function turnedCrops(
+  layout: readonly PdfImagePageLayout[],
+  images: readonly PdfImageInfo[],
+): Map<string, PdfImageCluster> {
+  const placed = new Map(layout.flatMap((page) => page.images)
+    .filter((i) => i.turned && i.num != null)
+    .map((i) => [imageKey(i.page, i.num!), i]))
+  const crops = new Map<string, PdfImageCluster>()
+  for (const { page, num, width, height } of images) {
+    const key = imageKey(page, num)
+    const at = placed.get(key)
+    if (!at) continue
+    const dpi = Math.round(Number(PDF_LAYOUT_RENDER_DPI) * Math.max(width, height) / Math.max(at.width, at.height))
+    const { left, top } = at
+    crops.set(key, { page, num, left, top, width: at.width, height: at.height, imageKeys: [key], sliced: false, dpi })
+  }
+  return crops
 }
 
 /** Share of the page from which a raster counts as the page itself. */
@@ -321,6 +346,7 @@ export async function extractPdfPhotos(
       fileByPageNum.set(`${Number(m[1])}:${Number(m[2])}`, f)
     }
 
+    const turned = turnedCrops(layout, individualWanted)
     // Landscape first: camera-shot property photos are almost always
     // landscape, while portrait images in Gutachten are usually data sheets,
     // floor plans, or geoport maps. This puts the most photo-like image at
@@ -334,14 +360,13 @@ export async function extractPdfPhotos(
         width: cluster.width,
         height: cluster.height,
       })),
-      ...individualWanted.filter((i) => !rejects.has(imageKey(i.page, i.num))).map((info) => ({
-        kind: 'image' as const,
-        info,
-        page: info.page,
-        num: info.num,
-        width: info.width,
-        height: info.height,
-      })),
+      ...individualWanted.filter((i) => !rejects.has(imageKey(i.page, i.num))).map((info) => {
+        const cluster = turned.get(imageKey(info.page, info.num))
+        const { page, num } = info
+        return cluster
+          ? { kind: 'cluster' as const, cluster, page, num, width: cluster.width, height: cluster.height }
+          : { kind: 'image' as const, page, num, width: info.width, height: info.height }
+      }),
     ].sort((a, b) => {
       const aLandscape = a.width >= a.height ? 0 : 1
       const bLandscape = b.width >= b.height ? 0 : 1

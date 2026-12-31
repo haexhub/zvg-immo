@@ -22,12 +22,13 @@ const MAX_PHOTO_FAILURES = 3
 const PHOTO_FAILURE_RETRY_COOLDOWN_HOURS = 24
 // Bumping this re-mines every current auction's photos once. 7: cover-page
 // photos, pictures stored as strips, no more scan layers. 9: no more scanned
-// text pages, whole source galleries instead of the first dozen.
-const PHOTO_PIPELINE_VERSION = 9
+// text pages, whole source galleries instead of the first dozen. 10: PDF
+// pictures turned the way their page shows them.
+const PHOTO_PIPELINE_VERSION = 10
 // Same, but only for auctions that show no photo. 8: photos cropped from the
 // rendered pages of scanned documents, which only run when nothing else is found.
 // Never lower than PHOTO_PIPELINE_VERSION.
-const EMPTY_GALLERY_PIPELINE_VERSION = 9
+const EMPTY_GALLERY_PIPELINE_VERSION = 10
 
 /** What the run-start eligibility check (and the EUR-conversion fallback) needs
  *  from a stored auction. The full record — extraction, photos, description —
