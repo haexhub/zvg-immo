@@ -4,6 +4,7 @@ import { createCrawlResult, type CrawlOptions, type PlatformCrawler } from '../t
 import { PLATFORM_ID, CA_BASE, COUNTRY, CA_REGIONS } from './constants'
 import { fetchAllListings, htmlFetch } from './list'
 import { applyDetail, parsePropertyPage } from './detail'
+import { fetchResult } from './result'
 
 async function crawl(_opts: CrawlOptions): Promise<CrawlResult> {
   const { auctions, total, complete } = await fetchAllListings(PLATFORM_ID)
@@ -46,4 +47,5 @@ export const ontarioTaxSalesCrawler: PlatformCrawler = {
   regions: CA_REGIONS,
   crawl,
   enrichOne,
+  fetchResult,
 }

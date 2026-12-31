@@ -1,4 +1,5 @@
 import type { Auction } from '~/types/auction'
+import { throwIfRateLimited } from '~/server/utils/source-rate-limit'
 import { COUNTRY, MAP_URL, PAGE_SIZE, REGION_NAME, UA } from './constants'
 
 const SQM_PER_ACRE = 4046.86
@@ -27,6 +28,7 @@ export async function htmlFetch(url: string, accept = 'text/html'): Promise<stri
     headers: { Accept: accept, 'Accept-Language': 'en-CA,en;q=0.9', 'User-Agent': UA },
     signal: AbortSignal.timeout(30_000),
   })
+  throwIfRateLimited(res)
   if (!res.ok) throw new Error(`ontariotaxsales.ca ${url}: HTTP ${res.status}`)
   return res.text()
 }

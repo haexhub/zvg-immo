@@ -6,7 +6,6 @@ import { platforms } from './registry'
 const UNCHECKED = new Set<string>([
   'biddit',
   'pl-komornik',
-  'ca-ontariotaxsales',
 ])
 
 describe('auction result coverage', () => {
@@ -17,7 +16,7 @@ describe('auction result coverage', () => {
 
   // Lower the number with every platform taken off the list.
   it('does not let the unchecked list grow', () => {
-    expect(UNCHECKED.size).toBeLessThanOrEqual(3)
+    expect(UNCHECKED.size).toBeLessThanOrEqual(2)
   })
 
   it('lists only registered platforms as unchecked', () => {

@@ -4,7 +4,7 @@ Stand 31.12.2026, nur öffentliche Seiten, keine Konten angelegt. Stichproben: �
 nicht gefunden. Vor jedem Parser an echten Seiten nachprüfen.
 
 **Für das Lesen von Ergebnissen ist nirgends ein Konto nötig.** Bezahlkonten, die mehr
-freischalten würden: Ontario (Beträge) und, als Zweitquelle für Frankreich, vench.fr.
+freischalten würden: Ontario (Ergebnisse der Nur-Mitglieder-Inserate) und, als Zweitquelle für Frankreich, vench.fr.
 
 ## Ergebnisse lesbar
 
@@ -24,12 +24,13 @@ freischalten würden: Ontario (Beträge) und, als Zweitquelle für Frankreich, v
 | `agi` | Ausgang und Zuschlagspreis in der genutzten API | Jahre | AGB verbieten automatisierten Massenabruf |
 | `boe` | Höchstgebot oder „Sin puja“ | seit 2015/16 | robots.txt `Disallow: /` |
 | `bg-zapori` | Endpreis im öffentlichen Reiter „vergangene Auktionen“; ohne Anmeldung kein Bieter. Die Zahl der Anmeldungen stimmt nur in der Bekanntmachungsliste, der Einzelabruf liefert 0 | seit 2023 | keine gefunden; robots.txt erlaubt alles |
+| `ca-ontariotaxsales` | Objektseite: Ausgang und Zuschlagsbetrag, nur bei offenen Inseraten | seit 2023 | keine Nutzungsbedingungen gefunden; die Ergebnistabelle zeigt Nicht-Mitgliedern keine Beträge |
 
 ## Teilweise
 
 - `gb-auctionhouse`: gelesen werden nur die Online-Lose (Liste der Filiale, Zuordnung über die Losnummer). Die Saalauktionen stehen nur in einem eingebetteten Rahmen von `auctioneertemplates.eigroup.co.uk`, dessen robots.txt alles sperrt.
 - `dga-ag`: gelesen werden nur die Online-Lose (Auktionsliste auf diia.de, Zuordnung über Auktionstag, Losnummer und Postleitzahl; diia.de führt nur die letzten beendeten Auktionen auf). Die Lose der übrigen Häuser haben keinen gespeicherten Termin und kommen deshalb nie zur Ergebnisprüfung, obwohl die Ergebnisliste auf dga-ag.de die verkauften mit Erlös nennt.
-- `ca-ontariotaxsales`: Ausgang öffentlich, Beträge meist Bezahlfunktion (59,95 CAD/Monat).
+- `ca-ontariotaxsales`: Nur-Mitglieder-Inserate zeigen auf der Objektseite kein Ergebnis (59,95 CAD/Monat); deren Ausgang aus der JSON-Liste hinter der Tabelle wird nicht gelesen, weil die Seite ihn verbirgt.
 - `bg-zapori`: ohne Preis und mit Anmeldungen bleibt offen, ob geboten wurde; solche Auktionen enden als „Ergebnis nicht veröffentlicht“.
 
 ## Offen
