@@ -8,7 +8,6 @@ const UNCHECKED = new Set<string>([
   'zvbawu',
   'mv-zvgcom',
   'biddit',
-  'agi',
   'pl-komornik',
   'ba-pravosudje',
   'dk-tvangsauktioner',
@@ -37,7 +36,7 @@ describe('auction result coverage', () => {
 
   // Lower the number with every platform taken off the list.
   it('does not let the unchecked list grow', () => {
-    expect(UNCHECKED.size).toBeLessThanOrEqual(24)
+    expect(UNCHECKED.size).toBeLessThanOrEqual(23)
   })
 
   it('lists only registered platforms as unchecked', () => {
