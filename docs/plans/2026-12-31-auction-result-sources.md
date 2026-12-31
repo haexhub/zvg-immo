@@ -26,6 +26,7 @@ freischalten würden: Ontario (Beträge) und, als Zweitquelle für Frankreich, v
 
 ## Teilweise
 
+- `gb-auctionhouse`: gelesen werden nur die Online-Lose (Liste der Filiale, Zuordnung über die Losnummer). Die Saalauktionen stehen nur in einem eingebetteten Rahmen von `auctioneertemplates.eigroup.co.uk`, dessen robots.txt alles sperrt.
 - `ca-ontariotaxsales`: Ausgang öffentlich, Beträge meist Bezahlfunktion (59,95 CAD/Monat).
 - `bg-zapori`: nur Zahl der Anmeldungen (0 = vermutlich kein Bieter); Endpreis hinter Login.
 
