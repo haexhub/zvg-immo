@@ -8,15 +8,15 @@ import { buildSearchUrl, parseListingHtml } from './list'
 /** Overbids are due 14 days after publication and then still have to be
  *  decided. No longer: the notices stay online only for a month or two. */
 const OVERBID_DAYS = 22
-/** A higher offer (Überbot) must exceed the hammer price by a quarter. */
-const OVERBID_FACTOR = 1.25
-/** Next look at an outbid amount whose later award could not be told apart. */
+/** Next look at a result whose later award could not be told apart. */
 const UNCLEAR_RETRY_DAYS = 7
 /** For the court to publish an award after opening the written offers. */
 const OFFER_DECISION_DAYS = 14
 /** More notices than this for one day, title and postcode: not told apart. */
 const MAX_NOTICES = 12
 const HEADING = /^(Zuschlag|Schriftliche Anbote|Entfall|Versteigerung|Verschiebung)/
+
+type Final = Extract<FetchedResult, { state: 'final' }>
 
 interface Notice {
   heading: string
@@ -27,7 +27,11 @@ interface Notice {
 }
 
 const squash = (value: string) => value.replace(/\s+/g, ' ').trim()
-const bare = (value: string) => value.toLowerCase().replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]/gu, '')
+/** Lower case, words and numbers set off by single spaces, padded so that
+ *  "teststrasse 1" is not found inside "teststrasse 10". */
+const words = (value: string) => ` ${value.toLowerCase().replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
+/** The lot a heading names: "Zuschlag ohne Überbot - Top 1" → "Top 1". */
+const lotOf = (heading: string) => heading.match(/ - (.+)$/)?.[1]
 
 /** "15.1.2027" plus some days; null without a date. */
 function daysAfter(date: string | undefined, days: number): Date | null {
@@ -93,14 +97,15 @@ async function fetchPage(url: string): Promise<string | null> {
 
 /** The notices published for the hearing day that fit this lot's facts, other
  *  than the stored one; null when they cannot be searched. */
-async function lotNotices({ externalId, detailUrl, day, region, authority, caseNumber, title, address, description }: ResultRef): Promise<Notice[] | null> {
+async function lotNotices(ref: ResultRef, lot: string | undefined): Promise<Notice[] | null> {
+  const { externalId, detailUrl, day, region, authority, caseNumber, title, address, description } = ref
   const regionCode = Object.keys(AT_REGION_NAMES).find((code) => AT_REGION_NAMES[code] === region)
   if (!day || !regionCode || !authority || !caseNumber || !title) return null
   const [year, month, date] = day.split('-').map(Number)
   const hearing = new Date(year!, month! - 1, date)
   const html = await fetchPage(buildSearchUrl(regionCode, hearing, hearing))
   const list = html == null ? null : parseListingHtml(html, regionCode, 'at-edikte')
-  if (list?.totalReported == null) throw new Error('edikte.justiz.gv.at result: not a result list')
+  if (!list?.complete) throw new Error('edikte.justiz.gv.at result: not a complete result list')
 
   const postcode = address?.match(/\b(\d{4}) \p{L}/u)?.[1]
   // Stored as "Street 1, 1130 Wien" once the detail page was read.
@@ -110,17 +115,20 @@ async function lotNotices({ externalId, detailUrl, day, region, authority, caseN
     && /^(Zuschlag|Schriftliche Anbote|Entfall)/.test(row.auctionDateText ?? '')
     && squash(row.title ?? '') === squash(title)
     && (!postcode || row.address?.startsWith(postcode))
-    && (!street || bare(row.address ?? '').includes(bare(street))))
+    && (!street || words(row.address ?? '').includes(words(street))))
   if (rows.length > MAX_NOTICES) return null
 
   const ez = description?.match(/Grundbuch: [^\n]*, EZ (\d+)/)?.[1]
   const matches: Notice[] = []
   for (const row of rows) {
     const page = await fetchPage(new URL(row.detailUrlUpstream!, detailUrl).href)
-    if (page == null) continue
+    // It could be the one that settles this lot.
+    if (page == null) return null
     const notice = parseAtNotice(page)
     if (notice.authority !== authority || notice.caseNumber !== caseNumber) continue
     if (ez && notice.ez && notice.ez !== ez) continue
+    const other = lotOf(notice.heading)
+    if (lot && other && words(lot) !== words(other)) continue
     matches.push(notice)
   }
   return matches
@@ -129,6 +137,8 @@ async function lotNotices({ externalId, detailUrl, day, region, authority, caseN
 const allowsOverbid = (notice: Notice) => notice.heading.startsWith('Zuschlag mit Überbot')
 const followsOverbid = (notice: Notice) => notice.heading.startsWith('Zuschlag nach Überbot')
 const priceOf = ({ result }: Notice) => (result.state === 'final' ? result.price ?? 0 : 0)
+/** At least a quarter higher, compared in cents: floating point would reject the exact quarter. */
+const outbids = (later: number, earlier: number) => Math.round(later * 100) * 4 >= Math.round(earlier * 100) * 5
 
 /** The one notice of this lot, or null. Flats of one house can share every
  *  fact, so two amounts open to a higher offer mean two lots. */
@@ -137,19 +147,25 @@ function onlyNotice(matches: Notice[]): Notice | null {
   const after = matches.filter(followsOverbid)
   if (after.length === 0) return matches.length === 1 ? matches[0]! : null
   const before = matches.filter(allowsOverbid)
-  const fits = before.length === 0 || (before.length === 1 && priceOf(after[0]!) >= priceOf(before[0]!) * OVERBID_FACTOR)
+  // Besides a later award, one that allowed no higher offer is another lot's,
+  // and either could be this one.
+  if (matches.some((match) => match.heading.startsWith('Zuschlag ohne Überbot'))) return null
+  const fits = before.length === 0 || (before.length === 1 && outbids(priceOf(after[0]!), priceOf(before[0]!)))
   return after.length === 1 && fits ? after[0]! : null
 }
 
 /** The stored amount allowed a higher offer, and the time for one is over. */
-async function settleOutbid(ref: ResultRef, own: Extract<FetchedResult, { state: 'final' }>): Promise<FetchedResult> {
-  const matches = await lotNotices(ref)
-  const after = matches?.filter((match) => followsOverbid(match) && priceOf(match) >= own.price! * OVERBID_FACTOR)
+async function settleOutbid(ref: ResultRef, lot: string | undefined, own: Final): Promise<FetchedResult> {
+  const matches = await lotNotices(ref, lot)
+  const after = matches?.filter((match) => followsOverbid(match) && outbids(priceOf(match), own.price!))
   if (after?.length === 0) return own
   // Another amount open to a higher offer: the later award may be that lot's.
   if (after?.length === 1 && !matches!.some(allowsOverbid)) return after[0]!.result
-  return { ...own, recheckAt: new Date(Date.now() + UNCLEAR_RETRY_DAYS * 24 * 60 * 60_000) }
+  return undecided(own)
 }
+
+/** Shown as it is, but looked at again. */
+const undecided = (own: Final): Final => ({ ...own, recheckAt: new Date(Date.now() + UNCLEAR_RETRY_DAYS * 24 * 60 * 60_000) })
 
 export async function fetchResult(ref: ResultRef): Promise<FetchedResult> {
   const stored = await fetchPage(ref.detailUrl)
@@ -158,8 +174,10 @@ export async function fetchResult(ref: ResultRef): Promise<FetchedResult> {
   // Once the round for written offers is over, an award may have followed.
   const awardMayFollow = own?.state === 'final' && own.outcome === 'no_bid_hearing' && !own.recheckAt
   // A higher offer may have won, published as a notice of its own.
-  if (own?.state === 'final' && !own.recheckAt && allowsOverbid(parsed!)) return settleOutbid(ref, own)
+  const lot = parsed ? lotOf(parsed.heading) : undefined
+  if (own?.state === 'final' && !own.recheckAt && allowsOverbid(parsed!)) return settleOutbid(ref, lot, own)
   if (own?.state === 'final' && !awardMayFollow) return own
-  const matches = await lotNotices(ref)
+  const matches = await lotNotices(ref, lot)
+  if (!matches && awardMayFollow) return undecided(own as Final)
   return (matches && onlyNotice(matches))?.result ?? own ?? { state: 'pending' }
 }

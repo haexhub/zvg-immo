@@ -1174,7 +1174,7 @@
       "not_sold": "Not sold",
       "no_bid_hearing": "No bids at the hearing",
       "provisionalBid": "Provisional: when last checked, a higher offer could still replace this price.",
-      "provisionalOffers": "Provisional: written offers were still possible when last checked.",
+      "provisionalOffers": "Provisional: an award on a written offer may still follow.",
       "no_bid": "No bids",
       "cancelled": "Auction cancelled",
       "unknown": "Result not published",

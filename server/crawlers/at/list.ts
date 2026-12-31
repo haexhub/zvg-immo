@@ -5,6 +5,8 @@ import { formatAtDate, parseAustrianDateTime, stripHtml } from './text'
 
 export interface ParseResult {
   totalReported: number | null
+  /** Every reported hit was read; repeated rows count, hence before the dedup. */
+  complete: boolean
   auctions: Auction[]
 }
 
@@ -164,5 +166,5 @@ export function parseListingHtml(
   })
 
   const totalReported = reported == null ? null : reported - distributionHearings
-  return { totalReported, auctions: unique }
+  return { totalReported, complete: totalReported != null && auctions.length >= totalReported, auctions: unique }
 }

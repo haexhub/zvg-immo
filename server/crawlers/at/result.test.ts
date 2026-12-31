@@ -165,6 +165,50 @@ describe('fetchResult', () => {
     await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 10))
   })
 
+  it('takes the exact quarter, to the cent', async () => {
+    portal({
+      orig: notice('Zuschlag mit Überbot - Top 1', meistbot('100.000,16'), { published: '01.10.2026' }),
+      search: list(row('aaa2', 'Zuschlag nach Überbot')),
+      aaa2: notice('Zuschlag nach Überbot - Top 1', meistbot('125.000,20')),
+    })
+    await expect(fetchResult(ref)).resolves.toEqual(final('awarded', 125_000.2))
+  })
+
+  it('takes no notice that names another lot', async () => {
+    portal({
+      orig: notice('Versteigerung - Top 1'),
+      search: list(row('aaa1', 'Zuschlag ohne Überbot')),
+      aaa1: notice('Zuschlag ohne Überbot - Top 2', meistbot('1,00')),
+    })
+    await expect(fetchResult(ref)).resolves.toEqual({ state: 'pending' })
+  })
+
+  it('does not match a house number by its first digits', async () => {
+    portal({ search: list(row('aaa1', 'Zuschlag ohne Überbot').replace('Teststraße 1<br>', 'Teststraße 10<br>')), aaa1: without })
+    await expect(fetchResult(ref)).resolves.toEqual({ state: 'pending' })
+  })
+
+  it('does not choose between a later award and one that allowed no higher offer', async () => {
+    portal({
+      search: list(row('aaa1', 'Zuschlag ohne Überbot'), row('aaa2', 'Zuschlag nach Überbot')),
+      aaa1: without,
+      aaa2: notice('Zuschlag nach Überbot - Top 1', meistbot('500.000,00')),
+    })
+    await expect(fetchResult(ref)).resolves.toEqual({ state: 'pending' })
+  })
+
+  it('stays undecided when a listed notice is gone', async () => {
+    portal({ orig: outbid, search: list(row('aaa1', 'Zuschlag nach Überbot')) })
+    await expect(fetchResult(ref)).resolves.toEqual({ ...final('awarded', 10), recheckAt: expect.any(Date) })
+    portal({ orig: notice('Schriftliche Anbote - Top 1', pastRound), search: list(row('aaa1', 'Zuschlag ohne Überbot')) })
+    await expect(fetchResult(ref)).resolves.toEqual({ ...final('no_bid_hearing', null), recheckAt: expect.any(Date) })
+  })
+
+  it('throws when the list holds fewer rows than it reports', async () => {
+    portal({ orig: outbid, search: list().replace('>0<', '>2<') })
+    await expect(fetchResult(ref)).rejects.toThrow('not a complete result list')
+  })
+
   it('prefers the award after a higher offer', async () => {
     portal({
       search: list(row('aaa1', 'Zuschlag mit Überbot'), row('aaa2', 'Zuschlag nach Überbot')),
@@ -193,7 +237,7 @@ describe('fetchResult', () => {
 
   it('throws on an unreadable search and pauses when rate limited', async () => {
     portal({ search: '<h1>Wartung</h1>' })
-    await expect(fetchResult(ref)).rejects.toThrow('not a result list')
+    await expect(fetchResult(ref)).rejects.toThrow('not a complete result list')
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 429 })))
     await expect(fetchResult(ref)).rejects.toBeInstanceOf(SourceRateLimitedError)
   })
