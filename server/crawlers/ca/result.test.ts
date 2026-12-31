@@ -51,8 +51,11 @@ describe('ontariotaxsales result', () => {
     await expect(fetchResult(ref)).resolves.toEqual({ state: 'pending' })
   })
 
-  it('is pending on a members-only page', async () => {
-    serve(page(undefined, '<section class="prop__gallery is-locked"></section>'))
+  it.each([
+    ['a members-only page', page(undefined, '<section class="prop__gallery is-locked"></section>')],
+    ['an open page without a published result', page(undefined, '<nav>Tax Sale Results</nav>')],
+  ])('is pending on %s', async (_name, html) => {
+    serve(html)
     await expect(fetchResult(ref)).resolves.toEqual({ state: 'pending' })
   })
 
@@ -62,7 +65,7 @@ describe('ontariotaxsales result', () => {
     ['a result section without a result', page('')],
     ['an unreadable amount', successful('see municipality')],
     ['a missing amount', successful()],
-    ['an open page without a result section', page()],
+    ['a result heading in other markup', page(undefined, '<h2 class="prop-panel__title">Tax Sale Results</h2>')],
   ])('throws on %s', async (_name, html) => {
     serve(html)
     await expect(fetchResult(ref)).rejects.toThrow()

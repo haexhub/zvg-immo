@@ -22,9 +22,11 @@ export async function fetchResult({ detailUrl, day }: Pick<ResultRef, 'detailUrl
 
   const section = $('.prop-results')
   if (section.length === 0) {
-    // Only a members-only page is expected to lack it.
-    if ($('.is-locked').length > 0) return { state: 'pending' }
-    throw fail('open page without a result section')
+    // Members-only pages and sales without a published result lack it. Its
+    // heading elsewhere would mean the markup has changed.
+    const heading = $('h2.prop-panel__title').filter((_i, el) => $(el).text().trim() === 'Tax Sale Results')
+    if (heading.length > 0) throw fail('result heading outside a known result section')
+    return { state: 'pending' }
   }
 
   const facts = new Map(section.find('.fact').toArray().map((el) => [
