@@ -32,7 +32,7 @@ function pixels({ width, height, sheet, colour }: Picture, seed: number): Buffer
 }
 
 /** A PDF with one 600 x 800 pt page per entry, each placing its pictures. */
-function pdfWith(pages: Picture[][]): Buffer {
+function pdfWith(pages: Picture[][], cropBox?: string): Buffer {
   const objects: Buffer[] = []
   const add = (body: string, stream?: Buffer) => {
     const parts = [Buffer.from(`${objects.length + 1} 0 obj\n${body}\n`)]
@@ -62,7 +62,7 @@ function pdfWith(pages: Picture[][]): Buffer {
     const content = Buffer.from(draw.join('\n'))
     const contentId = add(`<< /Length ${content.length} >>`, content)
     kids.push(add(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents ${contentId} 0 R ` +
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] ${cropBox ? `/CropBox [${cropBox}] ` : ''}/Contents ${contentId} 0 R ` +
       `/Resources << /XObject << ${names.join(' ')} >> >> >>`,
     ))
   }
@@ -120,10 +120,10 @@ describe('extractPdfPhotos with pictures the page turns', () => {
   }
 
   // A landscape raster of 900 x 600, shown on a page other than the first.
-  async function shown(matrix: string): Promise<{ name: string; size: [number, number] }> {
+  async function shown(matrix: string, cropBox?: string): Promise<{ name: string; size: [number, number] }> {
     const cover: Picture = { width: 800, height: 600, sheet: false, box: [100, 100, 400, 300] }
     const turned: Picture = { width: 900, height: 600, sheet: false, box: [0, 0, 0, 0], matrix }
-    vi.mocked(fetchPdfBuffer).mockResolvedValue(pdfWith([[cover], [turned]]))
+    vi.mocked(fetchPdfBuffer).mockResolvedValue(pdfWith([[cover], [turned]], cropBox))
     destDir = await mkdtemp(join(tmpdir(), 'zvg-turned-'))
     const names = await extractPdfPhotos('/test.pdf', { destDir })
     const name = names.find((n) => n.endsWith('.jpg'))!
@@ -135,6 +135,21 @@ describe('extractPdfPhotos with pictures the page turns', () => {
 
     expect(Math.abs(width - 600)).toBeLessThanOrEqual(2)
     expect(Math.abs(height - 900)).toBeLessThanOrEqual(2)
+  })
+
+  it('cuts the same picture from a page with a crop box', async () => {
+    const plain = await shown('0 450 -300 0 450 100')
+    await rm(destDir, { recursive: true, force: true })
+    const cropped = await shown('0 450 -300 0 450 100', '50 50 550 750')
+
+    // Content-addressed names: the same pixels give the same name.
+    expect(cropped.name).toBe(plain.name)
+  })
+
+  it('takes a picture both turned and mirrored as the page shows it', async () => {
+    const { size: [width, height] } = await shown('0 450 300 0 150 100')
+
+    expect(height).toBeGreaterThan(width)
   })
 
   it('renders a picture turned upside down instead of taking the stored raster', async () => {

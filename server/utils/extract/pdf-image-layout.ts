@@ -106,7 +106,8 @@ function finiteNumber(raw: string | undefined): number | null {
 export function parseImageLayoutXml(xml: string, imageList: readonly PdfImageInfo[] = []): PdfImagePageLayout[] {
   const imageNumsByPage = new Map<number, number[]>()
   for (const info of imageList) {
-    if (info.type !== 'image') continue
+    // pdftohtml places stencils too; masks have no placement of their own.
+    if (info.type !== 'image' && info.type !== 'stencil') continue
     const nums = imageNumsByPage.get(info.page) ?? []
     nums.push(info.num)
     imageNumsByPage.set(info.page, nums)
