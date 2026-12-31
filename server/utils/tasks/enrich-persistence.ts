@@ -143,7 +143,9 @@ export async function finalizeEnrichPersistence({
     }
     // After the details: detailFetchedAt says that they are stored, and a
     // resumed forced run skips what carries it.
-    await retriedStep('Abrufstatus', () => writeAuctionCrawlFetchState(result.auctions.filter((a) => !unstored.has(a))))
+    await retriedStep('Abrufstatus', () => writeAuctionCrawlFetchState(
+      result.auctions.map((a) => unstored.has(a) ? { ...a, detailFetchedAt: undefined } : a),
+    ))
     // Record the final enriched payload, not the earlier list-only regional
     // shape. This keeps each analytical observation complete with detail,
     // document, photo and extraction fields available at this run.

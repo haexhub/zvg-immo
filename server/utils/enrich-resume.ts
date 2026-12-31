@@ -72,10 +72,8 @@ export async function addPendingRun(options: EnrichOptions, followUp?: PendingRu
 
 export async function removePendingRun(id: string): Promise<void> {
   owned.delete(id)
-  await update(({ attempts, runs }) => {
-    const left = runs.filter((run) => run.id !== id)
-    return { attempts: left.length > 0 ? attempts : 0, runs: left }
-  })
+  // A run that ends is progress too: a follow-up stores no enrich items.
+  await update(({ runs }) => ({ attempts: 0, runs: runs.filter((run) => run.id !== id) }))
 }
 
 /** Called per stored auction. Enough of them mean the runs get somewhere, so
