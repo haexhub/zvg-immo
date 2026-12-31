@@ -62,6 +62,12 @@ function attachmentHref(att: Attachment): string | undefined {
   }
   return safeHref(att.proxyUrl)
 }
+
+/** The lot's page; a source may state it relative to its portal (dk). */
+function lotHref(url: string | null | undefined): string | undefined {
+  const base = props.auction.sourcePlatform?.url
+  return safeHref(url && base && URL.canParse(url, base) ? new URL(url, base).href : url)
+}
 </script>
 
 <template>
@@ -105,7 +111,7 @@ function attachmentHref(att: Attachment): string | undefined {
         <dt class="text-xs uppercase tracking-wide text-muted-foreground">{{ $t('objektDetail.source') }}</dt>
         <dd class="text-sm font-medium">
           <!-- The lot's own page; the portal only where the source has none (is-syslumenn). -->
-          <a :href="safeHref(auction.detailUrlUpstream) ?? safeHref(auction.detailUrl) ?? safeHref(auction.sourcePlatform.url)" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-foreground">
+          <a :href="lotHref(auction.detailUrlUpstream) ?? lotHref(auction.detailUrl) ?? safeHref(auction.sourcePlatform.url)" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-foreground">
             {{ auction.sourcePlatform.name }}
           </a>
         </dd>
