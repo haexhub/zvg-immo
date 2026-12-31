@@ -8,7 +8,7 @@ import type { EnrichOptions } from './enrich-worker'
 export async function runCountryFollowUp(entry: PendingRun, resumed = false): Promise<void> {
   const { id, followUp, options: { country, followUps } } = entry
   // Older entries name no start: without one, a forced run would pay again.
-  const runStartedAt = entry.runStartedAt ?? (resumed ? entry.startedAt : undefined)
+  const runStartedAt = entry.runStartedAt ?? (resumed && !entry.tracked ? entry.startedAt : undefined)
   try {
     if (followUp === 'extraction') {
       // Its progress lands on this entry: after a restart it redoes nothing.

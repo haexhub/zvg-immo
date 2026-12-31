@@ -11,7 +11,7 @@ vi.mock('../utils/app-settings-store', () => ({
 vi.mock('../utils/tasks/reprocess-run', () => ({ runReprocess: vi.fn() }))
 vi.mock('../utils/task-runs', () => ({ recordTaskRunStart: vi.fn(), recordTaskRunEnd: vi.fn(), recordTaskRunProgress: vi.fn() }))
 vi.mock('../utils/automatic-task-gate', () => ({ isAutomaticLlmEnabled: vi.fn(async () => true) }))
-vi.mock('../utils/tasks/reprocess-locked-slice', () => ({ isPlainScheduledRun: () => false, runLockedRetrySlice: vi.fn() }))
+vi.mock('../utils/tasks/reprocess-locked-slice', () => ({ isPlainScheduledRun: vi.fn(() => false), runLockedRetrySlice: vi.fn() }))
 vi.mock('../crawlers/registry', () => ({
   ensureEnabledCountriesLoaded: vi.fn(),
   getEnabledCountryCodes: vi.fn(() => ['de', 'fr']),
@@ -144,6 +144,33 @@ describe('resuming reprocess runs that a restart interrupted', () => {
     releases[1]!()
     await resumed
     expect(stored()!.runs).toEqual([])
+  })
+
+  it('holds its place while it waits, so a boot run skips and a manual one replaces it', async () => {
+    settings.set(KEY, { attempts: 0, runs: [{ id: 'a', startedAt: STARTED, options: {} }] })
+    const app = await boot()
+
+    const resumed = app.resumeReprocessRuns(60_000)
+    await vi.waitFor(() => expect(app.isReprocessActive()).toBe(true))
+    await app.runReprocessTask({})
+    expect(runReprocess).not.toHaveBeenCalled()
+
+    await app.runReprocessTask({ country: 'de', trigger: 'manual' })
+    await resumed
+    expect(vi.mocked(runReprocess).mock.calls.map(([options]) => options!.country)).toEqual(['de'])
+    expect(stored()!.runs).toEqual([])
+  })
+
+  it('repeats no locked-auction slice in a resumed run', async () => {
+    const slice = await import('../utils/tasks/reprocess-locked-slice')
+    vi.mocked(slice.isPlainScheduledRun).mockReturnValue(true)
+    settings.set(KEY, { attempts: 0, runs: [{ id: 'a', startedAt: STARTED, runStartedAt: STARTED, options: {} }] })
+
+    await (await boot()).resumeReprocessRuns()
+
+    const resumed = await import('../utils/tasks/reprocess-locked-slice')
+    expect(resumed.runLockedRetrySlice).not.toHaveBeenCalled()
+    expect(runReprocess).toHaveBeenCalledTimes(1)
   })
 
   it('resumes at once, waits longer without progress, and gives up after twenty boots', async () => {

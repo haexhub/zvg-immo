@@ -17,6 +17,8 @@ export interface PendingRun extends RunProgress {
   options: EnrichOptions
   /** Set for a follow-up of a finished country enrich (enrich-follow-ups.ts). */
   followUp?: 'extraction' | 'location'
+  /** Set on every entry whose follow-up records its start; older ones lack it. */
+  tracked?: boolean
 }
 
 const store = createPendingRunStore<PendingRun>('enrich_pending_runs', 'enrich-resume')
@@ -25,7 +27,7 @@ const store = createPendingRunStore<PendingRun>('enrich_pending_runs', 'enrich-r
  *  every country, so a new one replaces an interrupted one. */
 export function addPendingRun(options: EnrichOptions, followUp?: PendingRun['followUp']): Promise<PendingRun> {
   return store.add(
-    { options, followUp },
+    { options, followUp, tracked: true },
     (other) => options.trigger === 'manual' || other.options.trigger === 'manual',
   )
 }

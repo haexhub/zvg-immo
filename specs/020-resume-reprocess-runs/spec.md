@@ -15,7 +15,9 @@ gehen verloren, und der Boot-Lauf entfällt, wenn der letzte Lauf vor weniger al
   höchstens einen Cron-/Boot-Eintrag; ein neuer ersetzt den alten.
 - FR-2: Nach dem ersten Neustart reiht die App alle offenen Läufe direkt nach den
   Migrationen wieder ein, in der Reihenfolge der Anforderung. Bringen Neustarts
-  keinen Fortschritt, wartet sie 1, 2, 4, 8, höchstens 10 Minuten. Fortgesetzte
+  keinen Fortschritt, wartet jeder Lauf 1, 2, 4, 8, höchstens 10 Minuten, und zwar
+  in der Warteschlange: er behält seinen Platz. Ein fortgesetzter Cron-/Boot-Lauf
+  wiederholt den Versuch gesperrter Auktionen nicht, wenn er schon gestartet war. Fortgesetzte
   Läufe lösen sich nicht gegenseitig ab; der Boot-Lauf 90 s später entfällt,
   solange sie laufen oder warten. Bei abgeschalteter KI-Automatik werden
   Cron-/Boot-Läufe verworfen.

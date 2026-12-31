@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { TaskSupersededError } from '~/server/utils/exclusive-task'
 import { logTaskMemory } from '~/server/utils/memory-diagnostics'
 import { createScopedQueue } from '~/server/utils/scoped-queue'
@@ -27,7 +28,7 @@ export const isReprocessActive = queue.isActive
  */
 export async function runReprocessTask(
   options: ReprocessOptions = {},
-  run: { queue?: boolean, record?: RunRecord } = {},
+  run: { queue?: boolean, record?: RunRecord, delayMs?: number } = {},
 ): Promise<{ result: ReprocessResult } | Record<string, never>> {
   // A run passed with its record was accepted before: no gates for it.
   if (!run.record && options.trigger !== 'manual' && !await isAutomaticLlmEnabled()) {
@@ -43,6 +44,8 @@ export async function runReprocessTask(
   const pending = run.record ? Promise.resolve(run.record) : addReprocessRun(options)
   // No await up to queue.run: registered right away, so isActive() sees it.
   const done = queue.run(scope, async (signal) => {
+    // Waited out inside the queue: the run keeps its place meanwhile.
+    if (run.delayMs) await sleep(run.delayMs, undefined, { signal })
     const record = await pending
     const tracked = await trackedOptions(options, record)
     const status = await startRunStatus()
@@ -51,7 +54,10 @@ export async function runReprocessTask(
     try {
       // Before the long full-backlog pass: that one can run for an hour and is
       // cut short by a restart or a rate limit, which would starve the slice.
-      const slice = isPlainScheduledRun(options) ? await runLockedRetrySlice(signal, status.progress) : null
+      // Not in a resumed run: it would pay for another batch after every restart.
+      const slice = isPlainScheduledRun(options) && !tracked.attemptedBefore
+        ? await runLockedRetrySlice(signal, status.progress)
+        : null
       const fullPass = await runReprocess(tracked, signal, status.progress)
       const result = slice
         ? {
@@ -91,9 +97,11 @@ export async function runReprocessTask(
 }
 
 /** Queues the runs a restart cut off, in the order they were requested. */
-export async function resumeReprocessRuns(): Promise<void> {
+export async function resumeReprocessRuns(delayMs = 0): Promise<void> {
+  // Read first: between claiming and queueing, a newer run could not abort them.
+  const automatic = await isAutomaticLlmEnabled()
   let runs = await pendingReprocessRuns.takeInterrupted()
-  if (!await isAutomaticLlmEnabled()) {
+  if (!automatic) {
     const skipped = runs.filter((run) => run.options.trigger !== 'manual')
     await Promise.all(skipped.map((run) => pendingReprocessRuns.remove(run.id)))
     runs = runs.filter((run) => !skipped.includes(run))
@@ -101,7 +109,7 @@ export async function resumeReprocessRuns(): Promise<void> {
   if (runs.length > 0) console.log(`[reprocess] resuming ${runs.length} interrupted run(s)`)
   await Promise.all(runs.map((entry) => runReprocessTask(
     entry.options,
-    { queue: true, record: { entry, store: pendingReprocessRuns } },
+    { queue: true, record: { entry, store: pendingReprocessRuns }, delayMs },
   ).catch((err: unknown) => {
     console.error('[reprocess] resumed run failed:', (err as Error).message)
   })))

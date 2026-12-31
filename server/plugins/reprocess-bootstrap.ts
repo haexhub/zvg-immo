@@ -27,12 +27,7 @@ export default defineNitroPlugin(() => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     await untilMigrated()
     const delayMs = await planReprocessResume()
-    if (delayMs === null) return
-    setTimeout(() => {
-      void resumeReprocessRuns().catch((err: unknown) => {
-        console.error('[reprocess-bootstrap] resume failed:', (err as Error).message)
-      })
-    }, delayMs)
+    if (delayMs !== null) await resumeReprocessRuns(delayMs)
   })().catch((err: unknown) => {
     console.error('[reprocess-bootstrap] resume failed:', (err as Error).message)
   })
