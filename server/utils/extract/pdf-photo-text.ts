@@ -50,6 +50,9 @@ async function inSlot<T>(run: () => Promise<T>): Promise<T> {
 }
 
 const remembered = new Map<string, number>()
+// Lots of one appraisal are enriched side by side: without this each of them
+// recognises the same pictures while the others are still at it.
+const inFlight = new Map<string, Promise<number | null>>()
 let tesseractMissing = false
 
 /** Words tesseract reads on the picture, or null when it cannot tell. */
@@ -58,6 +61,14 @@ export async function countImageWords(path: string, languages: string, hash: str
   const known = remembered.get(key)
   if (known != null) return known
   if (tesseractMissing) return null
+  const running = inFlight.get(key)
+  if (running) return running
+  const reading = recognise(path, languages, key).finally(() => inFlight.delete(key))
+  inFlight.set(key, reading)
+  return reading
+}
+
+async function recognise(path: string, languages: string, key: string): Promise<number | null> {
   try {
     const { stdout } = await inSlot(() =>
       // --psm 1 detects the orientation first: pages photographed sideways
