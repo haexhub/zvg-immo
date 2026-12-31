@@ -131,7 +131,12 @@ jobs:
         run: |
           set -euo pipefail
           img="ghcr.io/${{ github.repository_owner }}/zvg-immo@${{ steps.build.outputs.digest }}"
-          docker pull "$img"
+          # GHCR can answer "manifest unknown" for a digest it has just accepted.
+          for i in $(seq 1 20); do
+            if docker pull "$img"; then break; fi
+            if [ "$i" = 20 ]; then echo "::error::pushed image never became pullable"; exit 1; fi
+            sleep 15
+          done
           docker run -d --name smoke -e ZVG_SKIP_BOOT_TASKS=1 -p 3000:3000 "$img"
           # Seed a minimal list cache so "/" renders against data instead of
           # blocking on a cold-cache live crawl of every upstream portal — that
