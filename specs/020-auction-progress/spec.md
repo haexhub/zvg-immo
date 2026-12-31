@@ -14,7 +14,8 @@ Als Admin sehe ich in der Liste eines Landes bei jeder Auktion, was gerade mit i
 6. **Given** eine offene Auktion, die kein laufender Lauf eingeplant hat (z. B. Budget erschöpft), **Then** steht dort „nicht eingeplant“.
 7. **Given** eine Auktion, deren Bearbeitung endet, **Then** steht dort „fertig“ oder der Fehler, bis die Liste neu geladen wird.
 8. **Given** ein abgelehnter KI-Aufruf und ein hinterlegtes Fallback-Modell, **Then** nennt der Schritt das Modell, das jetzt gefragt wird, und die Zahl der Ablehnungen davor.
-9. **Given** die Zustandsfilter „Fehler“, „Offen“, „In Arbeit“ und „Fertig“, **Then** ist der gewählte in der Primärfarbe gefüllt.
+9. **Given** die Liste „Fehler“, **Then** steht bei jeder Auktion, wann der angezeigte Fehler auftrat (Datum und Uhrzeit), damit ich erkenne, ob er noch aktuell ist. Nach dieser Spalte kann ich sortieren, außer dort, wo auch die Fehlermeldung nicht sortierbar ist (KI-Extraktion).
+10. **Given** die Zustandsfilter „Fehler“, „Offen“, „In Arbeit“ und „Fertig“, **Then** ist der gewählte in der Primärfarbe gefüllt.
 
 ## Schritte
 
@@ -31,6 +32,7 @@ Ein Schritt, den eine Auktion nicht braucht (keine Dokumente, keine Fotos), wird
 - Sie gilt für geplante und manuelle Läufe, auch wenn mehrere gleichzeitig laufen.
 - Der Stand lebt im Speicher der App, ohne Änderung am Datenbankschema. Nach einem Neustart zeigt die Liste nur, was danach wieder läuft.
 - Abgefragt wird nur, solange ein Lauf aktiv und die Liste offen ist. Die teuren Länderzähler werden dafür nicht neu berechnet.
+- Der Zeitstempel gilt für die Fehlerlisten aller Stufen, die einen Zeitpunkt kennen; ist keiner gespeichert, bleibt das Feld leer.
 - Texte in Deutsch und Englisch.
 
 ## Out of Scope

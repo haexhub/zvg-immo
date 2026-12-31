@@ -10,6 +10,7 @@ Die Läufe melden je Auktion ihren Schritt an ein Register im Arbeitsspeicher. D
 - Reprocess: `reprocess-run.ts` meldet Kandidaten und Ausgang; `reprocess-single.ts` und `reprocess-input.ts` melden die Schritte über einen Callback `onStep`.
 - Crawling: `enrich-worker.ts` meldet Kandidaten, Schritte und Ausgang.
 - `reprocess-run.ts` und `enrich-worker.ts` stehen bei 500 Zeilen. Vorher werden die Provider-Wartelogik (`reprocess-provider-recovery.ts`) und das Dokumentarchivieren (`enrich-documents.ts`) ohne Verhaltensänderung ausgelagert.
+- Spalte „Zeitpunkt“ in den Fehlerlisten: Die Statusendpunkte liefern zum letzten Fehler dessen gespeicherten Zeitpunkt mit (`lastErrorAt`); die Anzeige nutzt die vorhandene Datumsformatierung der Settings-Seite.
 
 Tests: Register (mehrere Läufe, Verfall, `waiting` und `unplanned`), Reihenfolge der gemeldeten Schritte für Reprocess samt Fallback und für Enrich samt Fehlerfall, Endpunkt. Die bestehenden Tests müssen unverändert bestehen.
 
