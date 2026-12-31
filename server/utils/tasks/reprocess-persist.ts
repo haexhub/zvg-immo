@@ -6,6 +6,7 @@ import { upsertCurrentAuctions } from '~/server/utils/current-auctions'
 import { writeAuctionDetails } from '~/server/utils/auction-details'
 import { writeAuctionLlmPipelineState } from '~/server/utils/auction-fetch-state'
 import { resolveCostUsd } from '~/server/utils/extract/llm-pricing'
+import { pendingReprocessRuns } from './reprocess-resume'
 
 /** Run-level values every persisted entry of one reprocess run shares. */
 export interface ReprocessPersistContext {
@@ -59,6 +60,7 @@ export async function persistReprocessEntry(
     llmFailures,
     llmAttempted,
   })
+  if (ctx.runTrigger === 'manual') void pendingReprocessRuns.noteItemStored()
   record.auction = updated
   record.artifactVersionId = artifactVersionId
 }

@@ -44,6 +44,9 @@ export async function findLockedCandidates(opts: ReprocessOptions, countries: re
     conditions.push(`(s.llm_last_attempted_at IS NULL OR s.llm_last_attempted_at <= now() - interval '1 hour' *
       LEAST($${cap}::float8, $${base}::float8 * power(2::float8, GREATEST(s.llm_failures - $1, 0))))`)
   }
+  if (opts.attemptedBefore) {
+    conditions.push(`(s.llm_last_attempted_at IS NULL OR s.llm_last_attempted_at < $${params.push(opts.attemptedBefore)})`)
+  }
   if (opts.platform) conditions.push(`s.platform = $${params.push(opts.platform)}`)
   if (opts.externalId) conditions.push(`s.external_id = $${params.push(opts.externalId)}`)
   if (opts.caseNumber) conditions.push(`a.case_number = $${params.push(opts.caseNumber)}`)

@@ -15,7 +15,7 @@ import { recordTaskRunError } from '~/server/utils/task-run-errors'
 import { throwIfTaskAborted } from '~/server/utils/exclusive-task'
 import { runPool } from '~/server/utils/run-pool'
 import type { ReportRunProgress } from '~/server/utils/shared-run-status'
-import { buildLlmRateLimitWarning, buildReprocessInput, buildRulesOnlyEntry, effectiveCandidateCountries, findCandidates, inputNeedsMultimodal, type Candidate, type ReprocessInput, type ReprocessOptions, type ReprocessResult } from './reprocess-input'
+import { buildLlmRateLimitWarning, buildReprocessInput, buildRulesOnlyEntry, effectiveCandidateCountries, inputNeedsMultimodal, type Candidate, type ReprocessInput, type ReprocessOptions, type ReprocessResult } from './reprocess-input'
 import { resolveLlmConcurrency, resolveMaxLlmPerRun } from './reprocess-budget'
 import { persistReprocessEntry } from './reprocess-persist'
 import { createReprocessProgress, recordReprocessProgress, withReprocessSlot } from './reprocess-progress'
@@ -24,6 +24,7 @@ import { isReprocessEligible, rulesOnlyRebuildChangesEntry } from './reprocess-e
 import { submitReprocessBatch } from './reprocess-batch-submit'
 import { createTransientRecovery, MAX_TRANSIENT_PROVIDER_ERRORS } from './reprocess-provider-recovery'
 import { trackAuctions } from '~/server/utils/auction-activity'
+import { findRemainingCandidates } from './reprocess-resume'
 
 export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSignal, report: ReportRunProgress = recordReprocessProgress): Promise<ReprocessResult> {
   const startedAt = Date.now()
@@ -34,8 +35,8 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   }
 
   const candidateCountries = await effectiveCandidateCountries(opts)
-  const rawCandidates = await findCandidates(opts, candidateCountries)
-  const candidates = opts.preserveCandidateOrder ? rawCandidates : interleaveByPlatform(rawCandidates)
+  const { candidates: found, done } = await findRemainingCandidates(opts, candidateCountries)
+  const candidates = opts.preserveCandidateOrder ? found : interleaveByPlatform(found)
   if (candidates.length === 0) {
     const durationMs = Date.now() - startedAt
     console.log(`[reprocess] candidates=0 processed=0 skipped=0 llmCalls=0 in ${(durationMs / 1000).toFixed(0)}s`)
@@ -63,7 +64,7 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
    *  per-minute quota, and gemini-native paces per key. */
   let chainCursor = 0
   const executionMode = await readLlmExecutionMode()
-  const maxLlmPerRun = await resolveMaxLlmPerRun()
+  const maxLlmPerRun = Math.max(0, await resolveMaxLlmPerRun() - done)
   const concurrency = await resolveLlmConcurrency()
   const at = new Date().toISOString()
   const nowMs = new Date(at).getTime()
@@ -99,7 +100,6 @@ export async function runReprocess(opts: ReprocessOptions = {}, signal?: AbortSi
   // Share maxLlmPerRun fairly across platforms before a second pass.
   const llmPlatformCount = new Set(candidates.map((c) => c.platform)).size || 1
   let llmCapPerPlatform = Math.max(1, Math.ceil(maxLlmPerRun / llmPlatformCount))
-  // Deferred candidates get a second pass with the cap lifted.
   const deferred = new Set<Candidate>()
   const llmCallsByPlatform = new Map<string, number>()
 

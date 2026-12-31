@@ -6,6 +6,7 @@ import { isAutomaticLlmEnabled } from '~/server/utils/automatic-task-gate'
 import type { ReprocessOptions, ReprocessResult } from './reprocess-input'
 import { runReprocess } from './reprocess-run'
 import { isPlainScheduledRun, runLockedRetrySlice } from './reprocess-locked-slice'
+import { pendingReprocessRuns, type PendingReprocessRun } from './reprocess-resume'
 import { resolveEnrichLanes } from './enrich-lanes'
 import { lockScope } from './run-scope'
 
@@ -21,10 +22,11 @@ export const isReprocessActive = queue.isActive
  * locked-auction retry slice. The task facade keeps only Nitro's public entry
  * point; orchestration stays with the other reprocess modules. A newer run
  * aborts the runs that share a country with it, unless it asks to `queue`.
+ * A manual run is stored until it ends, unless its caller has `stored` it.
  */
 export async function runReprocessTask(
   options: ReprocessOptions = {},
-  run: { queue?: boolean } = {},
+  run: { queue?: boolean, stored?: boolean, resumed?: PendingReprocessRun } = {},
 ): Promise<{ result: ReprocessResult } | Record<string, never>> {
   if (options.trigger !== 'manual' && !await isAutomaticLlmEnabled()) {
     console.log('[reprocess] automatic LLM processing disabled — skipping scheduled/boot run')
@@ -35,8 +37,12 @@ export async function runReprocessTask(
     return {}
   }
   const scope = lockScope(options)
+  // Stored before it waits: a restart must not lose a queued run.
+  const pending = run.resumed
+    ? Promise.resolve(run.resumed)
+    : options.trigger === 'manual' && !run.stored ? pendingReprocessRuns.add({ options }) : null
   // No await up to queue.run: registered right away, so isActive() sees it.
-  return await queue.run(scope, async (signal) => {
+  const done = queue.run(scope, async (signal) => {
     const status = await startRunStatus()
     const label = `reprocess[${scope?.join('+') ?? 'all'}]`
     logTaskMemory(label, 'start')
@@ -73,4 +79,23 @@ export async function runReprocessTask(
       logTaskMemory(label, 'end')
     }
   }, { supersede: !run.queue })
+  try {
+    return await done
+  } finally {
+    const entry = await pending
+    if (entry) await pendingReprocessRuns.remove(entry.id)
+  }
+}
+
+/** Queues the manual runs a restart cut off, in the order they were requested. */
+export async function resumeReprocessRuns(): Promise<void> {
+  if (await pendingReprocessRuns.countBoot() === null) return
+  const runs = await pendingReprocessRuns.takeInterrupted()
+  if (runs.length > 0) console.log(`[reprocess] resuming ${runs.length} interrupted run(s)`)
+  await Promise.all(runs.map((resumed) => runReprocessTask(
+    { ...resumed.options, attemptedBefore: resumed.startedAt },
+    { queue: true, resumed },
+  ).catch((err: unknown) => {
+    console.error('[reprocess] resumed run failed:', (err as Error).message)
+  })))
 }
