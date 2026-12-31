@@ -170,6 +170,14 @@ describe('runResults', () => {
     expect(paused).not.toHaveBeenCalled()
   })
 
+  it('asks for fewer candidates where a platform sets its own limit', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => sold, resultsPerRun: 40 } as never)
+
+    await run()
+
+    expect(query.mock.calls[0]![1]).toEqual(['lt-x', 40])
+  })
+
   it('selects ended auctions that are due, cancelled ones included', async () => {
     registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: async () => sold })
 

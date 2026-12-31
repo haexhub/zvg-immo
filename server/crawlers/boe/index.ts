@@ -176,4 +176,6 @@ export const boeCrawler: PlatformCrawler = {
   crawl,
   enrichOne,
   fetchResult,
+  // About 160 requests in a row have drawn a CAPTCHA, which stops crawling too.
+  resultsPerRun: 40,
 }

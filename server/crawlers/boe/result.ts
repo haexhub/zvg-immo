@@ -34,12 +34,13 @@ export function parseBoeResult(html: string, externalId: string): FetchedResult 
   if (/actual/i.test(block.find('h4').first().text())) return { state: 'pending' }
   if (!/ha concluido su periodo de pujas/i.test(notices)) throw new Error(`BOE result: unknown state of ${externalId}`)
 
-  // With several lots the stored data are those of lot 1 (see applyDetail).
   const table = block.find('table')
-  const cell = table.length
-    ? table.find('tr').filter((_, row) => clean($(row).find('td[headers="lote"]').text()) === '1').find('td[headers="cantidad"]')
-    : block.find('strong.destaca, p.centrador')
-  return bidResult(clean(cell.text()))
+  if (!table.length) return bidResult(clean(block.find('strong.destaca, p.centrador').text()))
+  // The stored auction is the whole subasta: one lot's figure is not its price,
+  // so several lots have a result only when nobody bid on any.
+  const lots = table.find('td[headers="cantidad"]').toArray().map((cell) => bidResult(clean($(cell).text())))
+  if (!lots.length) throw new Error(`BOE result: no lots of ${externalId}`)
+  return lots.every((lot) => lot.state === 'final' && lot.outcome === 'no_bid') ? lots[0]! : { state: 'pending' }
 }
 
 export async function fetchResult({ externalId }: ResultRef): Promise<FetchedResult> {

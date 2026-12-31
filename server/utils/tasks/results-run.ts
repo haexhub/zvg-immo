@@ -54,7 +54,7 @@ interface Candidate {
  *  in: their page is the evidence for the outcome 'cancelled'. The day of
  *  margin covers time zones and extended bidding. An auction moved to a date
  *  after its last look starts over. */
-async function findCandidates(db: Pool, platform: string): Promise<Candidate[]> {
+async function findCandidates(db: Pool, platform: string, limit: number): Promise<Candidate[]> {
   const { rows } = await db.query<Candidate>(
     `SELECT a.external_id, fs.detail_url_upstream,
             to_char(a.auction_date_iso AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
@@ -73,7 +73,7 @@ async function findCandidates(db: Pool, platform: string): Promise<Candidate[]> 
         AND (r.platform IS NULL OR r.next_check_at <= now() OR a.auction_date_iso > r.checked_at)
       ORDER BY r.next_check_at ASC NULLS FIRST, a.auction_date_iso DESC
       LIMIT $2`,
-    [platform, RESULTS_PER_RUN],
+    [platform, limit],
   )
   return rows
 }
@@ -135,7 +135,7 @@ async function postpone(db: Pool, platform: string, externalId: string, failures
 async function runPlatform(db: Pool, crawler: PlatformCrawler, signal: AbortSignal) {
   let checked = 0
   let failed = 0
-  for (const candidate of await findCandidates(db, crawler.id)) {
+  for (const candidate of await findCandidates(db, crawler.id, crawler.resultsPerRun ?? RESULTS_PER_RUN)) {
     throwIfTaskAborted(signal)
     const externalId = candidate.external_id
     let result: FetchedResult

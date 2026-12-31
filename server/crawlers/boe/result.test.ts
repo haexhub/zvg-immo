@@ -37,9 +37,10 @@ describe('parseBoeResult', () => {
     expect(parse(page(ENDED, single(NO_BIDS)))).toEqual({ ...final, outcome: 'no_bid', price: null })
   })
 
-  it('takes the figure of lot 1, the lot whose data is stored', () => {
-    expect(parse(page(ENDED, lots('23.990,40 €', '50.865,12 €')))).toEqual({ ...final, outcome: 'highest_bid', price: 23990.4 })
-    expect(parse(page(ENDED, lots('Sin puja', '50.865,12 €')))).toEqual({ ...final, outcome: 'no_bid', price: null })
+  it('names no figure for several lots, only that nobody bid on any', () => {
+    expect(parse(page(ENDED, lots('23.990,40 €', '50.865,12 €')))).toEqual({ state: 'pending' })
+    expect(parse(page(ENDED, lots('Sin puja', '50.865,12 €')))).toEqual({ state: 'pending' })
+    expect(parse(page(ENDED, lots('Sin puja', 'Sin puja')))).toEqual({ ...final, outcome: 'no_bid', price: null })
   })
 
   it('does not read bids of a suspended or running auction', () => {
@@ -57,7 +58,7 @@ describe('parseBoeResult', () => {
     ['an unknown state', page('La subasta está en otro estado', single(amount('1,00 €')))],
     ['an ended auction without a figure or statement', page(ENDED, single('<div></div>'))],
     ['an unreadable figure', page(ENDED, single(amount('oculta')))],
-    ['a lot table without lot 1', page(ENDED, '<table><tbody><tr><td headers="lote">2</td><td headers="cantidad">Sin puja</td></tr></tbody></table>')],
+    ['a lot table without figures', page(ENDED, '<table><tbody></tbody></table>')],
     ['the search form', '<div id="contenido"><h2>Búsqueda</h2></div>'],
   ])('throws on %s', (_name, html) => {
     expect(() => parse(html)).toThrow('BOE result')
