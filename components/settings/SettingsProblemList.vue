@@ -8,6 +8,7 @@ import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { useSettingsTaskOverview } from '~/composables/settings/useSettingsTaskOverview'
 import { collectProblems, problemKey, type ProblemSources, type SettingsProblem } from '~/lib/settings-problems'
 import { countrySelectionQuery } from '~/lib/settings-status'
+import type { HostPauseList } from '~/server/utils/host-pause-list'
 import type { ErrorReason, StatusErrorReasons } from '~/server/utils/status-error-reasons'
 
 type AuctionProblem = Extract<SettingsProblem, { kind: 'auctions' }>
@@ -26,7 +27,11 @@ const { llmBatchJobs, llmBatchJobsError, loadLlmBatchJobs, isRunBusy } = useSett
 const { stopped, pending: stopPending, error: stopError, saveError: stopSaveError, load: loadStop, setStopped } = useLlmStop()
 const { error: operationsError, run: runOperations } = useSettingsAction()
 const { error: outboundError, run: runOutbound } = useSettingsAction()
+const { error: hostPausesError, run: runHostPauses } = useSettingsAction()
 const operations = ref<ProblemSources['operations']>(null)
+const hostPauses = ref<ProblemSources['hostPauses']>(null)
+/** The list arrived, but one of its sources could not be read. */
+const hostPausesPartError = ref<string | null>(null)
 const outbound = ref<ProblemSources['outbound']>(null)
 const showAll = ref(false)
 // Kept here instead of per row: a row disappears as soon as its failures are
@@ -50,6 +55,7 @@ const problems = computed(() => collectProblems({
   operations: operations.value,
   runs: llmBatchJobs.value,
   outbound: outbound.value,
+  hostPauses: hostPauses.value,
   countries: props.countries,
 }))
 const general = computed(() => problems.value.filter((problem) => problem.kind !== 'auctions'))
@@ -62,15 +68,20 @@ const unavailable = computed(() => ([
   ['llmStop', stopError.value],
   ['operations', operationsError.value],
   ['outbound', outboundError.value],
+  ['hostPauses', hostPausesError.value || hostPausesPartError.value],
 ] as const).filter((entry) => entry[1]))
 const loading = computed(() => unavailable.value.length === 0
-  && [props.countries, llmBatchJobs.value, stopped.value, operations.value, outbound.value].some((source) => source === null))
+  && [props.countries, llmBatchJobs.value, stopped.value, operations.value, outbound.value, hostPauses.value].some((source) => source === null))
 
 const TARGETS = { migration: '/settings/system', host: '/settings/system', run: '/settings/runs', llmFailing: '/settings/ai?view=access', messages: '/settings/messages' } as const
 
 function text(problem: SettingsProblem): string {
   switch (problem.kind) {
     case 'run': return t('settings.problems.run', { name: t(`settings.runs.names.${problem.run}`) })
+    case 'hostPaused': return t('settings.problems.hostPaused', {
+      host: problem.host,
+      until: new Date(problem.until).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' }),
+    })
     case 'messages': return t('settings.problems.messages', { count: problem.count.toLocaleString(locale.value) }, problem.count)
     case 'auctions': {
       const { stage, lang } = problem.selection
@@ -106,6 +117,12 @@ async function load(): Promise<void> {
       .then((result) => { if (result) operations.value = result }),
     runOutbound(() => $fetch<NonNullable<ProblemSources['outbound']>>('/api/settings/outbound-deliveries', { cache: 'no-store' }), 'settings.outbound.loadError')
       .then((result) => { if (result) outbound.value = result }),
+    runHostPauses(() => $fetch<HostPauseList>('/api/settings/host-pauses', { cache: 'no-store' }), 'settings.problems.hostPausesLoadError')
+      .then((result) => {
+        if (!result) return
+        hostPauses.value = result.pauses
+        hostPausesPartError.value = result.error
+      }),
   ])
 }
 

@@ -10,19 +10,18 @@
 // (enrichment fetches detail pages/PDFs, re-running it on every restart risks
 // an IP ban). The 6h cron keeps it current; a cold/stale start still runs it.
 //
-// A run that a restart cut off is the exception: a second, later timer resumes
-// it, limited to a few attempts in a row (enrich-resume.ts).
+// Runs that a restart cut off are the exception: a second timer queues them
+// again, soon unless restarts keep coming without progress (enrich-resume.ts).
 
-import { runEnrichTask } from '../tasks/enrich'
+import { resumeEnrichRuns, runEnrichTask } from '../tasks/enrich'
+import { planEnrichResume } from '../utils/enrich-resume'
 import { shouldSkipBootCrawl, taskStartedWithin } from '../utils/boot-crawl-gate'
+import { untilMigrated } from '../utils/exclusive-task'
 
 // The enrich cron cadence ('30 */6 * * *' in nuxt.config.ts): a run started
 // within it means the next regular tick comes sooner than a boot run would add
 // anything.
 const ENRICH_CRON_INTERVAL_MS = 6 * 60 * 60 * 1000
-
-// Deploys often come in series; only a process that stays up this long resumes.
-const RESUME_DELAY_MS = 5 * 60 * 1000
 
 export default defineNitroPlugin(() => {
   if (process.env.ZVG_SKIP_BOOT_TASKS) return
@@ -36,9 +35,18 @@ export default defineNitroPlugin(() => {
     })
   }, 60_000)
   // Called directly: Nitro's runTask would drop the payload while a cron run is active.
-  setTimeout(() => {
-    void runEnrichTask({ resumeInterrupted: true }).catch((err: unknown) => {
-      console.error('[enrich-bootstrap] resume failed:', (err as Error).message)
-    })
-  }, RESUME_DELAY_MS)
+  void (async () => {
+    // Not before the next tick: db-bootstrap registers the migrations first.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await untilMigrated()
+    const delayMs = await planEnrichResume()
+    if (delayMs === null) return
+    setTimeout(() => {
+      void resumeEnrichRuns().catch((err: unknown) => {
+        console.error('[enrich-bootstrap] resume failed:', (err as Error).message)
+      })
+    }, delayMs)
+  })().catch((err: unknown) => {
+    console.error('[enrich-bootstrap] resume failed:', (err as Error).message)
+  })
 })

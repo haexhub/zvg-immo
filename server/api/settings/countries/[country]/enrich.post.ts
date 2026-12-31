@@ -14,9 +14,8 @@
 // /settings polls and renders next to this button (enrichStatus /
 // reprocessStatus / externalEnrichmentStatus).
 
-import { runReprocessTask } from '~/server/tasks/reprocess'
 import { runEnrichTask } from '~/server/tasks/enrich'
-import { runExternalEnrichmentTask } from '~/server/tasks/external-enrichment'
+import { startCountryFollowUps } from '~/server/utils/tasks/enrich-follow-ups'
 import { ensureEnabledCountriesLoaded, isCountryEnabled, listRegisteredCountries } from '~/server/crawlers/registry'
 
 interface EnrichCountryBody {
@@ -42,17 +41,15 @@ export default defineEventHandler(async (event) => {
   // Detached on purpose — see the file header. A rejection is still recorded
   // as the failing task's lastError by its own wrapper; the catches only keep
   // the triggers from becoming unhandled rejections.
-  void runEnrichTask({ country, force: true, recordCrawlScope: true, trigger: 'manual' })
-    .then(() => {
-      if (runExtraction) {
-        void runReprocessTask({ country, force: forceExtraction, trigger: 'manual' }, { queue: true }).catch((err: unknown) => {
-          console.error('[settings/enrich] reprocess trigger failed:', (err as Error).message)
-        })
-      }
-      void runExternalEnrichmentTask({ country, trigger: 'manual' }, { queue: true }).catch((err: unknown) => {
-        console.error('[settings/enrich] external enrichment trigger failed:', (err as Error).message)
-      })
-    })
+  const options = {
+    country,
+    force: true,
+    recordCrawlScope: true,
+    trigger: 'manual' as const,
+    followUps: { runExtraction, forceExtraction },
+  }
+  void runEnrichTask(options)
+    .then(() => startCountryFollowUps(options))
     .catch((err: unknown) => {
       console.error('[settings/enrich] enrich trigger failed:', (err as Error).message)
     })

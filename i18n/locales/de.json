@@ -876,6 +876,8 @@
       "inactiveHint": "Dieses Land ist inaktiv. Aktionen gibt es erst, wenn du es in der Länderliste einschaltest."
     },
     "problems": {
+      "hostPaused": "Keine Anfragen an {host} bis {until}",
+      "hostPausesLoadError": "Portalsperren konnten nicht geladen werden",
       "title": "Braucht Aufmerksamkeit",
       "checking": "Wird geprüft …",
       "none": "Alles in Ordnung.",
@@ -891,6 +893,7 @@
       "messages": "{count} E-Mail endgültig nicht zugestellt | {count} E-Mails endgültig nicht zugestellt",
       "auctions": "{country}, {stage}: {count} Auktion mit Fehler | {country}, {stage}: {count} Auktionen mit Fehler",
       "sources": {
+        "hostPauses": "Portalsperren",
         "countries": "Länder",
         "runs": "Läufe",
         "llmStop": "KI-Not-Aus",

@@ -28,6 +28,7 @@ import { runExclusiveTask, throwIfTaskAborted } from '~/server/utils/exclusive-t
 import { fillAuctionGeocodes } from '~/server/utils/auction-geocoding'
 import { loadScopedRetryResult, prepareEnrichWork, readStoredAuctionSummaries, type StoredAuctionSummary } from './enrich-work-selection'
 import { finalizeEnrichPersistence } from './enrich-persistence'
+import { noteEnrichItemStored } from '~/server/utils/enrich-resume'
 import { processEnrichPhotos } from './enrich-photos'
 import { downloadsPaused, enrichWorkers, hasDetailFields } from './enrich-item'
 
@@ -41,8 +42,10 @@ const WARNING_PREVIEW_LIMIT = 50
 export interface EnrichOptions {
   /** Distinguishes explicit admin requests from scheduled/boot work. */
   trigger?: 'cron' | 'manual'
-  /** Boot only: run if a restart cut off the last automatic run (enrich-resume.ts). */
-  resumeInterrupted?: boolean
+  /** Resumed forced/scoped run: not forced again if stored since then. */
+  doneSince?: string
+  /** Started after this run (enrich-follow-ups.ts). */
+  followUps?: { runExtraction: boolean; forceExtraction: boolean }
   /** ISO-3166-1 alpha-2, lowercase. Omit to crawl every enabled country. */
   country?: string
   /** Revisit every crawled listing in scope, regardless of existing cache markers. */
@@ -68,11 +71,9 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
 
     let regionsDone = 0
     let regionsTotal = 0
-    // Per-country breakdown of the same two phases (region crawl, then
-    // per-auction archive) for /settings — regionsByCountry's totals are
-    // seeded upfront from the same scope crawlAll() will use, so a country
-    // shows up (at 0/N) as soon as the run starts rather than only once its
-    // first region finishes.
+    // Per-country progress of both phases (region crawl, per-auction archive)
+    // for /settings, seeded from crawlAll()'s scope so that a country shows
+    // up (at 0/N) as soon as the run starts.
     const regionsByCountry = new Map<string, { done: number; total: number }>()
     // crawlAll() hydrates the enabled-country set from Postgres itself before
     // it reads listRegions(); this seed runs first, so without the same await
@@ -397,7 +398,6 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
                 photos: curatedPhotos,
               }
           a.extraction = entry
-          await writeAuctionCrawlFetchState([a])
           // Make this auction visible right away instead of waiting for the
           // whole run to finish — otherwise a freshly activated country shows
           // nothing in /search until every listing has been processed.
@@ -421,6 +421,9 @@ export async function runEnrich(opts: EnrichOptions = {}, signal?: AbortSignal, 
             // finalize re-reads the record and would otherwise drop these
             // photos for good, with no backfill left to recover them.
             await writeAuctionPhotoPipelineState(a.platform, a.externalId, photoOutcome.photoState)
+            // After the details: detailFetchedAt says that they are stored.
+            await writeAuctionCrawlFetchState([a])
+            void noteEnrichItemStored()
             persistedDetails.set(key, {
               marketValueEur: a.marketValueEur,
               marketValueText: a.marketValueText,

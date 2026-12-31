@@ -5,9 +5,12 @@ const mocks = vi.hoisted(() => ({
   taskStartedWithin: vi.fn(),
   runTask: vi.fn(),
   runEnrichTask: vi.fn(async () => ({})),
+  resumeEnrichRuns: vi.fn(async () => {}),
+  planEnrichResume: vi.fn(),
 }))
 
-vi.mock('../tasks/enrich', () => ({ runEnrichTask: mocks.runEnrichTask }))
+vi.mock('../tasks/enrich', () => ({ runEnrichTask: mocks.runEnrichTask, resumeEnrichRuns: mocks.resumeEnrichRuns }))
+vi.mock('../utils/enrich-resume', () => ({ planEnrichResume: mocks.planEnrichResume }))
 
 vi.mock('../utils/boot-crawl-gate', () => ({
   shouldSkipBootCrawl: mocks.shouldSkipBootCrawl,
@@ -20,6 +23,7 @@ beforeEach(() => {
   vi.stubGlobal('runTask', mocks.runTask)
   mocks.shouldSkipBootCrawl.mockResolvedValue(false)
   mocks.taskStartedWithin.mockResolvedValue(false)
+  mocks.planEnrichResume.mockResolvedValue(null)
 })
 
 afterEach(() => {
@@ -58,13 +62,14 @@ describe('enrich bootstrap', () => {
     expect(mocks.runTask).not.toHaveBeenCalled()
   })
 
-  it('resumes an interrupted run only once the process stayed up for five minutes', async () => {
+  it('resumes interrupted runs after the planned wait', async () => {
     mocks.taskStartedWithin.mockResolvedValue(true)
+    mocks.planEnrichResume.mockResolvedValue(4 * 60_000)
 
     await bootAndWait()
-    expect(mocks.runEnrichTask).not.toHaveBeenCalled()
+    expect(mocks.resumeEnrichRuns).not.toHaveBeenCalled()
 
-    await vi.advanceTimersByTimeAsync(4 * 60_000)
-    expect(mocks.runEnrichTask).toHaveBeenCalledExactlyOnceWith({ resumeInterrupted: true })
+    await vi.advanceTimersByTimeAsync(3 * 60_000)
+    expect(mocks.resumeEnrichRuns).toHaveBeenCalledTimes(1)
   })
 })

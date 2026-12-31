@@ -1,67 +1,103 @@
-// Remembers an automatic enrich run until it ends. A restart kills the run
-// without ending it, so a marker that outlives its process means unfinished
-// work the boot plugin can pick up instead of waiting for the next cron tick.
+// Every enrich run, scheduled or manual, stays in app_settings until it ends. A
+// restart (mostly a deploy) kills the run without ending it, so what outlives
+// its process is unfinished work: the boot plugin queues it again. What a run
+// already stored per auction is not repeated (enrich-work-selection.ts).
 
+import { randomUUID } from 'node:crypto'
 import { readSetting, writeSetting } from './app-settings-store'
 import { getPool } from './db'
+import type { EnrichOptions } from './tasks/enrich-worker'
 
-const UNFINISHED_RUN_KEY = 'enrich_unfinished_run'
+const KEY = 'enrich_pending_runs'
+const MINUTE = 60_000
+// Deploys come in series, so a run is resumed often. The wait grows while
+// restarts bring no progress, and after this many such boots in a row it is
+// given up: that is a crash loop, which would keep crawling the portals.
+const MAX_DELAY_MS = 10 * MINUTE
+const MAX_ATTEMPTS = 20
+// Stored auctions that count as progress.
+const PROGRESS_ITEMS = 50
 
-// Every resumed run crawls the portals again. A run that keeps dying (deploy
-// series, OOM) must not repeat that on each boot; after this many resumes in a
-// row the next cron tick takes over.
-const MAX_RESUMES = 2
-// A run that stayed up this long is no crash loop: it saved its progress per
-// auction, so a later interruption starts the count again. A full run takes
-// many hours and several deploys can hit it on one day.
-const STABLE_RUN_MS = 30 * 60_000
-// Never reset: ends the loop of a run that reliably dies after STABLE_RUN_MS.
-const MAX_TOTAL_RESUMES = 8
-
-export interface ResumeCount {
-  /** Resumes in quick succession. */
-  resumes: number
-  /** Resumes since the run was started. */
-  total: number
+export interface PendingRun {
+  id: string
+  /** When the run was first requested; survives every restart. */
+  startedAt: string
+  options: EnrichOptions
 }
 
-let stableTimer: ReturnType<typeof setTimeout> | undefined
-
-/** Marks an automatic run as unfinished. Best-effort: without the marker the
- *  run still works, it just cannot be resumed. */
-export async function markEnrichRunStarted(count: ResumeCount = { resumes: 0, total: 0 }): Promise<void> {
-  await writeMarker(count)
-  clearTimeout(stableTimer)
-  stableTimer = setTimeout(() => void writeMarker({ resumes: 0, total: count.total }), STABLE_RUN_MS)
-  stableTimer.unref?.()
+interface Stored {
+  /** Boots that found pending runs since one of them last got somewhere. */
+  attempts: number
+  runs: PendingRun[]
 }
 
-/** Clears the marker once the run ended, successfully or with an error. */
-export async function markEnrichRunEnded(): Promise<void> {
-  clearTimeout(stableTimer)
-  await writeMarker({})
-}
+// Runs of this process: they are active or queued, not interrupted.
+const owned = new Set<string>()
+let lastWrite: Promise<unknown> = Promise.resolve()
+let storedItems = 0
 
-/** The counts of this resume (resumes 1 = first), or null when no run is
- *  unfinished or it was interrupted too often. */
-export async function nextEnrichResume(): Promise<ResumeCount | null> {
+async function read(): Promise<Stored> {
   const db = getPool()
-  if (!db) return null
-  const value = (await readSetting(db, UNFINISHED_RUN_KEY))?.value
-  if (!value || typeof value !== 'object' || !('resumes' in value) || typeof value.resumes !== 'number') return null
-  const total = 'total' in value && typeof value.total === 'number' ? value.total : value.resumes
-  if (value.resumes >= MAX_RESUMES || total >= MAX_TOTAL_RESUMES) {
-    console.log(`[enrich-resume] run was interrupted again after ${total} resumes — leaving it to the cron`)
+  const value = db ? (await readSetting(db, KEY))?.value as Partial<Stored> | undefined : undefined
+  return { attempts: value?.attempts ?? 0, runs: value?.runs ?? [] }
+}
+
+/** Read-modify-write, one at a time. Best-effort: without the entry a run
+ *  still works, it just cannot be resumed. */
+function update(change: (stored: Stored) => Stored): Promise<void> {
+  const next = lastWrite.then(async () => {
+    const db = getPool()
+    if (db) await writeSetting(db, KEY, change(await read()))
+  }).catch((err: unknown) => {
+    console.warn(`[enrich-resume] write failed: ${(err as Error).message}`)
+  })
+  lastWrite = next
+  return next
+}
+
+/** Stores a new run. There is one scheduled/boot run at a time and it covers
+ *  every country, so a new one replaces an interrupted one. */
+export async function addPendingRun(options: EnrichOptions): Promise<PendingRun> {
+  const run = { id: randomUUID(), startedAt: new Date().toISOString(), options }
+  owned.add(run.id)
+  await update(({ attempts, runs }) => ({
+    attempts,
+    runs: [...runs.filter((other) => options.trigger === 'manual' || other.options.trigger === 'manual'), run],
+  }))
+  return run
+}
+
+export async function removePendingRun(id: string): Promise<void> {
+  owned.delete(id)
+  await update(({ attempts, runs }) => {
+    const left = runs.filter((run) => run.id !== id)
+    return { attempts: left.length > 0 ? attempts : 0, runs: left }
+  })
+}
+
+/** Called per stored auction. Enough of them mean the runs get somewhere, so
+ *  the next restart need not wait and the give-up count starts again. */
+export async function noteEnrichItemStored(): Promise<void> {
+  if (++storedItems !== PROGRESS_ITEMS) return
+  await update(({ runs }) => ({ attempts: 0, runs }))
+}
+
+/** How long this boot waits before resuming, or null when nothing is pending. */
+export async function planEnrichResume(): Promise<number | null> {
+  const { attempts, runs } = await read()
+  if (runs.length === 0) return null
+  if (attempts >= MAX_ATTEMPTS) {
+    console.warn(`[enrich-resume] ${attempts} restarts without progress — giving up ${runs.length} run(s)`)
+    await update(() => ({ attempts: 0, runs: [] }))
     return null
   }
-  return { resumes: value.resumes + 1, total: total + 1 }
+  await update((stored) => ({ ...stored, attempts: stored.attempts + 1 }))
+  return Math.min(2 ** attempts * MINUTE, MAX_DELAY_MS)
 }
 
-async function writeMarker(value: Partial<ResumeCount>): Promise<void> {
-  try {
-    const db = getPool()
-    if (db) await writeSetting(db, UNFINISHED_RUN_KEY, value)
-  } catch (err) {
-    console.warn(`[enrich-resume] marker write failed: ${(err as Error).message}`)
-  }
+/** The runs a restart cut off, oldest first. Claims them for this process. */
+export async function takeInterruptedRuns(): Promise<PendingRun[]> {
+  const runs = (await read()).runs.filter((run) => !owned.has(run.id))
+  for (const run of runs) owned.add(run.id)
+  return runs
 }

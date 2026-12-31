@@ -99,6 +99,57 @@ describe('host limiter', () => {
     expect(impl).toHaveBeenCalledTimes(23)
   })
 
+  async function forbidTenUrls(limited: (input: string) => Promise<Response>, round: number) {
+    for (let i = 0; i < 10; i++) {
+      const call = limited(`https://example.org/${round}-${i}`)
+      await vi.advanceTimersByTimeAsync(200)
+      await call
+    }
+  }
+
+  it('doubles the 403 pause while the host keeps refusing, until it answers again', async () => {
+    let status = 403
+    const limiter = createHostLimiter(LIMITS)
+    const limited = limiter.wrap(async (_input: string) => reply(status))
+    const remainingMin = () => Math.round((limiter.pausedUntil('example.org') - Date.now()) / 60_000)
+
+    await forbidTenUrls(limited, 1)
+    expect(remainingMin()).toBe(30)
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
+    await forbidTenUrls(limited, 2)
+    expect(remainingMin()).toBe(60)
+
+    await vi.advanceTimersByTimeAsync(60 * 60_000)
+    status = 200
+    await limited(URL_A)
+    status = 403
+    await vi.advanceTimersByTimeAsync(200)
+    await forbidTenUrls(limited, 3)
+    expect(remainingMin()).toBe(30)
+  })
+
+  it('carries a pause and its level over to a new process', async () => {
+    const before = createHostLimiter(LIMITS)
+    const onChange = vi.fn()
+    before.onChange(onChange)
+    await forbidTenUrls(before.wrap(async (_input: string) => reply(403)), 1)
+    before.notePause('other.test', 60_000)
+    expect(onChange).toHaveBeenCalledTimes(2)
+
+    const impl = vi.fn(async (_input: string) => reply(403))
+    const after = createHostLimiter(LIMITS)
+    after.restore(before.snapshot())
+    const limited = after.wrap(impl)
+    await expect(limited(URL_A)).rejects.toSatisfy(isSourceRateLimited)
+    expect(impl).not.toHaveBeenCalled()
+    expect(after.pausedUntil('other.test')).toBeGreaterThan(Date.now())
+
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
+    await forbidTenUrls(limited, 2)
+    expect(Math.round((after.pausedUntil('example.org') - Date.now()) / 60_000)).toBe(60)
+    expect(after.snapshot()).not.toHaveProperty('other.test')
+  })
+
   it('does not queue a request that is already aborted', async () => {
     const impl = vi.fn(() => new Promise<Response>(() => {}))
     const limited = createHostLimiter(LIMITS).wrap(impl)

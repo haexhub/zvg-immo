@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isAutomaticCrawlingEnabled } from '../utils/automatic-task-gate'
-import { recordTaskRunStart } from '../utils/task-runs'
 import { runEnrich } from '../utils/tasks/enrich-worker'
 
 const settings = vi.hoisted(() => new Map<string, unknown>())
@@ -10,23 +9,35 @@ vi.mock('../utils/app-settings-store', () => ({
   writeSetting: vi.fn(async (_db: unknown, key: string, value: unknown) => { settings.set(key, value) }),
 }))
 vi.mock('../utils/tasks/enrich-worker', () => ({ runEnrich: vi.fn() }))
-vi.mock('../utils/task-runs', () => ({ recordTaskRunStart: vi.fn(), recordTaskRunEnd: vi.fn() }))
+vi.mock('../utils/task-runs', () => ({ recordTaskRunStart: vi.fn(), recordTaskRunEnd: vi.fn(), recordTaskRunProgress: vi.fn() }))
 vi.mock('../utils/automatic-task-gate', () => ({ isAutomaticCrawlingEnabled: vi.fn(async () => true) }))
+vi.mock('../crawlers/registry', () => ({
+  ensureEnabledCountriesLoaded: vi.fn(),
+  listRegions: vi.fn(() => []),
+  platforms: [],
+}))
 vi.stubGlobal('defineTask', (definition: unknown) => definition)
 
-const { runEnrichTask } = await import('./enrich')
-
-const MARKER = 'enrich_unfinished_run'
+const KEY = 'enrich_pending_runs'
 const OUTCOME = { result: { crawled: 0 }, warning: null } as unknown as Awaited<ReturnType<typeof runEnrich>>
+const STARTED = '2026-12-01T00:00:00.000Z'
 
-/** Records the marker as a restart in the middle of the run would leave it. */
-function captureMarkerDuringRun(): () => unknown {
-  let during: unknown
-  vi.mocked(runEnrich).mockImplementation(async () => {
-    during = settings.get(MARKER)
-    return OUTCOME
-  })
-  return () => during
+type Stored = { attempts: number, runs: { id: string, options: Record<string, unknown> }[] }
+const stored = () => settings.get(KEY) as Stored
+
+/** A new process: nothing in memory, only what the settings table holds. */
+async function boot() {
+  vi.resetModules()
+  const { runEnrichTask, resumeEnrichRuns } = await import('./enrich')
+  const resume = await import('../utils/enrich-resume')
+  return { runEnrichTask, resumeEnrichRuns, ...resume }
+}
+
+/** Runs that hang until released, as a restart would find them. */
+function holdRuns() {
+  const releases: (() => void)[] = []
+  vi.mocked(runEnrich).mockImplementation(() => new Promise((resolve) => { releases.push(() => resolve(OUTCOME)) }))
+  return releases
 }
 
 beforeEach(() => {
@@ -35,125 +46,111 @@ beforeEach(() => {
   vi.mocked(runEnrich).mockResolvedValue(OUTCOME)
 })
 
-describe('resuming an enrich run that a restart interrupted', () => {
-  it('marks an automatic run while it is active and clears the marker at its end', async () => {
-    const markerDuringRun = captureMarkerDuringRun()
+describe('resuming enrich runs that a restart interrupted', () => {
+  it('keeps a run until it ends, also when it fails on its own', async () => {
+    const releases = holdRuns()
+    const { runEnrichTask } = await boot()
 
-    await runEnrichTask({})
+    const run = runEnrichTask({ country: 'de', trigger: 'manual' })
+    await vi.waitFor(() => expect(releases).toHaveLength(1))
+    expect(stored().runs.map((r) => r.options)).toEqual([{ country: 'de', trigger: 'manual' }])
+    releases[0]!()
+    await run
+    expect(stored().runs).toEqual([])
 
-    expect(markerDuringRun()).toEqual({ resumes: 0, total: 0 })
-    expect(settings.get(MARKER)).toEqual({})
+    vi.mocked(runEnrich).mockRejectedValue(new Error('crawl failed'))
+    await expect(runEnrichTask({})).rejects.toThrow('crawl failed')
+    expect(stored().runs).toEqual([])
   })
 
-  it('starts counting again once a resumed run has survived for a while', async () => {
-    vi.useFakeTimers()
-    try {
-      settings.set(MARKER, { resumes: 1 })
-      let release!: () => void
-      vi.mocked(runEnrich).mockImplementation(() => new Promise((resolve) => { release = () => resolve(OUTCOME) }))
+  it('runs every interrupted run again, manual and scheduled, however often', async () => {
+    holdRuns()
+    const first = await boot()
+    void first.runEnrichTask({ country: 'de', force: true, trigger: 'manual' })
+    void first.runEnrichTask({})
+    await vi.waitFor(() => expect(stored().runs).toHaveLength(2))
 
-      const run = runEnrichTask({ resumeInterrupted: true })
-      await vi.advanceTimersByTimeAsync(29 * 60_000)
-      expect(settings.get(MARKER)).toEqual({ resumes: 2, total: 2 })
-      await vi.advanceTimersByTimeAsync(60_000)
-      expect(settings.get(MARKER)).toEqual({ resumes: 0, total: 2 })
-
-      release()
-      await run
-      await vi.advanceTimersByTimeAsync(60 * 60_000)
-      expect(settings.get(MARKER)).toEqual({})
-    } finally {
-      vi.useRealTimers()
+    for (let restart = 1; restart <= 12; restart++) {
+      vi.mocked(runEnrich).mockClear()
+      const releases = holdRuns()
+      const next = await boot()
+      void next.resumeEnrichRuns()
+      await vi.waitFor(() => expect(releases).toHaveLength(1))
+      expect(vi.mocked(runEnrich).mock.calls[0]![0]).toMatchObject({ country: 'de', force: true })
     }
   })
 
-  it('does not start a queued cron run once automatic crawling is off', async () => {
-    let release!: () => void
-    vi.mocked(runEnrich).mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(OUTCOME) }))
-    vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+  it('tells a forced run what it already covered before the restart', async () => {
+    settings.set(KEY, { attempts: 0, runs: [{ id: 'a', startedAt: STARTED, options: { country: 'de', force: true, trigger: 'manual' } }] })
 
-    const manual = runEnrichTask({ country: 'de', trigger: 'manual' })
-    const scheduled = runEnrichTask({})
-    await vi.waitFor(() => expect(runEnrich).toHaveBeenCalledTimes(1))
-    release()
+    await (await boot()).resumeEnrichRuns()
+
+    expect(vi.mocked(runEnrich).mock.calls[0]![0]).toMatchObject({ doneSince: STARTED })
+    expect(stored().runs).toEqual([])
+  })
+
+  it('gives up after twenty boots without progress', async () => {
+    settings.set(KEY, { attempts: 0, runs: [{ id: 'a', startedAt: STARTED, options: {} }] })
+    const app = await boot()
+
+    for (let i = 0; i < 20; i++) await expect(app.planEnrichResume()).resolves.not.toBeNull()
+
+    await expect(app.planEnrichResume()).resolves.toBeNull()
+    expect(stored().runs).toEqual([])
+  })
+
+  it('waits longer while restarts bring no progress, but at most ten minutes', async () => {
+    settings.set(KEY, { attempts: 0, runs: [{ id: 'a', startedAt: STARTED, options: {} }] })
+    const app = await boot()
+
+    const delays = []
+    for (let i = 0; i < 6; i++) delays.push((await app.planEnrichResume())! / 60_000)
+    expect(delays).toEqual([1, 2, 4, 8, 10, 10])
+
+    for (let i = 0; i < 50; i++) await app.noteEnrichItemStored()
+    await expect(app.planEnrichResume()).resolves.toBe(60_000)
+  })
+
+  it('has nothing to plan when no run is pending', async () => {
+    await expect((await boot()).planEnrichResume()).resolves.toBeNull()
+  })
+
+  it('replaces an interrupted scheduled run with a new one instead of running both', async () => {
+    settings.set(KEY, { attempts: 0, runs: [{ id: 'old', startedAt: STARTED, options: {} }] })
+    const releases = holdRuns()
+    const app = await boot()
+
+    void app.runEnrichTask({})
+    await vi.waitFor(() => expect(releases).toHaveLength(1))
+
+    await expect(app.takeInterruptedRuns()).resolves.toEqual([])
+    expect(stored().runs.map((r) => r.id)).not.toContain('old')
+  })
+
+  it('drops an interrupted scheduled run once automatic crawling is off', async () => {
+    settings.set(KEY, { attempts: 0, runs: [{ id: 'a', startedAt: STARTED, options: {} }] })
+    vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValue(false)
+
+    await (await boot()).resumeEnrichRuns()
+
+    expect(runEnrich).not.toHaveBeenCalled()
+    expect(stored().runs).toEqual([])
+    vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValue(true)
+  })
+
+  it('does not start a queued cron run once automatic crawling is off', async () => {
+    const releases = holdRuns()
+    vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    const app = await boot()
+
+    const manual = app.runEnrichTask({ country: 'de', trigger: 'manual' })
+    const scheduled = app.runEnrichTask({})
+    await vi.waitFor(() => expect(releases).toHaveLength(1))
+    releases[0]!()
 
     await expect(scheduled).resolves.toStrictEqual({})
     await manual
     expect(runEnrich).toHaveBeenCalledTimes(1)
-    expect(settings.get(MARKER)).toEqual({})
-  })
-
-  it('marks a cron run while it still waits, so that a restart does not lose it', async () => {
-    let release!: () => void
-    vi.mocked(runEnrich).mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(OUTCOME) }))
-
-    const manual = runEnrichTask({ country: 'de', trigger: 'manual' })
-    const scheduled = runEnrichTask({})
-    await vi.waitFor(() => expect(settings.get(MARKER)).toEqual({ resumes: 0, total: 0 }))
-
-    release()
-    await Promise.all([manual, scheduled])
-    expect(settings.get(MARKER)).toEqual({})
-  })
-
-  it('clears the marker when the run fails on its own', async () => {
-    vi.mocked(runEnrich).mockRejectedValue(new Error('crawl failed'))
-
-    await expect(runEnrichTask({})).rejects.toThrow('crawl failed')
-
-    expect(settings.get(MARKER)).toEqual({})
-  })
-
-  it('runs again when a marker outlived its process, counting the attempt', async () => {
-    settings.set(MARKER, { resumes: 1 })
-    const markerDuringRun = captureMarkerDuringRun()
-
-    await runEnrichTask({ resumeInterrupted: true })
-
-    expect(runEnrich).toHaveBeenCalledTimes(1)
-    expect(markerDuringRun()).toEqual({ resumes: 2, total: 2 })
-  })
-
-  it.each([
-    ['no run was interrupted', undefined],
-    ['the last run ended', {}],
-    ['the run was already resumed twice', { resumes: 2 }],
-    ['the run keeps dying late', { resumes: 0, total: 8 }],
-  ])('does not run when %s', async (_case, marker) => {
-    if (marker) settings.set(MARKER, marker)
-
-    await expect(runEnrichTask({ resumeInterrupted: true })).resolves.toStrictEqual({})
-
-    expect(runEnrich).not.toHaveBeenCalled()
-    expect(recordTaskRunStart).not.toHaveBeenCalled()
-  })
-
-  it('waits behind a manual run, which leaves the marker alone', async () => {
-    settings.set(MARKER, { resumes: 0 })
-    let release!: () => void
-    const blocked = new Promise<void>((resolve) => { release = resolve })
-    vi.mocked(runEnrich).mockImplementationOnce(async () => {
-      await blocked
-      return OUTCOME
-    })
-
-    const manual = runEnrichTask({ country: 'de', trigger: 'manual' })
-    const resumed = runEnrichTask({ resumeInterrupted: true })
-    await vi.waitFor(() => expect(runEnrich).toHaveBeenCalledTimes(1))
-    expect(settings.get(MARKER)).toEqual({ resumes: 0 })
-
-    release()
-    await Promise.all([manual, resumed])
-    expect(runEnrich).toHaveBeenCalledTimes(2)
-  })
-
-  it('does not run when automatic crawling was switched off while it waited', async () => {
-    settings.set(MARKER, { resumes: 0 })
-    vi.mocked(isAutomaticCrawlingEnabled).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
-
-    await expect(runEnrichTask({ resumeInterrupted: true })).resolves.toStrictEqual({})
-
-    expect(runEnrich).not.toHaveBeenCalled()
-    expect(settings.get(MARKER)).toEqual({ resumes: 0 })
+    expect(stored().runs).toEqual([])
   })
 })

@@ -37,7 +37,10 @@ describe('/api/settings/countries/[country]/enrich', () => {
     })
 
     await expect(handler({})).resolves.toEqual({ started: true })
-    expect(runEnrichTask).toHaveBeenCalledWith({ country: 'de', force: true, recordCrawlScope: true, trigger: 'manual' })
+    expect(runEnrichTask).toHaveBeenCalledWith({
+      country: 'de', force: true, recordCrawlScope: true, trigger: 'manual',
+      followUps: { runExtraction: true, forceExtraction: false },
+    })
     expect(runReprocessTask).not.toHaveBeenCalled()
     expect(runExternalEnrichmentTask).not.toHaveBeenCalled()
 
