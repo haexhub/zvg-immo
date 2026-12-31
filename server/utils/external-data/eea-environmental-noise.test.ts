@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { withLocationContextEnhancers } from '~/server/utils/tasks/external-enrichment-adapters'
+import type { ExternalEnrichmentSummary } from '~/server/utils/tasks/external-enrichment-task'
 import type { Auction, LocationContext } from '~/types/auction'
 import {
   applyEnvironmentalNoise,
@@ -279,21 +281,21 @@ describe('createEeaEnvironmentalNoiseEnhancer', () => {
     expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('https://noise.example.test/services/noiseStoryMap/NoiseContours_road_lden/ImageServer/identify')
   })
 
-  it('derives signals and penalty from previous observations when the service fails', async () => {
+  it('reports a full outage and keeps the previous readings with their penalty', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const enhancer = createEeaEnvironmentalNoiseEnhancer({
-      checkedAt: '2026-12-31T00:00:00.000Z',
-      fetchImpl: vi.fn(async () => new Response('forbidden', { status: 403 })),
-    })
     const previous = applyEnvironmentalNoise(locationContext(), [observation('road', 'lden', 'high')])
 
-    const result = await enhancer.enhance(auction(), locationContext(), previous)
+    const { result, summary } = await enrichThroughChain(
+      vi.fn(async () => new Response('forbidden', { status: 403 })),
+      previous,
+    )
 
-    expect(result.environment.riskSignals).toEqual(['eea_road_noise_high'])
-    expect(result.environment.noisyRoadLevel).toBe('high')
-    expect(result.quality.score).toBe(62)
-    expect(result.quality.caveats).toContain('eea_end_noise_data')
-    expect(result.environment.reportedNoise).toEqual(previous.environment.reportedNoise)
+    expect(summary.providerFailures).toBe(1)
+    expect(summary.errors[0]).toContain('EEA noise identify returned 403')
+    expect(result?.environment.riskSignals).toEqual(['eea_road_noise_high'])
+    expect(result?.environment.noisyRoadLevel).toBe('high')
+    expect(result?.quality.score).toBe(62)
+    expect(result?.environment.reportedNoise).toEqual(previous.environment.reportedNoise)
   })
 
   it('penalizes each noise source once when only some layers answer', async () => {
@@ -332,17 +334,27 @@ describe('createEeaEnvironmentalNoiseEnhancer', () => {
 
   it('treats an ArcGIS error body with status 200 as a failed layer', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const enhancer = createEeaEnvironmentalNoiseEnhancer({
-      checkedAt: '2026-12-31T00:00:00.000Z',
-      fetchImpl: vi.fn(async () => new Response(JSON.stringify({ error: { code: 500, message: 'Service not started' } }))),
-    })
     const previous = applyEnvironmentalNoise(locationContext(), [observation('road', 'lden', 'high')])
 
-    const result = await enhancer.enhance(auction(), locationContext(), previous)
+    const { result, summary } = await enrichThroughChain(
+      vi.fn(async () => new Response(JSON.stringify({ error: { code: 500, message: 'Service not started' } }))),
+      previous,
+    )
 
-    expect(result.environment.riskSignals).toEqual(['eea_road_noise_high'])
+    expect(summary.errors[0]).toContain('Service not started')
+    expect(result?.environment.riskSignals).toEqual(['eea_road_noise_high'])
   })
 })
+
+async function enrichThroughChain(fetchImpl: typeof fetch, previous: LocationContext) {
+  const summary = { providerFailures: 0, errors: [] as string[] } as ExternalEnrichmentSummary
+  const adapter = withLocationContextEnhancers(
+    { id: 'base', sourceVersion: 'v1', supports: () => true, context: async () => locationContext() },
+    [createEeaEnvironmentalNoiseEnhancer({ checkedAt: '2026-12-31T00:00:00.000Z', fetchImpl })],
+    summary,
+  )
+  return { result: await adapter.context(auction(), previous), summary }
+}
 
 function observation(
   source: 'road' | 'rail',
