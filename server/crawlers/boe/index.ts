@@ -5,6 +5,7 @@ import { boeFetch, looksLikeCaptcha, markBoeCaptcha } from './fetch'
 import { buildSearchUrl, buildPageUrl, extractBusquedaToken, parseListingHtml, PAGE_HITS } from './list'
 import { enrichInBatches, type DetailInfo } from './detail'
 import { parseAreas } from './areas'
+import { fetchResult } from './result'
 import { parseEuroEs, parseSpanishDateTime } from './text'
 
 type AuctionDetailFields = Pick<
@@ -174,4 +175,5 @@ export const boeCrawler: PlatformCrawler = {
   regions: ES_REGIONS,
   crawl,
   enrichOne,
+  fetchResult,
 }

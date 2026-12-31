@@ -1172,6 +1172,7 @@
       "sold": "Sold",
       "awarded": "Winning bid",
       "bid_not_sold": "Highest bid, not sold",
+      "highest_bid": "Highest bid, award not published",
       "not_sold": "Not sold",
       "no_bid_hearing": "No bids at the hearing",
       "provisionalBid": "Provisional: when last checked, a higher offer could still replace this price.",

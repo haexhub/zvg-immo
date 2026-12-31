@@ -13,6 +13,7 @@ Gibt die Quelle das nicht her, steht „Ergebnis nicht veröffentlicht“.
 | `sold` | Portal bestätigt den Verkauf | „Verkauft für …“ |
 | `awarded` | Zuschlag, Verkauf noch nicht bestätigt | „Zuschlag: …“ |
 | `bid_not_sold` | geboten, nicht verkauft | „Höchstgebot …, nicht verkauft“ |
+| `highest_bid` | Höchstgebot; ob ein Zuschlag folgte, sagt die Quelle nicht | „Höchstgebot, Zuschlag nicht veröffentlicht“ |
 | `not_sold` | nicht verkauft, über Gebote sagt die Quelle nichts | „Nicht verkauft“ |
 | `no_bid_hearing` | im Termin kein Gebot; über schriftliche Angebote danach sagt die Quelle nichts | „Im Termin kein Gebot“ |
 | `no_bid` | belegt ohne Gebot | „Niemand hat geboten“ |

@@ -19,7 +19,9 @@ const amount = computed(() => formatNative(
   props.result.currency,
   Number.isInteger(props.result.price) ? 0 : 2,
 ))
-const surcharge = computed(() => surchargePercent(
+// A bare highest bid comes with no starting bid it could be measured against:
+// Spain's "valor subasta" is a reference value that bids may stay far below.
+const surcharge = computed(() => props.result.outcome === 'highest_bid' ? null : surchargePercent(
   props.result.price,
   props.startingBid,
   props.result.rental,
