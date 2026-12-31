@@ -375,6 +375,8 @@ export async function extractPdfPhotos(
       // Rendered clusters lie in the work dir under another name.
       const path = join(workDir, file)
       if (entry.kind === 'cluster') await writeFile(path, bytes)
+      // A repeat adds nothing, and one whose recognition failed would run it again.
+      if (checked.has(hash)) continue
       checked.add(hash)
       const words = await countImageWords(path, languages, hash)
       if (words != null) judged.add(hash)
@@ -389,6 +391,9 @@ export async function extractPdfPhotos(
         num: entry.num,
         cluster: entry.kind === 'cluster' ? entry.cluster : undefined,
       })
+    }
+    if (checked.size >= MAX_CHECKED_PICTURES && seenHashes.size < maxPhotos) {
+      console.warn(`[extract/pdf-images] stopped after ${MAX_CHECKED_PICTURES} of ${sorted.length} pictures: ${proxyUrl}`)
     }
     const grey = new Set<string>()
     if (textPages.size >= MIN_PAPER_FILE_PAGES && textPages.size * 2 >= judged.size) {
