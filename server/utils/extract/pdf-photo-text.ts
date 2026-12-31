@@ -62,8 +62,13 @@ export async function countImageWords(path: string, languages: string, hash: str
   if (known != null) return known
   if (tesseractMissing) return null
   // A shared attempt that failed is not taken over: each caller then tries itself.
-  const shared = await inFlight.get(key)
-  if (shared != null) return shared
+  // Only awaited when there is one: an await before the set below would let
+  // every concurrent caller start its own.
+  const running = inFlight.get(key)
+  if (running) {
+    const shared = await running
+    if (shared != null) return shared
+  }
   const reading = recognise(path, languages, key).finally(() => inFlight.delete(key))
   inFlight.set(key, reading)
   return reading
