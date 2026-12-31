@@ -332,6 +332,20 @@ describe('createEeaEnvironmentalNoiseEnhancer', () => {
     expect(result.quality.score).toBe(70)
   })
 
+  it('names a hanging service as a timeout', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const hanging = vi.fn<typeof fetch>((_url, init) => new Promise((_resolve, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(new DOMException('This operation was aborted', 'AbortError')))
+    }))
+    const enhancer = createEeaEnvironmentalNoiseEnhancer({
+      checkedAt: '2026-12-31T00:00:00.000Z',
+      timeoutMs: 5,
+      fetchImpl: hanging,
+    })
+
+    await expect(enhancer.enhance(auction(), locationContext())).rejects.toThrow('timed out after 5 ms')
+  })
+
   it('treats an ArcGIS error body with status 200 as a failed layer', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const previous = applyEnvironmentalNoise(locationContext(), [observation('road', 'lden', 'high')])
