@@ -41,15 +41,16 @@ export function createEeaEnvironmentalNoiseEnhancer(options: EeaEnvironmentalNoi
     sourceVersion: EEA_ENVIRONMENTAL_NOISE_SOURCE_VERSION,
     supports: (auction) => Number.isFinite(auction.lat) && Number.isFinite(auction.lng) && layers.length > 0,
     async enhance(auction, context, previous) {
-      const { observations, failedLayers } = await readNoiseLayers(
+      const { observations, failedLayers, firstFailure } = await readNoiseLayers(
         { lat: auction.lat!, lng: auction.lng! },
         layers,
         options,
       )
       const failed = new Set(failedLayers.map(layerKey))
       const kept = (previous?.environment.reportedNoise ?? []).filter((observation) => failed.has(layerKey(observation)))
-      // Nothing answered and nothing to keep: leave the noise unanswered.
-      if (failedLayers.length === layers.length && kept.length === 0) return context
+      // A full outage belongs in the run's error list; the merge step keeps the
+      // previous readings then.
+      if (failedLayers.length === layers.length) throw new Error(`all noise layers failed: ${firstFailure}`)
       return applyEnvironmentalNoise(context, [...observations, ...kept])
     },
   }
@@ -71,23 +72,26 @@ export async function readNoiseLayers(
   point: { lat: number; lng: number },
   layers: EeaNoiseLayerConfig[],
   options: EeaEnvironmentalNoiseOptions,
-): Promise<{ observations: LocationNoiseObservation[]; failedLayers: EeaNoiseLayerConfig[] }> {
+): Promise<{ observations: LocationNoiseObservation[]; failedLayers: EeaNoiseLayerConfig[]; firstFailure?: string }> {
   const fetchImpl = options.fetchImpl ?? fetch
   const results = await Promise.allSettled(layers.map(async (layer) => {
     const response = await identifyNoiseValue(point, layer, fetchImpl, options.timeoutMs ?? 10_000)
     return noiseObservation(layer, response, options.checkedAt)
   }))
   const failedLayers: EeaNoiseLayerConfig[] = []
+  let firstFailure: string | undefined
   const observations = results.flatMap((result, index) => {
     if (result.status === 'rejected') {
       const layer = layers[index]!
       failedLayers.push(layer)
-      console.warn(`[eea-environmental-noise] ${layer.source}/${layer.indicator} identify failed: ${(result.reason as Error)?.message ?? result.reason}`)
+      const reason = String((result.reason as Error)?.message ?? result.reason)
+      firstFailure ??= reason
+      console.warn(`[eea-environmental-noise] ${layer.source}/${layer.indicator} identify failed: ${reason}`)
       return []
     }
     return result.value ? [result.value] : []
   })
-  return { observations, failedLayers }
+  return { observations, failedLayers, firstFailure }
 }
 
 function layerKey(layer: { source: LocationNoiseSource; indicator: LocationNoiseIndicator }): string {
