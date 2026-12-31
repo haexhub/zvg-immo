@@ -1,5 +1,6 @@
 import { UA } from './constants'
-import { readBoeState, writeBoeState, type BoeState } from '../../utils/boe-state'
+import { readBoeState, writeBoeState, type BoeState } from '~/server/utils/boe-state'
+import { SourceRateLimitedError, throwIfRateLimited } from '~/server/utils/source-rate-limit'
 
 const FETCH_TIMEOUT_MS = 15_000
 // BOE serves a CAPTCHA after a burst of requests from one IP. Module-level
@@ -100,14 +101,14 @@ function gate(): Promise<void> {
 
 function ensureNotDisabled(): void {
   if (isBoeDisabled()) {
-    throw new Error('BOE crawler disabled via BOE_DISABLED env')
+    throw new SourceRateLimitedError('BOE crawler disabled via BOE_DISABLED env')
   }
 }
 
 function ensureNoCooldown(): void {
   if (Date.now() < state.captchaCooldownUntil) {
     const remainSec = Math.ceil((state.captchaCooldownUntil - Date.now()) / 1000)
-    throw new Error(`BOE in CAPTCHA cooldown for ${remainSec}s`)
+    throw new SourceRateLimitedError(`BOE in CAPTCHA cooldown for ${remainSec}s`)
   }
 }
 
@@ -138,6 +139,7 @@ export async function boeFetch(url: string): Promise<string> {
         'Accept-Language': 'es-ES,es;q=0.9,en;q=0.5',
       },
     })
+    throwIfRateLimited(res)
     if (!res.ok) throw new Error(`BOE ${res.status} for ${url}`)
     return await res.text()
   } finally {
