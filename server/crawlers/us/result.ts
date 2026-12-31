@@ -43,7 +43,10 @@ export function parseUsResult(html: string, { externalId, day }: ResultRef): Fet
   const started = dayOf(rows.get('Auction Started'))
   const closed = dayOf(rows.get('Auction Closed'))
   if (!started || !closed) throw new Error(`bid4assets.com result: no auction dates for ${externalId}`)
-  if (day && (day < started || day > closed)) return { state: 'pending' }
+  // Another round than the stored one: as a try this would end in "not published".
+  if (day && (day < started || day > closed)) {
+    throw new Error(`bid4assets.com result: ${externalId} was not held on the stored day`)
+  }
 
   // A withdrawn auction has a type instead of a status and bids.
   const withdrawn = rows.get('Auction Type')

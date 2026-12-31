@@ -73,9 +73,9 @@ describe('parseUsResult', () => {
     expect(parseUsResult(html, { ...ref, day: '2026-11-17' })).toMatchObject({ outcome: 'awarded' })
   })
 
-  it('waits when the page is about another date', () => {
-    expect(parseUsResult(ended('Sold', 2, winning), { ...ref, day: '2026-12-14' })).toEqual({ state: 'pending' })
-    expect(parseUsResult(withdrawn('Stayed'), { ...ref, day: '2026-10-19' })).toEqual({ state: 'pending' })
+  it('throws when the page is about another date', () => {
+    expect(() => parseUsResult(ended('Sold', 2, winning), { ...ref, day: '2026-12-14' })).toThrow('stored day')
+    expect(() => parseUsResult(withdrawn('Stayed'), { ...ref, day: '2026-10-19' })).toThrow('stored day')
   })
 
   it('refuses a page of another auction', () => {
