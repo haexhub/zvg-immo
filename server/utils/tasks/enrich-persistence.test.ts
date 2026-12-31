@@ -21,9 +21,9 @@ vi.mock('~/server/utils/verkehrswert-cache', () => ({
 
 const readTimeout = () => new Error('Query read timeout')
 
-async function finalize(signal?: AbortSignal, count = 1) {
+async function finalize(signal?: AbortSignal, count = 1, detailFetchedAt?: string) {
   const auctions = Array.from({ length: count }, (_, i) => (
-    { platform: 'kip', externalId: String(i + 1), country: 'de', attachments: [], description: null } as unknown as Auction
+    { platform: 'kip', externalId: String(i + 1), country: 'de', attachments: [], description: null, detailFetchedAt } as unknown as Auction
   ))
   const pushRunError = vi.fn()
   const done = finalizeEnrichPersistence({
@@ -127,12 +127,13 @@ describe('finalizeEnrichPersistence', () => {
     expect(recordObservations).toHaveBeenCalledOnce()
   })
 
-  it('records the fetch state only for auctions whose details are stored', async () => {
+  it('records a detail fetch only for auctions whose details are stored', async () => {
     vi.mocked(writeAuctionDetails).mockRejectedValueOnce(new Error('duplicate key'))
 
-    await finalize(undefined, 2)
+    await finalize(undefined, 2, '2026-12-26T18:00:00.000Z')
 
-    expect(vi.mocked(writeAuctionCrawlFetchState).mock.calls[0]![0].map((a) => a.externalId)).toEqual(['2'])
+    expect(vi.mocked(writeAuctionCrawlFetchState).mock.calls[0]![0].map((a) => a.detailFetchedAt))
+      .toEqual([undefined, '2026-12-26T18:00:00.000Z'])
   })
 
   it('lets an abort end the run instead of reporting it as a failed step', async () => {

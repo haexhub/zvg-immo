@@ -107,7 +107,7 @@ describe('resuming enrich runs that a restart interrupted', () => {
     await (await boot()).resumeEnrichRuns()
 
     const resumed = await import('~/server/tasks/reprocess')
-    expect(resumed.runReprocessTask).toHaveBeenCalledWith({ country: 'de', force: true, trigger: 'manual' }, { queue: true })
+    expect(resumed.runReprocessTask).toHaveBeenCalledWith({ country: 'de', force: false, trigger: 'manual' }, { queue: true })
     expect(runEnrich).not.toHaveBeenCalled()
     expect(stored().runs).toEqual([])
   })
