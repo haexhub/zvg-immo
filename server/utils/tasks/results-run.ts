@@ -120,7 +120,8 @@ async function discard(db: Pool, platform: string, externalId: string): Promise<
 }
 
 /** Records the `failures`th failed fetch in a row. The outcome stays empty, so
- *  nothing is shown; only a page that is gone ends as 'unknown' (giveUp). A stored result is left as it is, with the date it was read. */
+ *  nothing is shown; only a page that is gone ends as 'unknown' (giveUp). A
+ *  stored result is left as it is, with the date it was read. */
 async function postpone(db: Pool, platform: string, externalId: string, failures: number): Promise<void> {
   const now = new Date()
   const nextCheckAt = hoursAfter(now, failures >= MAX_FAILURES ? RARE_RETRY_HOURS : ERROR_RETRY_HOURS)
