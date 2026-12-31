@@ -968,6 +968,7 @@
       "breakdown": "What fills the disk",
       "parts": {
         "photos": "Photos",
+        "rawArchive": "Raw archive",
         "database": "Database",
         "cache": "App cache",
         "other": "Other"

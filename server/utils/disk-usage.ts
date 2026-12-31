@@ -8,8 +8,10 @@ import { getPool } from './db'
 const LARGEST_TABLES = 5
 
 export interface DiskBreakdown {
-  /** Objects in Supabase Storage, i.e. the offloaded auction photos. */
+  /** The offloaded auction photos in Supabase Storage. */
   photos: number | null
+  /** Archived crawl snapshots in Supabase Storage. */
+  rawArchive: number | null
   database: number | null
   tables: { name: string; bytes: number }[] | null
   cache: number | null
@@ -33,11 +35,12 @@ export async function directorySize(path: string): Promise<number> {
   return total
 }
 
-/** `imagesBucket`: the storage bucket holding the photos; null when photos are
- *  not offloaded, so storage holds none of them. */
+/** `imagesBucket`, `archiveBucket`: the storage buckets holding the photos and
+ *  the raw archive; null when not uploaded, so storage holds none of them. */
 export async function readDiskBreakdown(
   cachePath = join(process.cwd(), '.cache_zvg'),
   imagesBucket: string | null = null,
+  archiveBucket: string | null = null,
 ): Promise<DiskBreakdown> {
   const db = getPool()
   const query = async <T>(sql: string, params: unknown[] = []): Promise<T[] | null> => {
@@ -49,13 +52,17 @@ export async function readDiskBreakdown(
       return null
     }
   }
-  const [photos, database, tables, cache] = await Promise.all([
-    imagesBucket
-      ? query<{ bytes: string }>(
-          `SELECT coalesce(sum((metadata->>'size')::bigint), 0) AS bytes FROM storage.objects WHERE bucket_id = $1`,
-          [imagesBucket],
-        )
-      : [{ bytes: '0' }],
+  const bucketSize = async (bucket: string | null): Promise<number | null> => {
+    if (!bucket) return 0
+    const rows = await query<{ bytes: string }>(
+      `SELECT coalesce(sum((metadata->>'size')::bigint), 0) AS bytes FROM storage.objects WHERE bucket_id = $1`,
+      [bucket],
+    )
+    return rows?.[0] ? Number(rows[0].bytes) : null
+  }
+  const [photos, rawArchive, database, tables, cache] = await Promise.all([
+    bucketSize(imagesBucket),
+    bucketSize(archiveBucket),
     query<{ bytes: string }>('SELECT pg_database_size(current_database()) AS bytes'),
     query<{ name: string; bytes: string }>(
       `SELECT c.oid::regclass::text AS name, pg_total_relation_size(c.oid) AS bytes
@@ -64,7 +71,8 @@ export async function readDiskBreakdown(
     directorySize(cachePath).catch(() => null),
   ])
   return {
-    photos: photos?.[0] ? Number(photos[0].bytes) : null,
+    photos,
+    rawArchive,
     database: database?.[0] ? Number(database[0].bytes) : null,
     tables: tables?.map((row) => ({ name: row.name, bytes: Number(row.bytes) })) ?? null,
     cache,

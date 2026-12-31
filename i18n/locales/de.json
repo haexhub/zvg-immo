@@ -968,6 +968,7 @@
       "breakdown": "Belegung der Platte",
       "parts": {
         "photos": "Fotos",
+        "rawArchive": "Roharchiv",
         "database": "Datenbank",
         "cache": "App-Cache",
         "other": "Sonstiges"
