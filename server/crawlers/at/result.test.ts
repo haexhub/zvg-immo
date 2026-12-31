@@ -117,6 +117,15 @@ describe('fetchResult', () => {
     await expect(fetchResult(ref)).resolves.toEqual(final('no_bid_hearing', null))
   })
 
+  it('keeps "no bid at the hearing" against a dropped date of a lot with the same facts', async () => {
+    portal({
+      orig: notice('Schriftliche Anbote - Top 1', pastRound),
+      search: list(row('aaa1', 'Entfall des Termins')),
+      aaa1: notice('Entfall des Termins - Top 1'),
+    })
+    await expect(fetchResult(ref)).resolves.toEqual(final('no_bid_hearing', null))
+  })
+
   it('does not search for an award while the round is open', async () => {
     const fetch = portal({ orig: notice('Schriftliche Anbote - Top 1', 'wurde beim Versteigerungstermin kein Bietanbot abgegeben. Frist, die am 1.10.2099 endet.') })
     await expect(fetchResult(ref)).resolves.toMatchObject({ outcome: 'no_bid_hearing', recheckAt: expect.any(Date) })

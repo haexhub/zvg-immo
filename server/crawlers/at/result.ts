@@ -179,5 +179,7 @@ export async function fetchResult(ref: ResultRef): Promise<FetchedResult> {
   if (own?.state === 'final' && !awardMayFollow) return own
   const matches = await lotNotices(ref, lot)
   if (!matches && awardMayFollow) return undecided(own as Final)
-  return (matches && onlyNotice(matches))?.result ?? own ?? { state: 'pending' }
+  // What the stored page proves is only superseded by an award.
+  const usable = awardMayFollow ? matches?.filter((match) => match.heading.startsWith('Zuschlag')) : matches
+  return (usable && onlyNotice(usable))?.result ?? own ?? { state: 'pending' }
 }
