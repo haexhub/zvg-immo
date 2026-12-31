@@ -166,6 +166,15 @@ describe('filterImages', () => {
     expect(filterImages(scan)).toEqual([])
   })
 
+  it('drops the colour layer of a page scanned with a stencil mask', () => {
+    const scan = parseImageList(`page   num  type   width height color comp bpc  enc interp  object ID x-ppi y-ppi size ratio
+--------------------------------------------------------------------------------------------
+   2     0 image     622   879  rgb     3   8  jpeg   no       7  0    75    75   8K 0.5%
+   2     1 mask     2486  3516  -       1   1  ccitt  no       8  0   300   300  40K 4.0%
+`)
+    expect(filterImages(scan)).toEqual([])
+  })
+
   it('keeps photos on later pages that are large enough and clearly non-square', () => {
     const all = parseImageList(LIST_FIXTURE)
     const kept = filterImages(all)

@@ -4,10 +4,11 @@
 import type { PdfImageInfo } from './pdf-image-layout'
 
 /** Scanners split a page into a low-resolution colour layer and a sharper
- *  bilevel mask (MRC). On its own that layer is a dark smear, not a picture. */
+ *  bilevel mask (MRC), attached as a soft or a stencil mask. On its own that
+ *  layer is a dark smear, not a picture. */
 export function isScanForeground(image: PdfImageInfo, next: PdfImageInfo | undefined): boolean {
   return (
-    next?.type === 'smask' &&
+    (next?.type === 'smask' || next?.type === 'mask') &&
     next.page === image.page &&
     /^(?:ccitt|jbig2)$/.test(next.enc) &&
     next.width >= image.width * 1.5

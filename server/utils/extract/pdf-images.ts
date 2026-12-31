@@ -228,18 +228,27 @@ function pageSizedKeys(layout: readonly PdfImagePageLayout[]): Set<string> {
   return keys
 }
 
-/** Keys of cover-page and page-sized candidates and strip stacks that are a
- *  logo, letterhead or text sheet rather than a picture. Judged on raw pixels. */
+/** Pictures with a soft mask. Without it, as they are extracted, a watermark or
+ *  other see-through layer is mostly black. */
+function seeThroughKeys(imageList: readonly PdfImageInfo[]): Set<string> {
+  return new Set(imageList
+    .filter((image, i) => imageList[i + 1]?.type === 'smask' && imageList[i + 1]?.page === image.page)
+    .map((image) => imageKey(image.page, image.num)))
+}
+
+/** Keys of cover-page, page-sized and see-through candidates and strip stacks
+ *  that are a logo, letterhead or text sheet rather than a picture. Judged on
+ *  raw pixels. */
 async function nonPhotoImages(
   inputPath: string,
   workDir: string,
   imageList: readonly PdfImageInfo[],
   images: readonly PdfImageInfo[],
   clusters: readonly PdfImageCluster[],
-  pageSized: ReadonlySet<string>,
+  suspects: ReadonlySet<string>,
 ): Promise<Set<string>> {
   const rejected = new Set<string>()
-  const judged = images.filter((i) => i.page === 1 || pageSized.has(imageKey(i.page, i.num)))
+  const judged = images.filter((i) => i.page === 1 || suspects.has(imageKey(i.page, i.num)))
   await forEachRawImage(inputPath, workDir, imageList, judged, (key, bytes) => {
     if (!bytes || !isPhotographic(bytes)) rejected.add(key)
   })
@@ -344,7 +353,8 @@ export async function extractPdfPhotos(
       }
     }
     const rejects = await nonPhotoImages(
-      inputPath, workDir, imageList, individualWanted, clusters, pageSizedKeys(layout),
+      inputPath, workDir, imageList, individualWanted, clusters,
+      new Set([...pageSizedKeys(layout), ...seeThroughKeys(imageList)]),
     )
 
     const files = await readdir(workDir)
