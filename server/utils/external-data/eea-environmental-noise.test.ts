@@ -3,7 +3,7 @@ import type { Auction, LocationContext } from '~/types/auction'
 import {
   applyEnvironmentalNoise,
   createEeaEnvironmentalNoiseEnhancer,
-  readNoiseObservations,
+  readNoiseLayers,
 } from './eea-environmental-noise'
 
 function locationContext(overrides: Partial<LocationContext> = {}): LocationContext {
@@ -110,7 +110,7 @@ function auction(): Auction {
   }
 }
 
-describe('readNoiseObservations', () => {
+describe('readNoiseLayers', () => {
   it('samples EEA END ImageServer contours at the auction point', async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
       value: '5',
@@ -120,7 +120,7 @@ describe('readNoiseObservations', () => {
       },
     }), { status: 200 }))
 
-    const observations = await readNoiseObservations(
+    const { observations } = await readNoiseLayers(
       { lat: 52.52, lng: 13.405 },
       [{
         source: 'road',
@@ -156,7 +156,7 @@ describe('readNoiseObservations', () => {
       properties: { Values: ['NoData'] },
     }), { status: 200 }))
 
-    const observations = await readNoiseObservations(
+    const { observations } = await readNoiseLayers(
       { lat: 52.52, lng: 13.405 },
       [{
         source: 'aviation',
@@ -186,7 +186,7 @@ describe('readNoiseObservations', () => {
       }), { status: 200 })
     })
 
-    const observations = await readNoiseObservations(
+    const { observations } = await readNoiseLayers(
       { lat: 52.52, lng: 13.405 },
       [
         {
