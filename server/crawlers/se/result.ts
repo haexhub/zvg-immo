@@ -1,5 +1,6 @@
 import type { FetchedResult } from '~/types/auction-result'
 import { throwIfRateLimited } from '~/server/utils/source-rate-limit'
+import { SourcePageGoneError } from '~/server/utils/source-page-gone'
 import { extractFact } from './text'
 
 export function parseSeResult(html: string): FetchedResult {
@@ -28,6 +29,8 @@ export async function fetchResult({ detailUrl }: { detailUrl: string }): Promise
     signal: AbortSignal.timeout(20_000),
   })
   throwIfRateLimited(res)
+  // The portal takes ended lots down after some weeks.
+  if (res.status === 404 || res.status === 410) throw new SourcePageGoneError(`kronofogden.se result: HTTP ${res.status}`)
   if (!res.ok) throw new Error(`kronofogden.se result: HTTP ${res.status}`)
   return parseSeResult(await res.text())
 }

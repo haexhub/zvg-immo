@@ -4,6 +4,7 @@ import type { PlatformCrawler } from '~/server/crawlers/types'
 import { ensureEnabledCountriesLoaded, platforms } from '~/server/crawlers/registry'
 import { getPool } from '~/server/utils/db'
 import { throwIfTaskAborted } from '~/server/utils/exclusive-task'
+import { SourcePageGoneError } from '~/server/utils/source-page-gone'
 import { isSourceRateLimited } from '~/server/utils/source-rate-limit'
 
 // Waits after the first five fetches that found no result yet; the sixth gives up.
@@ -15,6 +16,9 @@ const ERROR_RETRY_HOURS = 24
 // Never dropped: a broken or unreachable portal would lose its results for good.
 const MAX_FAILURES = 14
 const RARE_RETRY_HOURS = 30 * 24
+// A removed page is given up after this many failures in a row, a day apart, so
+// that a short outage answering 404 costs nothing.
+const GONE_AFTER = 5
 export const RESULTS_PER_RUN = 200
 
 const hoursAfter = (now: Date, hours: number) => new Date(now.getTime() + hours * 3_600_000)
@@ -116,8 +120,7 @@ async function discard(db: Pool, platform: string, externalId: string): Promise<
 }
 
 /** Records the `failures`th failed fetch in a row. The outcome stays empty, so
- *  nothing is shown: 'unknown' is only for pages that were read and state
- *  nothing. A stored result is left as it is, with the date it was read. */
+ *  nothing is shown; only a page that is gone ends as 'unknown' (giveUp). A stored result is left as it is, with the date it was read. */
 async function postpone(db: Pool, platform: string, externalId: string, failures: number): Promise<void> {
   const now = new Date()
   const nextCheckAt = hoursAfter(now, failures >= MAX_FAILURES ? RARE_RETRY_HOURS : ERROR_RETRY_HOURS)
@@ -129,6 +132,17 @@ async function postpone(db: Pool, platform: string, externalId: string, failures
        checked_at = CASE WHEN auction_results.outcome IS NULL THEN EXCLUDED.checked_at ELSE auction_results.checked_at END,
        next_check_at = EXCLUDED.next_check_at`,
     [platform, externalId, failures, now, nextCheckAt],
+  )
+}
+
+/** The page is gone for good: what the auction ended at was not published for us. */
+async function giveUp(db: Pool, platform: string, externalId: string, failures: number): Promise<void> {
+  await db.query(
+    `INSERT INTO auction_results (platform, external_id, outcome, attempts, failures, checked_at, next_check_at)
+     VALUES ($1, $2, 'unknown', 0, $3, $4, NULL)
+     ON CONFLICT (platform, external_id) DO UPDATE SET
+       outcome = 'unknown', failures = EXCLUDED.failures, checked_at = EXCLUDED.checked_at, next_check_at = NULL`,
+    [platform, externalId, failures, new Date()],
   )
 }
 
@@ -156,7 +170,13 @@ async function runPlatform(db: Pool, crawler: PlatformCrawler, signal: AbortSign
       // The portal wants no more requests: that is not about this auction.
       if (isSourceRateLimited(err)) break
       if (candidate.moved) await discard(db, crawler.id, externalId)
-      await postpone(db, crawler.id, externalId, candidate.failures + 1)
+      const failures = candidate.failures + 1
+      // A provisional result is shown already and stays.
+      if (err instanceof SourcePageGoneError && failures >= GONE_AFTER && !candidate.provisional) {
+        await giveUp(db, crawler.id, externalId, failures)
+      } else {
+        await postpone(db, crawler.id, externalId, failures)
+      }
       failed++
       continue
     }

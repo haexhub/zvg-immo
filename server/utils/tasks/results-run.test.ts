@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FetchedResult } from '~/types/auction-result'
 import { getPool } from '~/server/utils/db'
+import { SourcePageGoneError } from '~/server/utils/source-page-gone'
 import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
 
 const registry = vi.hoisted(() => ({
@@ -130,6 +131,31 @@ describe('runResults', () => {
 
     expect(writes[0]!.sql).not.toContain('outcome = ')
     expect(writes[0]!.params).toEqual(['lt-x', 'gone', failures + 1, NOW, nextCheckAt])
+  })
+
+  const gone = async () => { throw new SourcePageGoneError('HTTP 404') }
+
+  it('gives a removed page up as unknown on its fifth failure in a row', async () => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: gone })
+    rows['lt-x'] = [candidate('gone', 0, 4)]
+
+    await run()
+
+    expect(writes[0]!.sql).toContain("outcome = 'unknown'")
+    expect(writes[0]!.params).toEqual(['lt-x', 'gone', 5, NOW])
+  })
+
+  it.each([
+    ['an earlier failure', candidate('gone', 0, 3)],
+    ['a shown provisional result', { ...candidate('gone', 1, 9), provisional: true }],
+  ])('only postpones a removed page with %s', async (_name, row) => {
+    registry.platforms.push({ id: 'lt-x', country: 'lt', fetchResult: gone })
+    rows['lt-x'] = [row]
+
+    await run()
+
+    expect(writes[0]!.sql).not.toContain("'unknown'")
+    expect(writes[0]!.params[4]).toEqual(new Date('2026-12-31T12:00:00.000Z'))
   })
 
   it('keeps the flag of a price that includes VAT or extra charges', async () => {

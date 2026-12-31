@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SourcePageGoneError } from '~/server/utils/source-page-gone'
 import { SourceRateLimitedError } from '~/server/utils/source-rate-limit'
 import { fetchResult, parseSeResult } from './result'
 
@@ -50,7 +51,7 @@ describe('fetchResult', () => {
 
   it('throws on a removed page and pauses when rate limited', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 404 })))
-    await expect(fetchResult(ref)).rejects.toThrow('HTTP 404')
+    await expect(fetchResult(ref)).rejects.toBeInstanceOf(SourcePageGoneError)
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 429 })))
     await expect(fetchResult(ref)).rejects.toBeInstanceOf(SourceRateLimitedError)
   })
