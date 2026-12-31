@@ -16,8 +16,8 @@ const ERROR_RETRY_HOURS = 24
 // Never dropped: a broken or unreachable portal would lose its results for good.
 const MAX_FAILURES = 14
 const RARE_RETRY_HOURS = 30 * 24
-// A removed page is given up after this many failures in a row, a day apart, so
-// that a short outage answering 404 costs nothing.
+// A removed page is given up once it is at least the nth failure in a row, a day
+// apart. Earlier failures of any kind count, so it need not have been gone before.
 const GONE_AFTER = 5
 export const RESULTS_PER_RUN = 200
 
