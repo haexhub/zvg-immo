@@ -103,7 +103,10 @@ export async function fetchResult({ externalId, detailUrl, day }: ResultRef): Pr
     throw new Error('auctionhouse.co.uk result: the outcome of this lot is not readable')
   }
   const lot = parseGbLotPage(await readPage(await onlineFetch(detailUrl)), externalId)
-  if (!lot.ended || (day && lot.ended !== day)) return { state: 'pending' }
+  // No result page was read: as a try this would end in "not published".
+  if (!lot.ended || (day && lot.ended !== day)) {
+    throw new Error(`auctionhouse.co.uk result: lot ${externalId} has not ended on the stored day`)
+  }
 
   for (let page = 1; page <= MAX_PAGES; page++) {
     const rows = await pastRows(lot.branch, page)

@@ -130,7 +130,7 @@ describe('fetchResult', () => {
   it.each([['has not ended', ''], ['ended on another day', '22/12/2026']])(
     'reads no list when the lot %s', async (_, ended) => {
       const urls = setup([pastPage(row('1001', 'No Bids'))], { ended })
-      await expect(run()).resolves.toEqual({ state: 'pending' })
+      await expect(run()).rejects.toThrow('has not ended on the stored day')
       expect(urls).toHaveLength(1)
     })
 
