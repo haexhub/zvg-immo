@@ -43,7 +43,7 @@ const progress = computed(() => {
       {{ $t(`settings.country.crawlState.${state}`) }}
     </p>
     <template v-if="progress">
-      <ShadcnProgress :model-value="progress.percent" :aria-label="$t('settings.country.crawlState.running')" />
+      <ShadcnProgress :model-value="progress.percent" :aria-label="$t(`settings.country.crawlState.${state}`)" />
       <p class="text-xs tabular-nums text-muted-foreground">
         {{ $t('settings.runs.progress', { done: progress.done.toLocaleString(locale), total: progress.total.toLocaleString(locale) }) }}
       </p>

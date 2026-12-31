@@ -155,7 +155,7 @@ describe('resuming enrich runs that a restart interrupted', () => {
     report({ archivedTotal: 0 }, { progressByCountry: { de: share(0, 0), it: share(0, 0) } })
     expect(readCrawlActivity()).toEqual({ de: 'waiting', it: 'waiting' })
     report({ archivedTotal: 3 }, { progressByCountry: { de: share(1, 1), it: share(0, 2) } })
-    expect(readCrawlActivity()).toEqual({ it: 'waiting' })
+    expect(readCrawlActivity()).toEqual({ it: 'running' })
 
     releases[0]!()
     await run
