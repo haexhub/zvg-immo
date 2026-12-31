@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collectProblems, problemKey, type ProblemSources } from './settings-problems'
+import { collectProblems, problemKey, serverValues, type ProblemSources } from './settings-problems'
 import { EMPTY_COUNTS } from './settings-status'
 
 const NOW = Date.parse('2026-12-25T12:00:00Z')
@@ -47,6 +47,11 @@ describe('collectProblems', () => {
       { kind: 'resource', metric: 'load', level: 'warning', value: 1.5 },
     ])
     expect(problems.map(problemKey)).toEqual(['resource:disk', 'resource:swap', 'resource:load'])
+  })
+
+  it('reads a host without swap as nothing used', () => {
+    const none = { disk: null, memory: null, swap: { total: 0, used: 0 }, load: null, restarts24h: 0 }
+    expect(serverValues(none).swap).toBe(0)
   })
 
   it('names the stopped AI, a failed run and failed messages', () => {

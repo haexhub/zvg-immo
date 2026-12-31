@@ -17,6 +17,8 @@ describe('backlogFrom', () => {
       reading('2026-12-30', 5), reading('2026-12-31', 9),
       reading('2026-12-31', 3, 'lt'),
       reading('2026-12-30', 0, 'ee'), reading('2026-12-31', 0, 'ee'),
+      // No reading on the newest day: not current any more.
+      reading('2026-12-30', 50, 'sk'),
     ], 1)
     expect(rows).toEqual([
       { country: 'gr', kind: 'llm', open: 9, change: 4, etaDays: null },

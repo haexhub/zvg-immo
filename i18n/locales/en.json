@@ -1004,7 +1004,8 @@
       "change": "Change",
       "eta": "Worked off in",
       "etaDays": "{count} day | {count} days",
-      "none": "No entries."
+      "none": "No entries.",
+      "costPartial": "priced calls only"
     }
   },
   "localeSwitcher": {

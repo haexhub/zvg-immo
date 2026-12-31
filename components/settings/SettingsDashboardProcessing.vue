@@ -1,34 +1,50 @@
 <script setup lang="ts">
 import { Loader2 } from '@lucide/vue'
-import { useSettingsAction } from '~/composables/settings/useSettingsAction'
+import { useSettingsError } from '~/composables/settings/useSettingsError'
 import { formatPercent } from '~/lib/dashboard-format'
 import type { DashboardRange, ProcessingFigures } from '~/server/utils/dashboard-processing'
 
 const RANGES: DashboardRange[] = ['24h', '7d', '30d']
 
-const { locale } = useI18n()
+const { t, locale } = useI18n()
 const countryLabel = useCountryLabel()
-const { pending, error, run } = useSettingsAction()
+const { normalizeSettingsError } = useSettingsError()
+const pending = ref(false)
+const error = ref<string | null>(null)
 const range = ref<DashboardRange>('24h')
 const figures = ref<ProcessingFigures | null>(null)
 
 const number = (value: number | null | undefined) => value == null ? null : value.toLocaleString(locale.value)
 const sum = (pick: (row: NonNullable<ProcessingFigures['models']>[number]) => number) =>
   figures.value?.models?.reduce((total, row) => total + pick(row), 0)
+/** Sum of the calls that have a price; unknown when none of them has one. */
 const cost = computed(() => {
-  const value = sum((row) => row.costUsd ?? 0)
-  return value == null ? null : value.toLocaleString(locale.value, { style: 'currency', currency: 'USD' })
+  const models = figures.value?.models
+  if (!models) return { value: null, partial: false }
+  const priced = models.filter((row) => row.costUsd != null)
+  const total = priced.reduce((sum, row) => sum + row.costUsd!, 0)
+  return {
+    value: models.length > 0 && priced.length === 0 ? null : total.toLocaleString(locale.value, { style: 'currency', currency: 'USD' }),
+    partial: priced.length > 0 && priced.length < models.length,
+  }
 })
 const signed = (value: number) => value.toLocaleString(locale.value, { signDisplay: 'exceptZero' })
 
+// Only the newest request may change what is shown.
+let latest = 0
+
 async function load(): Promise<void> {
-  const requested = range.value
-  const result = await run(
-    () => $fetch<ProcessingFigures>('/api/settings/dashboard/processing', { query: { range: requested }, cache: 'no-store' }),
-    'settings.dashboard.loadError',
-  )
-  // A slower answer for a range that is no longer chosen is dropped.
-  if (result && requested === range.value) figures.value = result
+  const request = ++latest
+  pending.value = true
+  error.value = null
+  try {
+    const result = await $fetch<ProcessingFigures>('/api/settings/dashboard/processing', { query: { range: range.value }, cache: 'no-store' })
+    if (request === latest) figures.value = result
+  } catch (err) {
+    if (request === latest) error.value = normalizeSettingsError(err, t('settings.dashboard.loadError'))
+  } finally {
+    if (request === latest) pending.value = false
+  }
 }
 
 function choose(next: DashboardRange): void {
@@ -57,7 +73,7 @@ onMounted(load)
         <SettingsMetricTile :label="$t('settings.dashboard.details')" :value="number(figures.detailsFetched)" />
         <SettingsMetricTile :label="$t('settings.dashboard.calls')" :value="number(sum((row) => row.calls - row.failed))" />
         <SettingsMetricTile :label="$t('settings.dashboard.failed')" :value="number(sum((row) => row.failed))" />
-        <SettingsMetricTile :label="$t('settings.dashboard.cost')" :value="cost" />
+        <SettingsMetricTile :label="$t('settings.dashboard.cost')" :value="cost.value" :detail="cost.partial ? $t('settings.dashboard.costPartial') : undefined" />
       </div>
 
       <ShadcnCard>

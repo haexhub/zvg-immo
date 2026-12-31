@@ -9,7 +9,7 @@
 import { getPool } from './db'
 import type { TrackedTask } from './task-runs'
 
-const RETENTION_DAYS = 14
+export const RETENTION_DAYS = 14
 
 export interface TaskRunErrorEntry {
   platform?: string | null
