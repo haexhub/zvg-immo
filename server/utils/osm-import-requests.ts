@@ -8,7 +8,7 @@
 // admin click here is picked up by the host's five-minute request timer.
 // Reuses the generic app_settings KV table (server/utils/app-settings.ts's
 // pattern) rather than a dedicated table — one entry per country requested,
-// cleared by import.sh once it starts honoring the request.
+// cleared by import.sh after that country's import succeeds.
 
 import type { Pool, PoolClient } from 'pg'
 
