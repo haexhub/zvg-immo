@@ -536,7 +536,9 @@ describe('prepareEnrichWork work order', () => {
     const emptyGallery = withPhotos('empty')
     const updated = auction({ platform: 'zvg-portal', externalId: 'updated', sourceUpdatedIso: '2026-10-22T08:00:00.000Z' })
     const brandNew = withPhotos('new')
-    const all = [rebuild, emptyGallery, updated, brandNew]
+    const appraisal = { kind: 'appraisal' as const, label: 'Gutachten', filename: 'g.pdf', sizeBytes: null, fileId: 'g', proxyUrl: 'https://example.test/g.pdf' }
+    const newDocument = auction({ platform: 'zvg-portal', externalId: 'document', attachments: [appraisal] })
+    const all = [rebuild, emptyGallery, updated, newDocument, brandNew]
     const state = (externalId: string, overrides: Partial<AuctionFetchState> = {}) =>
       [`zvg-portal:${externalId}`, fetchState({
         platform: 'zvg-portal', externalId, photoPipelineVersion: 8,
@@ -545,15 +547,15 @@ describe('prepareEnrichWork work order', () => {
     const { todo } = await prepareEnrichWork({
       opts: {},
       auctions: all,
-      fetchStates: new Map([state('rebuild'), state('empty'), state('updated', { detailSourceUpdatedIso: '2026-10-01T08:00:00.000Z' })]),
+      fetchStates: new Map([state('rebuild'), state('empty'), state('updated', { detailSourceUpdatedIso: '2026-10-01T08:00:00.000Z' }), state('document')]),
       artifactVersions: new Map(all.map((a) => [`zvg-portal:${a.externalId}`, artifactVersion('zvg-portal', a.externalId)])),
-      stored: new Map([rebuild, emptyGallery, updated].map((a) => [
+      stored: new Map([rebuild, emptyGallery, updated, newDocument].map((a) => [
         `zvg-portal:${a.externalId}`,
         summarizeRecord(recordWithPhotos(a, a === emptyGallery ? [] : ['0.jpg'])),
       ])),
     })
 
     expect(todo.map((a) => a.externalId).at(-1)).toBe('rebuild')
-    expect(todo).toHaveLength(4)
+    expect(todo).toHaveLength(5)
   })
 })

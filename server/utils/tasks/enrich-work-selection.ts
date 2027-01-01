@@ -226,20 +226,21 @@ export async function prepareEnrichWork({
   // transient detail-fetch failure), `a.attachments` stays empty there too,
   // and treating that as "source present" would let the pipeline mark
   // itself done with zero photos — wiping a previously good photo set.
+  // More minable documents than the stored detail knew: an appraisal uploaded
+  // later, or one the parser did not recognise before. Counted, not compared by
+  // URL, because signed links change on every fetch. The stored state has the
+  // new documents from the next run on, so a failed attempt keeps itself due.
+  const photoDocumentsDue = (a: Auction, state: ReturnType<typeof fetchStates.get>): boolean =>
+    state != null && (
+      state.photoFailures > 0 ||
+      pickDocumentImageCandidates(a.attachments).length > pickDocumentImageCandidates(state.attachments).length
+    )
   const needsPhotoBackfill = (a: Auction, phase: 'eligibility' | 'extraction' = 'extraction'): boolean => {
     const key = cacheKey(a.platform, a.externalId)
     const state = fetchStates.get(key)
     const photos = stored.get(key)?.photoCount ?? 0
     const targetVersion = targetPhotoPipelineVersion(a)
-    // More minable documents than the stored detail knew: an appraisal uploaded
-    // later, or one the parser did not recognise before. Counted, not compared by
-    // URL, because signed links change on every fetch. The stored state has the
-    // new documents from the next run on, so a failed attempt keeps itself due.
-    const documentsAdded =
-      state != null && (
-        state.photoFailures > 0 ||
-        pickDocumentImageCandidates(a.attachments).length > pickDocumentImageCandidates(state.attachments).length
-      )
+    const documentsAdded = photoDocumentsDue(a, state)
     const pipelineDue =
       state?.photosCheckedAt == null ||
       (state.photoPipelineVersion ?? 1) < targetVersion ||
@@ -299,7 +300,8 @@ export async function prepareEnrichWork({
       known != null && known.hasExtraction && known.photoCount > 0 &&
       state?.photosCheckedAt != null && (state.photoPipelineVersion ?? 1) < targetPhotoPipelineVersion(a) &&
       !needsEnrich(a) &&
-      !needsDocumentSetCheck(a)
+      !needsDocumentSetCheck(a) &&
+      !photoDocumentsDue(a, state)
     )
   }
   const rebuilds = new Set(eligible.filter(rebuildOnly))
