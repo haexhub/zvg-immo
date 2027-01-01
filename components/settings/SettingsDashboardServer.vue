@@ -2,6 +2,7 @@
 import { Loader2 } from '@lucide/vue'
 import { useSettingsAction } from '~/composables/settings/useSettingsAction'
 import { formatBytes, formatMetric } from '~/lib/dashboard-format'
+import { diskParts } from '~/lib/disk-parts'
 import { opsLevel, type OpsMetric } from '~/lib/ops-thresholds'
 import { serverValues } from '~/lib/settings-problems'
 import type { ServerFigures } from '~/server/utils/dashboard-server'
@@ -38,19 +39,9 @@ const tiles = computed(() => {
   })
 })
 
-/** Photos, raw archive, database and cache from the hourly sample; the rest of the disk
- *  used at that time is everything the app cannot see. */
 const parts = computed(() => {
   const sample = figures.value?.sample
-  if (!sample) return []
-  const used = sample.diskUsed
-  const known = (['photos', 'rawArchive', 'database', 'cache'] as const).map((key) => ({ key, bytes: sample.breakdown[key] }))
-  // With the total or a part unmeasured the rest is unknown too.
-  const rest = used == null || known.some((part) => part.bytes == null)
-    ? null
-    : Math.max(0, used - known.reduce((sum, part) => sum + part.bytes!, 0))
-  return [...known, { key: 'other' as const, bytes: rest }]
-    .map((part) => ({ ...part, share: used && part.bytes != null ? part.bytes / used : 0 }))
+  return sample ? diskParts(sample.diskUsed, sample.breakdown) : []
 })
 
 async function load(): Promise<void> {
@@ -97,6 +88,13 @@ onMounted(load)
               <dd class="text-right tabular-nums">{{ part.bytes == null ? $t('settings.dashboard.unavailable') : formatBytes(part.bytes, locale) }}</dd>
             </div>
           </dl>
+          <div class="space-y-1">
+            <h3 class="text-sm font-semibold">{{ $t('settings.dashboard.objectStorage') }}</h3>
+            <p v-for="key in (['photos', 'rawArchive'] as const)" :key="key" class="flex justify-between gap-3 text-xs text-muted-foreground">
+              <span>{{ $t(`settings.dashboard.parts.${key}`) }}</span>
+              <span class="tabular-nums">{{ figures.sample.breakdown[key] == null ? $t('settings.dashboard.unavailable') : formatBytes(figures.sample.breakdown[key]!, locale) }}</span>
+            </p>
+          </div>
           <div v-if="figures.sample.breakdown.tables?.length !== 0" class="space-y-1">
             <h3 class="text-sm font-semibold">{{ $t('settings.dashboard.tables') }}</h3>
             <p v-if="!figures.sample.breakdown.tables" class="text-xs text-muted-foreground">{{ $t('settings.dashboard.unavailable') }}</p>
