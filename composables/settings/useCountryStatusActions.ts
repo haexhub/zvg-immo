@@ -24,9 +24,9 @@ export function useCountryStatusActions(country: MaybeRefOrGetter<string>, refre
   // enrich/reprocess, so maxAttempts alone bounds the window.
   const { start: startTranslationPolling } = usePollWhileActive(() => true, refresh, { intervalMs: 3000, maxAttempts: 10 })
 
-  // The OSM import does not run in this app: the request is only recorded and
-  // the host-level daily job clears it, so `requestedAt` stays set for hours.
-  // Polling is bounded to a short window right after a manual request.
+  // The OSM import does not run in this app: the request is recorded for the
+  // host-level five-minute request timer to pick up. Polling is bounded to a
+  // short window right after a manual request.
   const { start: startOsmPolling } = usePollWhileActive(osmImportRequested, refresh, { intervalMs: 30_000, maxAttempts: 20 })
 
   async function run(key: string, start: () => Promise<{ started?: boolean }>, startedMessage: string): Promise<void> {
