@@ -287,7 +287,26 @@ export async function prepareEnrichWork({
       needsDocumentSetCheck(a) ||
       needsPhotoBackfill(a, 'eligibility'),
   )
-  const todo = interleaveByPlatform(eligible)
+  // Due only because the pipeline improved: the auction already shows photos, so
+  // it waits behind everything that still lacks something. Mining a large
+  // appraisal takes many minutes, and a version bump makes every gallery due.
+  const rebuildOnly = (a: Auction): boolean => {
+    const key = cacheKey(a.platform, a.externalId)
+    const known = stored.get(key)
+    const state = fetchStates.get(key)
+    return (
+      !forced(a) &&
+      known != null && known.hasExtraction && known.photoCount > 0 &&
+      state?.photosCheckedAt != null && (state.photoPipelineVersion ?? 1) < targetPhotoPipelineVersion(a) &&
+      !needsEnrich(a) &&
+      !needsDocumentSetCheck(a)
+    )
+  }
+  const rebuilds = new Set(eligible.filter(rebuildOnly))
+  const todo = [
+    ...interleaveByPlatform(eligible.filter((a) => !rebuilds.has(a))),
+    ...interleaveByPlatform([...rebuilds]),
+  ]
   // A run can take hours: hold embedded photos only for auctions it works on.
   const selected = new Set(eligible)
   for (const a of auctions) if (!selected.has(a)) dropInlinePhotos(a)
