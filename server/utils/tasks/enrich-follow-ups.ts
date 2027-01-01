@@ -17,7 +17,7 @@ export async function runCountryFollowUp(entry: PendingRun, resumed = false): Pr
         { queue: true, record: { entry: { ...entry, runStartedAt }, store: followUpStore } },
       )
     } else {
-      await runExternalEnrichmentTask({ country, trigger: 'manual' }, { queue: true })
+      await runExternalEnrichmentTask({ country, trigger: 'manual' })
     }
   } catch (err) {
     console.error(`[enrich] ${followUp} follow-up failed:`, (err as Error).message)

@@ -101,7 +101,7 @@ describe('resuming enrich runs that a restart interrupted', () => {
 
     await vi.waitFor(() => expect(stored().runs).toMatchObject([{ followUp: 'extraction' }]))
     expect(runReprocessTask).toHaveBeenCalledWith({ country: 'de', force: true, trigger: 'manual' }, { queue: true, record: expect.anything() })
-    expect(runExternalEnrichmentTask).toHaveBeenCalledWith({ country: 'de', trigger: 'manual' }, { queue: true })
+    expect(runExternalEnrichmentTask).toHaveBeenCalledWith({ country: 'de', trigger: 'manual' })
 
     vi.clearAllMocks()
     await (await boot()).resumeEnrichRuns()
