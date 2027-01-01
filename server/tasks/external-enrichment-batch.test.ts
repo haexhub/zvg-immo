@@ -93,7 +93,7 @@ describe('runExternalEnrichment batch selection', () => {
     expect(contextAdapter.context).toHaveBeenCalledTimes(1)
 
     releaseFirst()
-    await expect(first).rejects.toThrow('external-enrichment wurde durch einen neueren Lauf beendet')
+    await expect(first).resolves.toMatchObject({ result: expect.objectContaining({ processed: 1 }) })
     await expect(second).resolves.toMatchObject({ result: expect.objectContaining({ processed: 1 }) })
     expect(contextAdapter.context).toHaveBeenCalledTimes(2)
   })

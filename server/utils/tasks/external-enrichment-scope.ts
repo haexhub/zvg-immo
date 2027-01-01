@@ -15,7 +15,7 @@ export function inScope(auction: Pick<Auction, 'country' | 'platform' | 'externa
 }
 
 // Oldest-checked-first, never-checked before everything else: a batch that
-// gets superseded (runExclusiveTask) before finishing only costs that
+// is cut short (restart, abort) before finishing only costs that
 // batch's still-unprocessed tail — the same overdue auctions sort back to
 // the front on the very next run instead of a fixed scan order letting
 // whatever sits late in the list starve indefinitely.

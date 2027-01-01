@@ -99,12 +99,12 @@ export interface ExternalEnrichmentSummary {
 /**
  * Manual triggers call this directly instead of Nitro's `runTask`, which
  * returns an already-running task for a duplicate name and silently drops the
- * new payload. A newer manual run supersedes the active one unless it is
- * queued (`run.queue`); the 15-minute cron batch skips while one is active.
+ * new payload. Manual runs queue behind each other, so that starting another
+ * country never drops one; the 15-minute cron batch skips while any is active
+ * or waiting.
  */
 export async function runExternalEnrichmentTask(
   options: ExternalEnrichmentOptions = {},
-  run: { queue?: boolean } = {},
 ): Promise<{ result: ExternalEnrichmentSummary } | Record<string, never>> {
   if (options.trigger !== 'manual' && isTaskActive('external-enrichment')) {
     console.log('[external-enrichment] a run is already active — skipping scheduled run')
@@ -128,12 +128,12 @@ export async function runExternalEnrichmentTask(
       await recordTaskRunEnd('external-enrichment', { error: (err as Error).message })
       throw err
     }
-  }, run)
+  }, { queue: true })
 }
 
 // Caps every invocation (cron or manual trigger) to a batch instead of a
-// full sweep, which measured ~16h — long enough that the next colliding
-// runExclusiveTask abort costs a whole day's progress, not a batch's.
+// full sweep, which measured ~16h — long enough that queued runs would wait
+// most of a day behind it.
 const DEFAULT_BATCH_LIMIT = OSM_ATTACH_RUN_LIMIT
 // Auctions without a usable point never get a checkedAt, so they stay at the
 // front of orderByStaleness forever. Slicing the batch to exactly the limit
@@ -278,12 +278,9 @@ export async function runExternalEnrichment(
       // stuck at the front of orderByStaleness forever, starving others.
 
       // Written immediately, per auction, instead of batched into one write
-      // after the whole scope finishes: a full sweep can run for a long time
-      // and gets superseded (aborted) whenever a newer external-enrichment
-      // invocation starts (runExclusiveTask) — with continuous background
-      // crawling that happens often, and a batch-at-the-end write meant every
-      // auction's freshly-computed result was thrown away with it, no matter
-      // how far the run had gotten.
+      // after the whole scope finishes: a run can take a long time, and a
+      // restart or abort with a batch-at-the-end write would throw away every
+      // result computed so far.
       const ok = await writeLocationEnrichmentCache({
         [key]: {
           platform: auction.platform,

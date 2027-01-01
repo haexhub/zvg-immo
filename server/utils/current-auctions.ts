@@ -33,11 +33,9 @@ function numeric(value: number | string | null): number | null {
  *
  * Deliberately bypasses the `external-enrichment` Nitro task (and its shared
  * `runExclusiveTask('external-enrichment', ...)` lock): that lock is also held
- * by the nightly/manual/country-scoped sweep, and `runExclusiveTask` aborts
- * whatever holds it whenever a new call comes in. With continuous background
- * crawling, this fired for every newly-geocoded auction — often — and kept
- * killing the sweep before it could finish (and before it could persist
- * anything, since it only writes its results at the very end of its loop).
+ * by the nightly/manual/country-scoped sweep. With continuous background
+ * crawling this fires for every newly-geocoded auction, which would either
+ * wait behind the sweeps or keep the scheduled batch from ever running.
  * Locking per-auction here instead only ever supersedes an earlier trigger
  * for the *same* auction, leaving the sweep alone.
  */
