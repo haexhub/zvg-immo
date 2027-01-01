@@ -1,8 +1,7 @@
 // Manually requests an OSM reimport for one country from /settings. The
 // actual osm2pgsql work happens outside this app (host-level systemd job,
-// see server/utils/osm-import-requests.ts's header) — this just records the
-// request for that job's next daily run to pick up and act on immediately
-// instead of waiting for it to notice missing data on its own.
+// see server/utils/osm-import-requests.ts's header) — this durably records
+// the request for the host's five-minute request timer to pick up.
 
 import { ensureEnabledCountriesLoaded, listRegisteredCountries } from '~/server/crawlers/registry'
 import { requestOsmImport } from '~/server/utils/osm-import-requests'

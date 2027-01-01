@@ -5,8 +5,8 @@
 // in-process task to call like enrich/reprocess use. Postgres is the only
 // thing both sides already share: on its own the daily job loads enabled
 // countries without data and refreshes old data, one country per run; an
-// admin click here is what makes it reload a country right away (on its next
-// run). Reuses the generic app_settings KV table (server/utils/app-settings.ts's
+// admin click here is picked up by the host's five-minute request timer.
+// Reuses the generic app_settings KV table (server/utils/app-settings.ts's
 // pattern) rather than a dedicated table — one entry per country requested,
 // cleared by import.sh once it starts honoring the request.
 
