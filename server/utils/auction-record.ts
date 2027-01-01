@@ -383,7 +383,8 @@ const CANDIDATE_CHUNK_SIZE = 200
 export function createCandidateRecordLoader(candidates: readonly AuctionKey[], chunkSize = CANDIDATE_CHUNK_SIZE) {
   const positions = new Map(candidates.map((candidate, index) => [cacheKey(candidate.platform, candidate.externalId), index]))
   let chunkStart = -1
-  let chunk = new Map<string, AuctionRecord>()
+  // The read itself, so that parallel lanes share it.
+  let chunk = Promise.resolve(new Map<string, AuctionRecord>())
   return {
     async get(platform: string, externalId: string): Promise<AuctionRecord | undefined> {
       const key = cacheKey(platform, externalId)
@@ -391,10 +392,11 @@ export function createCandidateRecordLoader(candidates: readonly AuctionKey[], c
       if (position === undefined) return undefined
       const start = position - (position % chunkSize)
       if (start !== chunkStart) {
-        chunk = await readAuctionRecordsByKeys(candidates.slice(start, start + chunkSize))
         chunkStart = start
+        chunk = readAuctionRecordsByKeys(candidates.slice(start, start + chunkSize))
+        chunk.catch(() => { if (chunkStart === start) chunkStart = -1 })
       }
-      return chunk.get(key)
+      return (await chunk).get(key)
     },
   }
 }

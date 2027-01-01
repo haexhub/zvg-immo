@@ -249,6 +249,25 @@ describe('createCandidateRecordLoader', () => {
     return query
   }
 
+  it('reads a chunk once for parallel lanes', async () => {
+    const query = stubByKeys()
+    const loader = createCandidateRecordLoader(candidates, 5)
+
+    const [first, second] = await Promise.all([loader.get('p', '0'), loader.get('p', '1')])
+
+    expect([first?.auction.externalId, second?.auction.externalId]).toEqual(['0', '1'])
+    expect(query.mock.calls.filter(([sql]) => sql.includes('unnest'))).toHaveLength(1)
+  })
+
+  it('reads a chunk again after a failed read', async () => {
+    stubByKeys().mockRejectedValueOnce(new Error('connection lost'))
+    const loader = createCandidateRecordLoader(candidates, 5)
+
+    await expect(loader.get('p', '0')).rejects.toThrow('connection lost')
+
+    expect((await loader.get('p', '0'))?.auction.externalId).toBe('0')
+  })
+
   it('reads one chunk at a time and reuses it for the candidates inside it', async () => {
     const query = stubByKeys()
     const loader = createCandidateRecordLoader(candidates, 2)
