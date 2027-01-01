@@ -9,7 +9,7 @@ Ausgangslage am 31.12.2026: 384 von 503 GB belegt; Storage 170 GB (am 01.01.2027
 ## Acceptance Scenarios
 
 1. **Given** die Seite „Dashboard“ unter „Betrieb“, **Then** stehen oben die Server-Kacheln Speicherplatz, Arbeitsspeicher, Swap, CPU-Last und App-Neustarts der letzten 24 Stunden, jede mit aktuellem Wert und Ampel.
-2. **Given** der Speicherplatz, **Then** sehe ich die Aufteilung in Fotos, Roharchiv, Datenbank (mit den größten Tabellen), App-Cache und Sonstiges.
+2. **Given** der Speicherplatz, **Then** sehe ich die Aufteilung in Datenbank (mit den größten Tabellen), App-Cache und Sonstiges; getrennt davon die Größe von Fotos und Roharchiv im Objektspeicher.
 3. **Given** mindestens eine Woche Verlauf, **Then** steht beim Speicherplatz, in wie vielen Tagen die Platte beim jetzigen Zuwachs voll ist.
 4. **Given** eine überschrittene Schwelle, **Then** erscheint sie auch in der Problemliste auf `/settings`.
 5. **Given** der Abschnitt Verarbeitung, **Then** sehe ich für 24 Stunden, 7 Tage oder 30 Tage: abgerufene Details, erfolgreiche und fehlgeschlagene KI-Aufrufe, Ablehnungsquote je Modell, KI-Kosten und Fehler nach Art.
@@ -33,6 +33,7 @@ Ausgangslage am 31.12.2026: 384 von 503 GB belegt; Storage 170 GB (am 01.01.2027
 - Unbekanntes wird nie als Null oder „alles in Ordnung“ gezeigt: Ein nicht lesbarer Wert heißt „nicht verfügbar“, die Problemliste nennt die Serverwerte dann als nicht geprüft, und fehlt bei Aufrufen der Preis, ist die Kostensumme als unvollständig gekennzeichnet.
 - Liegt die letzte Messung mehr als zwei Tage zurück, gibt es keine Prognose.
 - Die Belegung der Platte rechnet mit dem belegten Platz zum Zeitpunkt der Messung.
+- Fotos und Roharchiv liegen seit dem 01.01.2027 in S3 und zählen nicht zur Platte.
 - Lässt sich eine Größe nicht lesen, steht dort „nicht verfügbar“, die übrigen bleiben sichtbar.
 - Fehler nach Art reichen höchstens 14 Tage zurück, so lange bewahrt die App sie auf; die Seite sagt das bei 30 Tagen.
 - Der Rückstand umfasst Crawling, KI-Extraktion und OSM-Daten. Übersetzungen entstehen bei Bedarf und zählen nicht.

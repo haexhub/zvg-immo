@@ -975,6 +975,7 @@
         "cache": "App cache",
         "other": "Other"
       },
+      "objectStorage": "Object storage (S3)",
       "tables": "Largest tables",
       "measured": "Measured {at}",
       "notMeasured": "Not measured yet.",
