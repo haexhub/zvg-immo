@@ -8,11 +8,11 @@ import type { ReprocessOptions, ReprocessResult } from './reprocess-input'
 import { runReprocess } from './reprocess-run'
 import { isPlainScheduledRun, runLockedRetrySlice } from './reprocess-locked-slice'
 import { addReprocessRun, pendingReprocessRuns, trackedOptions, type RunRecord } from './reprocess-resume'
-import { resolveEnrichLanes } from './enrich-lanes'
+import { resolveReprocessLanes } from './reprocess-lanes'
 import { lockScope } from './run-scope'
 
-// Runs for different countries share the time, up to the same limit as enrich.
-const queue = createScopedQueue('reprocess', resolveEnrichLanes)
+// Runs for different countries share the time, up to their own limit.
+const queue = createScopedQueue('reprocess', resolveReprocessLanes)
 const startRunStatus = createSharedRunStatus('reprocess')
 
 /** Whether a reprocess run is open, running or waiting. */

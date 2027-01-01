@@ -12,6 +12,9 @@ export interface AutomationSettings {
   /** Enrich runs at once, each for other countries; null = the env default. */
   enrichLanes: number | null
   enrichLanesDefault: number
+  /** Reprocess (AI extraction) runs at once; null = the default. */
+  reprocessLanes: number | null
+  reprocessLanesDefault: number
 }
 
 export function useAutomationSettings() {

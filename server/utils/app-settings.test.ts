@@ -17,6 +17,8 @@ import {
   getHideRulesOnlyAuctions,
   getLlmKillSwitch,
   getEnrichLanes,
+  getReprocessLanes,
+  MAX_REPROCESS_LANES,
   getLlmConcurrency,
   getLlmMaxPerRun,
   getLlmMaxTokens,
@@ -999,7 +1001,24 @@ describe('automatic processing preferences', () => {
     await expect(getEnrichLanes(db)).resolves.toBeNull()
   })
 
-  it('stores the reprocess lane count independently of the budget', async () => {
+  it('stores the reprocess lane count apart from the enrich lanes', async () => {
+    const db = makeFakePool() as unknown as Pool
+    await expect(getReprocessLanes(db)).resolves.toBeNull()
+    await setAutomationSettings(db, { crawlersEnabled: true, llmEnabled: true, enrichLanes: 2, reprocessLanes: MAX_REPROCESS_LANES })
+    await expect(getReprocessLanes(db)).resolves.toBe(MAX_REPROCESS_LANES)
+    await expect(getEnrichLanes(db)).resolves.toBe(2)
+    await setAutomationSettings(db, { crawlersEnabled: true, llmEnabled: true, reprocessLanes: null })
+    await expect(getReprocessLanes(db)).resolves.toBeNull()
+    await expect(getEnrichLanes(db)).resolves.toBe(2)
+  })
+
+  it('allows enough concurrent LLM calls for many countries at once', async () => {
+    const db = makeFakePool() as unknown as Pool
+    await setAutomationSettings(db, { crawlersEnabled: true, llmEnabled: true, llmConcurrency: 24 })
+    await expect(getLlmConcurrency(db)).resolves.toBe(24)
+  })
+
+  it('stores the concurrency independently of the budget', async () => {
     const db = makeFakePool() as unknown as Pool
     await expect(getLlmConcurrency(db)).resolves.toBeNull()
     await setAutomationSettings(db, { crawlersEnabled: true, llmEnabled: true, llmMaxPerRun: 150, llmConcurrency: 4 })

@@ -5,7 +5,9 @@ import { runReprocessTask } from './reprocess-task'
 vi.mock('./reprocess-run', () => ({ runReprocess: vi.fn() }))
 vi.mock('~/server/utils/task-runs', () => ({ recordTaskRunStart: vi.fn(), recordTaskRunEnd: vi.fn() }))
 const lanes = vi.hoisted(() => ({ limit: 1 }))
-vi.mock('./enrich-lanes', () => ({ resolveEnrichLanes: async () => lanes.limit }))
+// A value of its own: the reprocess queue must not follow the enrich lanes.
+vi.mock('./enrich-lanes', () => ({ resolveEnrichLanes: async () => 1 }))
+vi.mock('./reprocess-lanes', () => ({ resolveReprocessLanes: async () => lanes.limit }))
 
 describe('follow-up reprocess runs', () => {
   it('lets the follow-up of a second country wait instead of aborting the first', async () => {

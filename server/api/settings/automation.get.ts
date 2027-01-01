@@ -11,8 +11,10 @@ import {
   getEnrichLanes,
   getLlmConcurrency,
   getLlmMaxPerRun,
+  getReprocessLanes,
 } from '~/server/utils/app-settings'
 import { readEnrichLanes } from '~/server/utils/tasks/enrich-lanes'
+import { DEFAULT_REPROCESS_LANES } from '~/server/utils/tasks/reprocess-lanes'
 import { readLlmConcurrency, readMaxLlmPerRun } from '~/server/utils/tasks/reprocess-budget'
 
 export default defineEventHandler(async () => {
@@ -22,6 +24,7 @@ export default defineEventHandler(async () => {
     llmMaxPerRunDefault: readMaxLlmPerRun(),
     llmConcurrencyDefault: readLlmConcurrency(),
     enrichLanesDefault: readEnrichLanes(),
+    reprocessLanesDefault: DEFAULT_REPROCESS_LANES,
   }
   const db = getPool()
   if (!db) {
@@ -31,15 +34,17 @@ export default defineEventHandler(async () => {
       llmMaxPerRun: null,
       llmConcurrency: null,
       enrichLanes: null,
+      reprocessLanes: null,
       ...defaults,
     }
   }
-  const [crawlersEnabled, llmEnabled, llmMaxPerRun, llmConcurrency, enrichLanes] = await Promise.all([
+  const [crawlersEnabled, llmEnabled, llmMaxPerRun, llmConcurrency, enrichLanes, reprocessLanes] = await Promise.all([
     getAutomaticCrawlingEnabled(db),
     getAutomaticLlmEnabled(db),
     getLlmMaxPerRun(db),
     getLlmConcurrency(db),
     getEnrichLanes(db),
+    getReprocessLanes(db),
   ])
-  return { crawlersEnabled, llmEnabled, llmMaxPerRun, llmConcurrency, enrichLanes, ...defaults }
+  return { crawlersEnabled, llmEnabled, llmMaxPerRun, llmConcurrency, enrichLanes, reprocessLanes, ...defaults }
 })

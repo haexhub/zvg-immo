@@ -2,7 +2,7 @@
 import { useAutomationSettings } from '~/composables/settings/useAutomationSettings'
 
 const MAX_PER_RUN_LIMIT = 1000
-const CONCURRENCY_LIMIT = 8
+const CONCURRENCY_LIMIT = 24
 
 const { settings, pending, error, load, save } = useAutomationSettings()
 const saved = ref(false)

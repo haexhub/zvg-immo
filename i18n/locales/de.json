@@ -330,8 +330,10 @@
       "retry": "Erneut versuchen",
       "limitsTitle": "Umfang je Lauf",
       "lanesTitle": "Parallelität",
-      "lanesLabel": "Parallele Länderläufe",
-      "lanesHelp": "Wie viele Länder gleichzeitig gecrawlt bzw. per KI ausgewertet werden; weitere Läufe warten. Ein Lauf über alle Länder läuft immer allein. Parallele KI-Läufe teilen sich die eingestellte Zahl gleichzeitiger KI-Aufrufe. Leer = Standardwert ({default}). Jeder Lauf braucht zusätzlichen Arbeitsspeicher. Wirkt, sobald der nächste Lauf startet oder endet."
+      "lanesLabel": "Parallele Enrich-Läufe",
+      "lanesHelp": "Wie viele Länder gleichzeitig gecrawlt und angereichert werden; weitere Läufe warten. Ein Lauf über alle Länder läuft immer allein. Leer = Standardwert ({default}).",
+      "reprocessLanesLabel": "Parallele KI-Läufe",
+      "reprocessLanesHelp": "Wie viele Länder gleichzeitig per KI ausgewertet werden (bis 40, also alle). Ein Lauf über alle Länder läuft immer allein. Alle Läufe teilen sich die eingestellte Zahl gleichzeitiger KI-Anfragen; mehr Länder heißt also nicht mehr Durchsatz. Leer = Standardwert ({default})."
     },
     "llm": {
       "title": "LLM-Konfiguration",

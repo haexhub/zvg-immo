@@ -74,9 +74,12 @@ export async function setAutomaticLlmEnabled(db: Pool, value: boolean): Promise<
 const LLM_MAX_PER_RUN_KEY = 'llm_max_per_run'
 const LLM_CONCURRENCY_KEY = 'llm_concurrency'
 export const MAX_LLM_MAX_PER_RUN = 1000
-export const MAX_LLM_CONCURRENCY = 8
+export const MAX_LLM_CONCURRENCY = 24
 const ENRICH_LANES_KEY = 'enrich_lanes'
 export const MAX_ENRICH_LANES = 4
+const REPROCESS_LANES_KEY = 'reprocess_lanes'
+/** Above the number of countries, so that all of them can run at once. */
+export const MAX_REPROCESS_LANES = 40
 
 async function getBoundedInt(db: Pool, key: string, max: number): Promise<number | null> {
   const value = (await readSetting(db, key))?.value
@@ -100,6 +103,11 @@ export async function getEnrichLanes(db: Pool): Promise<number | null> {
   return getBoundedInt(db, ENRICH_LANES_KEY, MAX_ENRICH_LANES)
 }
 
+/** Admin-set number of reprocess runs at once (different countries), or null. */
+export async function getReprocessLanes(db: Pool): Promise<number | null> {
+  return getBoundedInt(db, REPROCESS_LANES_KEY, MAX_REPROCESS_LANES)
+}
+
 /** Writes the automation preferences in one transaction, so a failure on a
  * later upsert cannot leave one preference changed while the caller's error
  * handling assumes none of the writes took effect. The numbers are left
@@ -107,7 +115,7 @@ export async function getEnrichLanes(db: Pool): Promise<number | null> {
  * their row is deleted, as app_settings.value is NOT NULL. */
 export async function setAutomationSettings(
   db: Pool,
-  value: { crawlersEnabled: boolean; llmEnabled: boolean; llmMaxPerRun?: number | null; llmConcurrency?: number | null; enrichLanes?: number | null },
+  value: { crawlersEnabled: boolean; llmEnabled: boolean; llmMaxPerRun?: number | null; llmConcurrency?: number | null; enrichLanes?: number | null; reprocessLanes?: number | null },
 ): Promise<void> {
   await drizzle(db).transaction(async (tx) => {
     await upsertSetting(tx, AUTOMATIC_CRAWLING_ENABLED_KEY, value.crawlersEnabled)
@@ -116,6 +124,7 @@ export async function setAutomationSettings(
       [LLM_MAX_PER_RUN_KEY, value.llmMaxPerRun],
       [LLM_CONCURRENCY_KEY, value.llmConcurrency],
       [ENRICH_LANES_KEY, value.enrichLanes],
+      [REPROCESS_LANES_KEY, value.reprocessLanes],
     ] as const) {
       if (number === null) await tx.delete(appSettings).where(eq(appSettings.key, key))
       else if (number !== undefined) await upsertSetting(tx, key, number)
